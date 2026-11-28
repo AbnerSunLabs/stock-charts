@@ -1,6 +1,17 @@
 'use client';
 
-import { GridPortfolioCard, toPortfolioCardView } from '@/components/grid/grid-portfolio-card';
+import {
+  GridPortfolioCard,
+  OCCUPIED_TOOLTIP,
+  toPortfolioCardView,
+} from '@/components/grid/grid-portfolio-card';
+import {
+  GRID_LATEST_PROFIT_LABEL,
+  GRID_LATEST_PROFIT_LABEL_DEGRADED,
+  GRID_LATEST_PROFIT_TOOLTIP,
+  GRID_MAX_LOSS_TOOLTIP,
+} from '@/components/grid/grid-pnl-labels';
+import { HelpTooltip } from '@/components/shared/help-tooltip';
 import { formatGridAmount, formatSignedGridAmount } from '@/lib/grid/format-grid-amount';
 import { extractEtfCode } from '@/lib/grid/grid-board-close-quote';
 import { MOTION, isReducedMotion } from '@/lib/motion';
@@ -39,6 +50,16 @@ interface BoardKpis {
   dd: number;
   realized: number;
   buyCost: number;
+  /** 任一策略缺行情：汇总数字含未估值持仓 */
+  anyQuoteMissing: boolean;
+}
+
+/** 汇总行单项：有 tooltip 时标签旁带问号说明 */
+interface BoardSummaryItem {
+  label: string;
+  value: string;
+  color?: string;
+  tooltip?: string;
 }
 
 /**
@@ -100,29 +121,37 @@ function BoardSkeleton() {
 
 /** 顶部 KPI 汇总行：数值变化（收盘价到达/记账）以 small 档微闪淡入 */
 function BoardSummaryRow({ kpis }: { kpis: BoardKpis }) {
-  const items = [
+  const items: BoardSummaryItem[] = [
     { label: '预计最大投入', value: formatGridAmount(kpis.maxCapital) },
     {
       label: '预计最大亏损',
       value: formatGridAmount(kpis.maxLoss),
-      color: 'var(--loss)',
+      color: 'var(--fall)',
+      tooltip: GRID_MAX_LOSS_TOOLTIP,
     },
     {
       label: '最大亏损幅度',
       value: `${kpis.dd.toFixed(1)}%`,
-      color: 'var(--loss)',
+      color: 'var(--fall)',
     },
     {
-      label: '已实现收益',
+      label: kpis.anyQuoteMissing
+        ? GRID_LATEST_PROFIT_LABEL_DEGRADED
+        : GRID_LATEST_PROFIT_LABEL,
       value: formatSignedGridAmount(kpis.realized),
       color:
         kpis.realized > 0
-          ? 'var(--profit)'
+          ? 'var(--rise)'
           : kpis.realized < 0
-            ? 'var(--loss)'
+            ? 'var(--fall)'
             : undefined,
+      tooltip: GRID_LATEST_PROFIT_TOOLTIP,
     },
-    { label: '买入成本价', value: formatGridAmount(kpis.buyCost) },
+    {
+      label: '已投入金额',
+      value: formatGridAmount(kpis.buyCost),
+      tooltip: OCCUPIED_TOOLTIP,
+    },
   ];
 
   return (
@@ -132,8 +161,15 @@ function BoardSummaryRow({ kpis }: { kpis: BoardKpis }) {
           key={item.label}
           className="grid-portfolio-board__summary-item rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--card)] p-4 shadow-[var(--ds-shadow-md)]"
         >
-          <div className="mb-2 text-xs font-medium text-[var(--muted-foreground)]">
+          <div className="mb-2 flex items-center gap-1 text-xs font-medium text-[var(--muted-foreground)]">
             {item.label}
+            {item.tooltip ? (
+              <HelpTooltip
+                title={item.tooltip}
+                placement="topLeft"
+                maxWidth="13rem"
+              />
+            ) : null}
           </div>
           <div
             key={item.value}
@@ -164,6 +200,8 @@ export function GridPortfolioBoard({
   const [closes, setCloses] = useState<Map<string, EtfLatestClose>>(
     () => new Map()
   );
+  /** 行情拉取阶段：loading 期间不误报，ready/failed 后缺键也如实标注「获取失败」 */
+  const [quotePhase, setQuotePhase] = useState<'loading' | 'ready' | 'failed'>('loading');
   const cardsRef = useRef<HTMLDivElement>(null);
   const flipStateRef = useRef<BoardFlipState | null>(null);
 
@@ -177,15 +215,23 @@ export function GridPortfolioBoard({
     );
     if (codes.length === 0) {
       setCloses(new Map());
+      setQuotePhase('ready');
       return;
     }
     let cancelled = false;
+    setQuotePhase('loading');
     void fetchLatestEtfCloses(createBrowserSupabaseClient(), codes)
       .then(map => {
-        if (!cancelled) setCloses(map);
+        if (!cancelled) {
+          setCloses(map);
+          setQuotePhase('ready');
+        }
       })
       .catch(() => {
-        if (!cancelled) setCloses(new Map());
+        if (!cancelled) {
+          setCloses(new Map());
+          setQuotePhase('failed');
+        }
       });
     return () => {
       cancelled = true;
@@ -195,9 +241,14 @@ export function GridPortfolioBoard({
   const cards = useMemo(() => {
     return strategies.map(strategy => {
       const code = extractEtfCode(strategy.symbol);
-      return toPortfolioCardView(strategy, trades, code ? closes.get(code) : undefined);
+      return toPortfolioCardView(strategy, trades, code ? closes.get(code) : undefined, {
+        // 整体失败标「获取失败」；拉取成功但库里没有该标的（新上市 ETF 等）
+        // 标「暂无行情」——刷新重试救不了缺数据，口径与计算器页一致
+        quoteFailed: code != null && quotePhase === 'failed',
+        quoteMissing: code != null && quotePhase === 'ready' && !closes.has(code),
+      });
     });
-  }, [strategies, trades, closes]);
+  }, [strategies, trades, closes, quotePhase]);
 
   const kpis = useMemo<BoardKpis>(() => {
     let maxCapital = 0;
@@ -211,7 +262,9 @@ export function GridPortfolioBoard({
       buyCost += c.st.occupied;
     }
     const dd = maxCapital > 0 ? (maxLoss / maxCapital) * 100 : 0;
-    return { maxCapital, maxLoss, dd, realized, buyCost };
+    // 任一策略缺行情：汇总里就有未经估值的持仓，标签同步自述降级口径
+    const anyQuoteMissing = cards.some(c => c.closeText === '—');
+    return { maxCapital, maxLoss, dd, realized, buyCost, anyQuoteMissing };
   }, [cards]);
 
   /** 捕获卡片当前布局（必须在触发重排的 setState 之前调用） */

@@ -1,4 +1,8 @@
-import { resolveResearchMenuKey } from '@/components/research/research-catalog';
+import {
+  RESEARCH_TOOLS,
+  SUNBURST_TOOL_LABEL,
+  resolveResearchMenuKey,
+} from '@/components/research/research-catalog';
 
 describe('resolveResearchMenuKey', () => {
   it('工具详情高亮对应菜单', () => {
@@ -18,5 +22,16 @@ describe('resolveResearchMenuKey', () => {
 
   it('前缀相近的路径不会误匹配', () => {
     expect(resolveResearchMenuKey('/view/gridiron')).toBe('');
+  });
+});
+
+describe('命名统一（单一事实源）', () => {
+  it('目录中旭日图工具的 label 使用统一名称常量', () => {
+    const sunburst = RESEARCH_TOOLS.find(tool => tool.href === '/view/sunburst');
+    expect(sunburst?.label).toBe(SUNBURST_TOOL_LABEL);
+  });
+
+  it('统一名称为「资产旭日图」，页内标题 / 浏览器标签 / 导出前缀均以此为准', () => {
+    expect(SUNBURST_TOOL_LABEL).toBe('资产旭日图');
   });
 });

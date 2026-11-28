@@ -96,21 +96,21 @@ export function GridStepConfig({
     return mode === "stable" ? 0.3 : 0.6;
   }
 
-  function normalizeValue(value: number | null, fallback: number) {
-    if (value === null) return fallback;
-    return value;
-  }
-
+  // 清空（null）不回退到魔法默认值：保留上一次有效值、失焦回弹显示，
+  // 与 use-grid-params 的「清空保留当前有效值」契约一致（同一件事处处一样）。
   function handleBaseStepChange(value: number | null) {
-    onBaseStepChange(normalizeValue(value, 1));
+    if (value === null) return;
+    onBaseStepChange(value);
   }
 
   function handleMediumStepChange(value: number | null) {
-    onMediumStepChange(normalizeValue(value, 15));
+    if (value === null) return;
+    onMediumStepChange(value);
   }
 
   function handleLargeStepChange(value: number | null) {
-    onLargeStepChange(normalizeValue(value, 30));
+    if (value === null) return;
+    onLargeStepChange(value);
   }
 
   const dynamicSpacingTooltip =

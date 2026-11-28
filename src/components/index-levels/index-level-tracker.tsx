@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { EssayRail } from "@/components/index-levels/index-essay-rail";
 import { CLOSE_SPANS, IndexLevelChart, SpanTabs } from "@/components/index-levels/index-level-chart";
+import { formatTradeDate } from "@/components/index-levels/format-trade-date";
 import { attachIndexPe, csindexSymbol, isValidPeTtm, type PePoint } from "@/lib/index-levels/pe-series";
 import { HelpTooltip } from "@/components/shared/help-tooltip";
 import { IndexLevelPicker } from "@/components/index-levels/index-level-picker";
@@ -355,7 +356,7 @@ export function IndexLevelTracker() {
                 <b className="px">{shownClose ? formatClose(shownClose.close) : "—"}</b>
                 <ChangeText close={shownClose} />
               </div>
-              <GapText below={edge.below} above={edge.above} />
+              <GapText close={shownClose} below={edge.below} above={edge.above} />
             </div>
             <div className="time-side">
               <SpanTabs span={span} onChange={setSpan} />
@@ -571,7 +572,7 @@ function TrackerHead({
           {current.name} <span className="code">{current.code}</span>
         </h1>
         <time className="page-date" dateTime={date}>
-          {date ? date.replaceAll("-", "/") : "—"}
+          {date ? formatTradeDate(date) : "—"}
         </time>
       </div>
       <div className="head-actions">
@@ -704,7 +705,7 @@ function QuoteSheet({ quotes }: { quotes: IndexQuote[] }) {
           const href = quoteHref(quote);
           return (
             <article className="utter" key={quote.postId}>
-              <time dateTime={quote.date}>{quote.date.replaceAll("-", "/")}</time>
+              <time dateTime={quote.date}>{formatTradeDate(quote.date)}</time>
               <p className="words">
                 {quote.text}{" "}
                 <a href={href} data-source={quoteSource(href)} target="_blank" rel="noreferrer">
@@ -728,14 +729,31 @@ function ChangeText({ close }: { close: IndexLatestClose | null }) {
   return <span className={`chg ${kind}`}>{text}</span>;
 }
 
-function GapText({
+/** 页头「介于…与…」给不出区间时的问号说明：写清三种成因（与 catalog 现状对齐）。 */
+const GAP_ABSENT_HELP =
+  "这行对照需要上下两档判断点位：只记录了单个点位的指数（补仓/压力等单档）构不成区间；已有多档的指数，最新收盘高出或低于全部档位时同样无区间可显示；尚未记录任何点位的新接入指数也会如此显示。";
+
+/**
+ * 页头区间对照行。收盘未就绪（加载中、换指数清空）时保持「—」占位，不误报；
+ * 上下两档缺一侧时显示「暂无记录区间」，并用问号说明解释原因，不再丢一个光杆「—」。
+ */
+export function GapText({
+  close,
   below,
   above,
 }: {
+  close: IndexLatestClose | null;
   below: IndexLevelMark | null;
   above: IndexLevelMark | null;
 }) {
-  if (!below || !above) return <span className="gap">—</span>;
+  if (!close) return <span className="gap">—</span>;
+  if (!below || !above) {
+    return (
+      <span className="gap">
+        暂无记录区间 <HelpTooltip title={GAP_ABSENT_HELP} />
+      </span>
+    );
+  }
   return (
     <span className="gap">
       介于 <b>{`${below.name} ${formatMarkLabel(below.label)}`}</b>

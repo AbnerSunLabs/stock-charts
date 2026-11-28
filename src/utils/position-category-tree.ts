@@ -7,10 +7,25 @@ export interface CategoryNode {
   children?: CategoryNode[];
 }
 
-export const POSITION_META = {
-  name: '资产配置',
-  date: '2026-03-09',
-} as const;
+/**
+ * 遍历分类树返回全部叶子路径（如「A股/价值/红利」）。
+ * 供草稿恢复时校验路径仍存在于当前分类树，清理树上已改名/移除的孤儿金额。
+ */
+export function listPositionLeafPaths(
+  nodes: CategoryNode[],
+  prefix = ''
+): string[] {
+  const paths: string[] = [];
+  for (const node of nodes) {
+    const current = prefix ? `${prefix}/${node.name}` : node.name;
+    if (node.children && node.children.length > 0) {
+      paths.push(...listPositionLeafPaths(node.children, current));
+    } else {
+      paths.push(current);
+    }
+  }
+  return paths;
+}
 
 /** 未分配金额在图表中的三级类目名称（一级/二级/三级均为「现金」） */
 export const CASH_CATEGORY_NAME = '现金' as const;

@@ -238,7 +238,9 @@ export function AuthGate({ children, redirectPath }: AuthGateProps) {
     setState({ status: 'loading' });
     try {
       const outcome = await resolveAccessOutcome(text => message.warning(text));
-      setLoginOpen(outcome.kind === 'need_login');
+      // 登录弹窗只由用户在 Result 提示页点击「使用 GitHub 登录」打开：
+      // 未登录进入、刚登出都不自动弹窗打断（与 denied 分支行为一致）
+      setLoginOpen(false);
       setState(
         outcome.kind === 'allowed'
           ? { status: 'allowed', user: outcome.user }

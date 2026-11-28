@@ -20,6 +20,7 @@ import { FamilyFinanceRepository } from '@/lib/supabase/family-finance-repositor
 import {
   FamilyAmountVisibilityProvider,
   useFamilyAmountVisibility,
+  useFamilyAmountVisibilityState,
 } from '@/components/family/family-amount-visibility';
 import {
   POLICY_TYPE_LABELS,
@@ -35,6 +36,7 @@ import {
   FamilyMotionStyles,
   useFamilyRowFadeRemoval,
 } from '@/components/family/family-motion';
+import { HelpTooltip } from '@/components/shared/help-tooltip';
 
 /** 保单状态枚举 → 中文文案与 Tag 色（禁止把 lapsed/pending 直接暴露给用户）。 */
 const POLICY_STATUS_META: Record<PolicyStatus, { label: string; color: string }> = {
@@ -47,10 +49,21 @@ const POLICY_STATUS_META: Record<PolicyStatus, { label: string; color: string }>
 const TAG_TRANSITION_CLASS =
   'transition-[color,border-color,background-color] duration-[var(--motion-duration-small)] ease-[var(--motion-ease-out)]';
 
+interface FamilyPoliciesPageProps {
+  /** 作为家庭财务总览的内嵌面板复用（标题降级、继承金额显隐）。 */
+  embedded?: boolean;
+  /**
+   * 外部下发的成员列表（总览内嵌时传入）：
+   * 提供时「被保人」下拉与表格成员名直接使用，总览增删改成员后即时同步；
+   * 独立路由不传，走自身加载。
+   */
+  members?: FamilyMember[];
+}
+
 /**
  * 保单管理页面；可作为家庭财务总览内嵌面板复用。
  */
-export function FamilyPoliciesPage({ embedded = false }: { embedded?: boolean }) {
+export function FamilyPoliciesPage({ embedded = false, members: externalMembers }: FamilyPoliciesPageProps) {
   const { message, modal } = App.useApp();
   const repo = useMemo(() => new FamilyFinanceRepository(createBrowserSupabaseClient()), []);
 
@@ -66,17 +79,31 @@ export function FamilyPoliciesPage({ embedded = false }: { embedded?: boolean })
   const { removingIds, fadeOutRow, settleRemovals } = useFamilyRowFadeRemoval();
   const [form] = Form.useForm();
 
+  // 内嵌成员经 ref 读取：externalMembers 引用随总览加载变化，
+  // 不应触发保单重复拉取（保单列表本身与成员无关，仅渲染取名字）
+  const externalMembersRef = useRef(externalMembers);
+  useEffect(() => {
+    externalMembersRef.current = externalMembers;
+  }, [externalMembers]);
+
   const reload = useCallback(async () => {
     // 状态变化：首屏加载 → 表格骨架；保单增删改 → 静默刷新（弹窗按钮自有 confirmLoading）
     const silent = loadedOnceRef.current;
     if (!silent) setLoading(true);
     try {
-      await repo.ensureSelfMember();
-      const [m, p] = await Promise.all([repo.listMembers(), repo.listPolicies()]);
-      setMembers(m);
-      setPolicies(p);
+      if (externalMembersRef.current) {
+        // 总览内嵌：成员由外部下发（总览加载时已 ensureSelfMember），
+        // 不再重复请求成员列表，只刷新保单
+        setPolicies(await repo.listPolicies());
+      } else {
+        await repo.ensureSelfMember();
+        const [m, p] = await Promise.all([repo.listMembers(), repo.listPolicies()]);
+        setMembers(m);
+        setPolicies(p);
+      }
     } catch (e) {
-      const reason = e instanceof Error ? e.message : '加载失败';
+      // 纯英文技术报错替换为可行动的中文兜底（describeError），与台账页统一口径
+      const reason = describeError(e, '保单加载失败，请重试');
       // 静默刷新失败：保留旧数据（回滚提示），明确告知当前展示的是最近一次数据
       message.error(silent ? `数据刷新失败，当前展示的是最近一次数据（${reason}）` : reason);
     } finally {
@@ -92,7 +119,12 @@ export function FamilyPoliciesPage({ embedded = false }: { embedded?: boolean })
   }, [reload]);
 
   const coverage = useMemo(() => computePolicyCoverage(policies), [policies]);
-  const memberName = useMemo(() => new Map(members.map(m => [m.id, m.name])), [members]);
+  /** 生效成员列表：总览内嵌时优先用下发的（随总览增删改即时同步），独立路由用自身加载的 */
+  const effectiveMembers = externalMembers ?? members;
+  const memberName = useMemo(
+    () => new Map(effectiveMembers.map(m => [m.id, m.name])),
+    [effectiveMembers]
+  );
   const policyTypeOptions = useMemo(() => {
     const base = COVERAGE_POLICY_TYPES.map(t => ({
       value: t,
@@ -122,9 +154,26 @@ export function FamilyPoliciesPage({ embedded = false }: { embedded?: boolean })
       status: 'active',
       coverageAmount: 0,
       annualPremium: 0,
-      memberId: members.find(m => m.role === 'self')?.id,
+      memberId: effectiveMembers.find(m => m.role === 'self')?.id,
     });
     setOpen(true);
+  };
+
+  /** 取消/关闭前的脏检查：表单已改动未保存时二次确认，避免误触丢失已填内容。 */
+  const requestClose = () => {
+    if (savingRef.current) return;
+    if (form.isFieldsTouched()) {
+      modal.confirm({
+        title: '放弃已填内容？',
+        content: '保单表单已有未保存的修改，关闭后将丢失。',
+        okText: '放弃',
+        okButtonProps: { danger: true },
+        cancelText: '继续编辑',
+        onOk: () => setOpen(false),
+      });
+      return;
+    }
+    setOpen(false);
   };
 
   const save = async () => {
@@ -158,9 +207,9 @@ export function FamilyPoliciesPage({ embedded = false }: { embedded?: boolean })
     }
   };
 
-  // 独立打开时默认隐藏金额（与总览/记账一致）；内嵌总览时透传外层开关
+  // 内嵌总览时透传外层开关；独立路由读写三页共享状态（localStorage 持久化，跨页不重置）
   const inheritedVisible = useFamilyAmountVisibility();
-  const [standaloneVisible, setStandaloneVisible] = useState(false);
+  const [standaloneVisible, setStandaloneVisible] = useFamilyAmountVisibilityState();
   const effectiveVisible = embedded ? inheritedVisible : standaloneVisible;
 
   return (
@@ -180,7 +229,7 @@ export function FamilyPoliciesPage({ embedded = false }: { embedded?: boolean })
               保单管理
             </h1>
           )}
-          <Space wrap size="small">
+          <Space wrap size="small" align="center">
             <span className="text-sm text-[var(--text-muted)]">覆盖摘要：</span>
             {/* 状态变化：保单增删后 ✓/○ 与配色翻转 —— Tag 颜色过渡（small 档），状态翻转有交代 */}
             {coverage.map(c => (
@@ -193,6 +242,9 @@ export function FamilyPoliciesPage({ embedded = false }: { embedded?: boolean })
                 {c.covered ? '✓' : '○'}
               </Tag>
             ))}
+            {/* 图例与统计口径：✓/○ 含义与「仅统计有效保单」规则需要显式告知 */}
+            <span className="text-xs text-[var(--text-muted)]">✓ 已覆盖 · ○ 未覆盖</span>
+            <HelpTooltip title="仅统计状态为「有效」的保单；待生效或已失效的保单不计入覆盖。" />
           </Space>
         </div>
         <Space>
@@ -286,7 +338,8 @@ export function FamilyPoliciesPage({ embedded = false }: { embedded?: boolean })
             onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
             onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
             render: (_, row) => (
-              <Space size={0}>
+              /* 编辑与删除拉开间距，降低触屏误触破坏性按钮的概率（与记账页对齐） */
+              <Space size="middle">
                 <Button
                   type="link"
                   size="small"
@@ -319,8 +372,14 @@ export function FamilyPoliciesPage({ embedded = false }: { embedded?: boolean })
                       okButtonProps: { danger: true },
                       cancelText: '取消',
                       onOk: async () => {
+                        try {
+                          await repo.deletePolicy(row.id);
+                        } catch (e) {
+                          // 删除失败：提示原因并保持确认框打开便于重试，避免"看着关了其实没删掉"
+                          message.error(describeError(e, '删除失败，请重试'));
+                          throw e;
+                        }
                         // 状态变化：删除确认成功 → 该行先淡出（exit-small）再静默刷新数据
-                        await repo.deletePolicy(row.id);
                         message.success('已删除保单');
                         await fadeOutRow(row.id);
                         await reload();
@@ -339,9 +398,10 @@ export function FamilyPoliciesPage({ embedded = false }: { embedded?: boolean })
       <Modal
         title={editing ? '编辑保单' : '添加保单'}
         open={open}
-        onCancel={() => {
-          if (!savingRef.current) setOpen(false);
-        }}
+        /* 长表单防误触：禁遮罩点击与 ESC 关闭，关闭只走「取消」并做脏检查 */
+        maskClosable={false}
+        keyboard={false}
+        onCancel={requestClose}
         onOk={() => save()}
         confirmLoading={saving}
         okButtonProps={{ disabled: saving }}
@@ -356,7 +416,9 @@ export function FamilyPoliciesPage({ embedded = false }: { embedded?: boolean })
             <Select options={policyTypeOptions} />
           </Form.Item>
           <Form.Item name="memberId" label="被保人" rules={[{ required: true }]}>
-            <Select options={members.map(m => ({ value: m.id, label: m.name }))} />
+            <Select
+              options={effectiveMembers.map(m => ({ value: m.id, label: m.name }))}
+            />
           </Form.Item>
           <Form.Item name="insurer" label="保险公司">
             <Input />

@@ -29,6 +29,9 @@ export interface GridStrategyNameOverlayProps {
 
 type OverlayPhase = 'form' | 'success';
 
+/** 标的代码格式：6 位 ETF 数字代码（下游行情链路 extractEtfCode 依赖该格式） */
+const ETF_CODE_PATTERN = /^\d{6}$/;
+
 /**
  * 自建居中命名浮层：GSAP 进退场与成功确认（替代 Ant Modal）。
  */
@@ -57,11 +60,19 @@ export function GridStrategyNameOverlay({
   const busy = loading || submitting;
   const trimmed = name.trim();
   const trimmedSymbol = symbol.trim();
+  // 标的代码为 6 位数字：非该格式时看板收盘对比等行情功能会静默失效。
+  // 存量策略符号按旧 32 字符规则保存，编辑时未改动则放行（ grandfathered），
+  // 用户一旦改动就必须符合新规则；留空保持可选（不填则无行情对比，卡片会如实标注）。
+  const legacySymbolUntouched =
+    mode === 'rename' && trimmedSymbol === (initialSymbol ?? '').trim();
+  const symbolInvalid =
+    !legacySymbolUntouched &&
+    trimmedSymbol.length > 0 &&
+    !ETF_CODE_PATTERN.test(trimmedSymbol);
   const invalid =
     trimmed.length < 1 ||
     trimmed.length > 50 ||
-    trimmedSymbol.length < 1 ||
-    trimmedSymbol.length > 32 ||
+    symbolInvalid ||
     note.trim().length > 200;
   const title = mode === 'create' ? '保存策略' : '编辑策略';
   const confirmLabel = '保存';
@@ -301,21 +312,33 @@ export function GridStrategyNameOverlay({
             </p>
           ) : null}
           <label className="grid-name-overlay__label" htmlFor="grid-strategy-symbol-input">
-            <span className="grid-name-overlay__required" aria-hidden>
-              *
-            </span>
             标的代码
-            <HelpTooltip title="用于组合看板展示，最多 32 个字符" />
+            <HelpTooltip title="选填。6 位 ETF 数字代码，用于组合看板收盘对比；留空则不做行情对比" />
           </label>
           <input
             id="grid-strategy-symbol-input"
-            className="grid-name-overlay__input"
+            className={`grid-name-overlay__input${
+              symbolInvalid ? ' grid-name-overlay__input--error' : ''
+            }`}
             value={symbol}
-            maxLength={32}
-            placeholder="例如：159928"
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="例如：510300"
             disabled={busy || phase === 'success'}
+            aria-invalid={symbolInvalid}
+            aria-describedby={
+              symbolInvalid ? 'grid-strategy-symbol-help' : undefined
+            }
             onChange={event => setSymbol(event.target.value)}
           />
+          {symbolInvalid ? (
+            <p
+              id="grid-strategy-symbol-help"
+              className="grid-name-overlay__help grid-name-overlay__help--error"
+            >
+              请输入 6 位 ETF 代码，如 510300
+            </p>
+          ) : null}
           <label className="grid-name-overlay__label" htmlFor="grid-strategy-note-input">
             备注
             <HelpTooltip title="组合看板卡片上用 Tag 展示" />

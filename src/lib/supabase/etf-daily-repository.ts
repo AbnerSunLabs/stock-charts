@@ -38,7 +38,10 @@ export async function fetchLatestEtfCloses(
         .order('trade_date', { ascending: false })
         // 最近几根里跳过 15:00 前写入的盘中 K
         .limit(5);
-      if (error || !data) return null;
+      // 查询错误向上抛：调用方据此呈现「获取失败」；折叠成空结果会被
+      // 误读为「暂无行情」（新上市 ETF 缺数据），两种成因必须可区分
+      if (error) throw error;
+      if (!data) return null;
       for (const row of data) {
         const close = parseClose(row.close);
         const tradeDate = String(row.trade_date ?? '').slice(0, 10);

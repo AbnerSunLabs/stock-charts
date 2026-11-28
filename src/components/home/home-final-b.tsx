@@ -8,6 +8,11 @@ import { App } from 'antd';
 import { LoginModal } from '@/components/auth/login-modal';
 import { ChangliuMark } from '@/components/brand/changliu-mark';
 import { RESEARCH_ENTRY_HREF } from '@/components/research/research-catalog';
+import {
+  AuthFailureAlert,
+  useAuthErrorNotice,
+} from '@/components/home/auth-error-notice';
+import { FamilyDeniedAlert } from '@/components/home/family-denied-alert';
 import { checkFamilyAccess, signOut } from '@/lib/supabase/auth';
 
 const moneyFills = [
@@ -66,7 +71,7 @@ function MiniChart({ src, alt, label }: MiniChartProps) {
 function MiniCharts() {
   return (
     <div className="chart-paper tools-paper">
-      <MiniChart src="/home-final-b/sunburst-mini.svg" alt="资产占比旭日图" label="旭日图" />
+      <MiniChart src="/home-final-b/sunburst-mini.svg" alt="资产旭日图" label="旭日图" />
       <MiniChart src="/home-final-b/grid-mini.svg" alt="网格买卖档位" label="网格" />
       <MiniChart src="/home-final-b/levels-mini.svg" alt="指数买卖点位" label="点位" />
     </div>
@@ -136,6 +141,12 @@ export function HomeFinalB() {
   const router = useRouter();
   const { message } = App.useApp();
   const [loginOpen, setLoginOpen] = useState(false);
+  /** OAuth 回调失败（?auth_error=）的一次性顶部提示；null 表示无失败或已关闭 */
+  const [authErrorReason, clearAuthError, authRetryNext] = useAuthErrorNotice();
+  /** 本次登录的目标页：家账入口固定 /view/family；失败重试沿用发起登录的原目标 */
+  const [loginRedirectTo, setLoginRedirectTo] = useState('/view/family');
+  /** 「打开家账」被白名单拒绝：如实提示原因与指引，保留会话不登出 */
+  const [familyDenied, setFamilyDenied] = useState(false);
   /** 「打开家账」核验中：按钮禁用 + 箭头换转圈 + 文案「正在核验…」，请求结束自动复位。 */
   const [checkingFamily, setCheckingFamily] = useState(false);
   const documentHidden = useDocumentHidden();
@@ -155,9 +166,16 @@ export function HomeFinalB() {
         message.warning('暂时无法验证访问权限，请稍后重试');
         return;
       }
-      if (result.session) await signOut();
+      if (result.reason === 'denied') {
+        // 白名单明确拒绝：如实说明原因并给指引；保留会话，不再静默登出、不弹通用登录窗
+        setFamilyDenied(true);
+        return;
+      }
+      // 未登录：点击「打开家账」即用户主动的登录意图，此时才弹登录窗
+      setLoginRedirectTo('/view/family');
       setLoginOpen(true);
     } catch {
+      setLoginRedirectTo('/view/family');
       setLoginOpen(true);
     } finally {
       setCheckingFamily(false);
@@ -177,14 +195,39 @@ export function HomeFinalB() {
       </header>
       <main>
         <section id="home-screen" className="container" aria-label="首页导航">
+          {authErrorReason && (
+            <AuthFailureAlert
+              reason={authErrorReason}
+              onClose={clearAuthError}
+              onRetry={() => {
+                setLoginRedirectTo(authRetryNext ?? '/view/family');
+                setLoginOpen(true);
+              }}
+            />
+          )}
           <div className="intro home-intro motion-enter--card"><h1><span className="h-line"><span className="h-strong">家里的账</span><span className="h-soft">要清，</span></span><span className="h-line"><span className="h-strong">手里的仓</span><span className="h-soft">要稳。</span></span></h1><p>不猜涨跌。钱记清楚，买卖的规矩提前写好，剩下的交给时间。</p></div>
+          {familyDenied && (
+            <div className="mt-8">
+              <FamilyDeniedAlert
+                onClose={() => setFamilyDenied(false)}
+                onSwitchAccount={() => {
+                  // 先登出再弹登录：否则 GitHub 对已授权账号静默回调，
+                  // 「换账号」会绕一圈回到同一个被拒账号
+                  void signOut().finally(() => {
+                    setLoginRedirectTo('/view/family');
+                    setLoginOpen(true);
+                  });
+                }}
+              />
+            </div>
+          )}
           <div className="diptych">
             <FamilyPanel checking={checkingFamily} onEnter={() => void enterFamily()} />
             <ToolsPanel />
           </div>
         </section>
       </main>
-      <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} redirectTo="/view/family" />
+      <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} redirectTo={loginRedirectTo} />
     </div>
   );
 }

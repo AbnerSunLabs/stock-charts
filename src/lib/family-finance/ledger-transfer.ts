@@ -4,7 +4,7 @@
 
 import type { FamilyLedgerItem, FamilyMember } from '@/types/family-finance';
 import { roundMoney } from '@/lib/family-finance/aggregates';
-import { formatCny } from '@/lib/family-finance/format';
+import { formatCny, type FormatCnyOptions } from '@/lib/family-finance/format';
 
 export interface LedgerTransferResult {
   sourceAfter: number;
@@ -38,25 +38,29 @@ export function computeLedgerTransfer(params: {
 
 /**
  * 转移目标下拉文案：名称 · 成员 · 金额。
+ * @param options.visible 为 false 时金额替换为掩码（金额显隐开关透传，防止下拉击穿）
  */
 export function formatTransferTargetLabel(
   item: FamilyLedgerItem,
-  memberNameById: Map<string, string>
+  memberNameById: Map<string, string>,
+  options?: FormatCnyOptions
 ): string {
   const memberName =
     item.memberId != null ? (memberNameById.get(item.memberId) ?? '未知成员') : '—';
-  return `${item.name} · ${memberName} · ${formatCny(item.amount)}`;
+  return `${item.name} · ${memberName} · ${formatCny(item.amount, options)}`;
 }
 
 /**
  * 可选转移目标：其他资产条目（含金额 0），排除源条目。
+ * @param params.visible 为 false 时选项金额打码（默认 true，保持纯函数兼容）
  */
 export function listTransferTargetOptions(params: {
   items: FamilyLedgerItem[];
   members: FamilyMember[];
   sourceId: string;
+  visible?: boolean;
 }): Array<{ value: string; label: string }> {
-  const { items, members, sourceId } = params;
+  const { items, members, sourceId, visible } = params;
   const memberNameById = new Map(members.map(m => [m.id, m.name]));
 
   return items
@@ -65,6 +69,8 @@ export function listTransferTargetOptions(params: {
     .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
     .map(item => ({
       value: item.id,
-      label: formatTransferTargetLabel(item, memberNameById),
+      label: formatTransferTargetLabel(item, memberNameById, {
+        visible: visible ?? true,
+      }),
     }));
 }

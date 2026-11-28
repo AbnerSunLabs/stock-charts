@@ -107,13 +107,17 @@ async function loadStrategyCards(
     });
     if (matched.length === 0) return [];
     const trades = await new GridStrategyTradeRepository(client).list();
+    // 行情拉取失败不整组降级：卡片照常渲染，收盘格标注「获取失败」
+    // （与组合看板同一呈现，避免两处表面同输入不同果）
     const closes = await fetchLatestEtfCloses(
       client,
       matched.map(strategy => extractEtfCode(strategy.symbol)).filter((code): code is string => code != null)
-    );
+    ).catch(() => null);
     return matched.map(strategy => {
       const code = extractEtfCode(strategy.symbol);
-      return toPortfolioCardView(strategy, trades, code ? closes.get(code) : undefined);
+      return toPortfolioCardView(strategy, trades, code ? closes?.get(code) : undefined, {
+        quoteFailed: closes == null && code != null,
+      });
     });
   } catch {
     // 读不到会话或行情时按"无跟踪卡片"降级，不阻断点位页

@@ -13,19 +13,17 @@ import {
 import {
   collectAllPaths,
   POSITION_CATEGORY_TREE,
-  POSITION_META,
   type CategoryNode,
 } from '@/utils/position-category-tree';
+import { SUNBURST_TOOL_LABEL } from '@/components/research/research-catalog';
+import { HelpTooltip } from '@/components/shared/help-tooltip';
 
-/** 千分位展示；空值不格式化为 "0" 或 "undefined" */
+/** 输入框千分位展示（两位小数），与汇总行 formatYuan 同款格式；空值不格式化 */
 function formatAmountDisplay(value: number | string | undefined | null): string {
   if (value === undefined || value === null || value === '') return '';
   const num = Number(value);
   if (Number.isNaN(num)) return '';
-  const [intPart, decPart] = num.toFixed(2).split('.');
-  const intFormatted = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  if (decPart === '00') return intFormatted;
-  return `${intFormatted}.${decPart}`;
+  return formatYuan(num);
 }
 
 /** 解析输入为数字，空字符串返回 NaN 以便 InputNumber 进入编辑态 */
@@ -44,6 +42,12 @@ interface PositionConfigFormProps {
   onLeafAmountChange: (path: string, value: number | null) => void;
   calculatedNodes: PositionNodeResult[];
   warnings: string[];
+  /** 是否已从本地草稿恢复录入（控制表单顶部提示条） */
+  draftRestored: boolean;
+  /** 恢复提示展示的条目数（叶子金额数 + 总投资额） */
+  restoredItemCount: number;
+  /** 清空重填回调（破坏性操作，由页面负责 modal.confirm 二次确认） */
+  onClearDraft: () => void;
 }
 
 /** 金额输入框（元，最多两位小数）；空值用 null，避免受控 0 导致无法继续输入 */
@@ -255,6 +259,36 @@ function CategoryBranch({
 }
 
 /**
+ * 草稿恢复提示条：不打断录入的信息提示 + 「清空重填」入口。
+ * 清空属破坏性操作，确认弹窗由页面层的 onClearDraft 负责。
+ */
+function DraftRestoredBanner({
+  itemCount,
+  onClear,
+}: {
+  itemCount: number;
+  onClear: () => void;
+}) {
+  return (
+    <div
+      role="status"
+      className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2 px-3 rounded-lg bg-[var(--bg-sidebar-hover)] border border-[var(--border-subtle)]"
+    >
+      <span className="text-[0.8125rem] text-[var(--text-secondary)]">
+        已恢复上次录入（共 {itemCount} 项）
+      </span>
+      <button
+        type="button"
+        className="m-0 p-0 bg-transparent border-none text-[0.8125rem] font-medium text-[var(--accent)] cursor-pointer hover:underline"
+        onClick={onClear}
+      >
+        清空重填
+      </button>
+    </div>
+  );
+}
+
+/**
  * 旭日图持仓配置表单：总投资额 + 可折叠树形金额录入 + 占比展示。
  */
 export function PositionConfigForm({
@@ -264,6 +298,9 @@ export function PositionConfigForm({
   onLeafAmountChange,
   calculatedNodes,
   warnings,
+  draftRestored,
+  restoredItemCount,
+  onClearDraft,
 }: PositionConfigFormProps) {
   const pathMap = useMemo(
     () => buildPositionPathMap(calculatedNodes),
@@ -298,14 +335,22 @@ export function PositionConfigForm({
     >
       <header className="mb-5 pr-12 sm:pr-0">
         <h1 className="font-[var(--font-display)] text-lg sm:text-[1.25rem] font-semibold text-[var(--text-primary)] m-0 mb-1">
-          {POSITION_META.name}
+          {SUNBURST_TOOL_LABEL}
         </h1>
       </header>
 
+      {draftRestored && (
+        <DraftRestoredBanner itemCount={restoredItemCount} onClear={onClearDraft} />
+      )}
+
       <div className="flex flex-wrap items-end gap-4 mb-4">
         <div className="flex flex-col gap-1.5">
-          <label className="text-[0.8125rem] font-semibold text-[var(--text-secondary)]">
+          <label className="flex items-center gap-1 text-[0.8125rem] font-semibold text-[var(--text-secondary)]">
             总投资额
+            <HelpTooltip
+              title="留空时按已填持仓的合计作为总额作图，占比按已填金额自归一；填写后，总额减去已填持仓的未分配部分将以「现金」类目计入图表。"
+              className="ml-0.5"
+            />
           </label>
           <YuanInput
             value={totalInvestment}

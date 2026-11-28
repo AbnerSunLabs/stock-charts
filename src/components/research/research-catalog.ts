@@ -9,11 +9,17 @@ export interface ResearchTool {
   alt: string;
 }
 
+/**
+ * 资产旭日图的统一名称（单一事实源）：
+ * 导航目录、页内标题、浏览器标签、导出 PNG 文件名前缀均以此为准，避免文案分叉。
+ */
+export const SUNBURST_TOOL_LABEL = '资产旭日图';
+
 /** 现有三件投研工具，顺序即侧栏顺序。 */
 export const RESEARCH_TOOLS: readonly ResearchTool[] = [
   {
     href: '/view/sunburst',
-    label: '资产旭日图',
+    label: SUNBURST_TOOL_LABEL,
     category: '看配置',
     description: '各类持仓填上金额，钱放在哪儿，一张图看占比。',
     detail: 'A 股 · 海外成熟 · 海外新兴',

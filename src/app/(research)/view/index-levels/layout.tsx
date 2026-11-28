@@ -4,7 +4,7 @@ import { Spline_Sans_Mono } from 'next/font/google';
 import './index-levels.css';
 
 export const metadata: Metadata = {
-  title: '点位跟踪 | 投资图表',
+  title: '点位跟踪 | 长流',
   description: '用官方收盘对照跟踪指数的判断点位',
 };
 

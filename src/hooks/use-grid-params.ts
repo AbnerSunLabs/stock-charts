@@ -5,6 +5,12 @@ import { useCallback, useMemo, useState } from 'react';
 
 interface UseGridParamsReturn {
   params: GridParams;
+  /**
+   * 更新单个数值参数。
+   *
+   * 清空行为（全字段统一契约）：InputNumber 清空时上游传 null，此处一律忽略并
+   * 保留上一次的有效值——受控输入在失焦时如实回弹显示该值，不引入隐藏默认值兜底。
+   */
   updateParam: (key: keyof GridParams, value: number | null) => void;
   updateBudgetMode: (mode: GridBudgetMode) => void;
   setAlignLastGridToStep: (enabled: boolean) => void;
@@ -29,6 +35,7 @@ export function useGridParams(initialParams: GridParams): UseGridParamsReturn {
 
   const updateParam = useCallback(
     (key: keyof GridParams, value: number | null) => {
+      // 清空（null）：保留当前有效值，失焦回弹显示由受控组件完成（见接口注释）
       if (value === null) return;
       setParams(prev => ({ ...prev, [key]: value }));
     },

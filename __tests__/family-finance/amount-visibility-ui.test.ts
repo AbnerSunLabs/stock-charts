@@ -21,9 +21,9 @@ describe('FamilyOverviewPage amount visibility contract', () => {
     expect(source).not.toContain('EyeInvisibleFilled');
     expect(source).toContain('family-finance-header__title-row');
     expect(source).toContain('FamilyAmountVisibilityProvider');
-    expect(source).toContain(
-      'const [amountsVisible, setAmountsVisible] = useState(false)'
-    );
+    // 显隐状态走三页共享源（localStorage 持久化），不再是页面各自的 useState
+    expect(source).toContain('useFamilyAmountVisibilityState');
+    expect(source).not.toContain('const [amountsVisible, setAmountsVisible] = useState(false)');
     expect(source).not.toContain('<Switch');
   });
 
@@ -31,6 +31,19 @@ describe('FamilyOverviewPage amount visibility contract', () => {
     expect(source).toContain('FamilyChartAmountFade');
     // 防回退到 key={amountsVisible} 整图重挂载方案
     expect(source).not.toContain('key={amountsVisible');
+  });
+
+  it('显隐共享状态源：localStorage 持久化、默认隐藏、读写均带兜底', () => {
+    const shared = readFileSync(
+      join(process.cwd(), 'src/components/family/family-amount-visibility.tsx'),
+      'utf8'
+    );
+    // 持久化 key 与默认隐藏（false）
+    expect(shared).toContain("'family-finance:amounts-visible'");
+    expect(shared).toContain('useState(false)');
+    // 读写均 try/catch：storage 不可用（隐私模式/被禁用）时退化为会话内共享
+    expect(shared).toMatch(/try\s*\{[\s\S]*localStorage\.getItem/);
+    expect(shared).toMatch(/try\s*\{[\s\S]*localStorage\.setItem/);
   });
 });
 

@@ -10,13 +10,19 @@ import {
 import { Tooltip } from 'antd';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import { ChangliuMark } from '@/components/brand/changliu-mark';
 import {
   RESEARCH_TOOLS,
   resolveResearchMenuKey,
 } from '@/components/research/research-catalog';
+import {
+  persistSidebarCollapsed,
+  readSidebarCollapsedPreference,
+  resolveSidebarCollapsed,
+  SIDEBAR_NARROW_QUERY,
+} from '@/components/research/sidebar-collapse';
 
 import './research-shell.css';
 
@@ -101,6 +107,20 @@ export function ResearchShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? '';
   const [collapsed, setCollapsed] = useState(false);
 
+  // 挂载后恢复折叠偏好：用户手动切换的记忆优先，无记忆时窄屏默认收起。
+  // 首帧固定展开（与 SSR 输出一致），避免 localStorage/视口读取造成水合不一致。
+  useEffect(() => {
+    const isNarrow = window.matchMedia(SIDEBAR_NARROW_QUERY).matches;
+    setCollapsed(resolveSidebarCollapsed(readSidebarCollapsedPreference(), isNarrow));
+  }, []);
+
+  /** 手动切换折叠态并持久化，之后以此偏好为准（覆盖窄屏默认）。 */
+  const toggleCollapsed = (): void => {
+    const next = !collapsed;
+    setCollapsed(next);
+    persistSidebarCollapsed(next);
+  };
+
   return (
     <div className="research-shell">
       <ResearchRail pathname={pathname} collapsed={collapsed} />
@@ -111,7 +131,7 @@ export function ResearchShell({ children }: { children: ReactNode }) {
             className="research-rail-toggle"
             aria-label={collapsed ? '展开菜单' : '收起菜单'}
             aria-expanded={!collapsed}
-            onClick={() => setCollapsed((open) => !open)}
+            onClick={toggleCollapsed}
           >
             <RailToggleIcon folded={collapsed} />
           </button>

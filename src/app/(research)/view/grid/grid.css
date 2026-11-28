@@ -18,7 +18,11 @@
   --accent: #0052ff;
   --accent-warm: #f4b000;
   --accent-electric-end: var(--accent-secondary);
-  --profit: #05b169;
+  /* 方向色（A股语义：红=涨/盈/买入，绿=跌/亏/卖出），全站统一：
+     --rise/--fall 只承担方向语义；--loss 保留给表单必填、校验错误等「警示红」，
+     不再与方向色混用（原先 盈绿亏红 与同页 红涨绿跌 互相矛盾）。 */
+  --rise: #cf202f;
+  --fall: #05b169;
   --loss: #cf202f;
   --surface-subtle: #f7f7f7;
   --surface-strong: #eef0f3;
@@ -641,12 +645,6 @@
 
 .grid-shell .grid-summary-bar__actions .ant-btn {
   min-height: 44px;
-}
-
-.grid-shell .grid-summary-bar__reason {
-  font-size: 0.75rem;
-  color: var(--muted-foreground);
-  max-width: 14rem;
 }
 
 .grid-shell .grid-save-island-wrap {
@@ -1519,13 +1517,14 @@
 }
 
 /* 方向色对齐全站 A股语义（红涨绿跌，同 index-levels 的 .chg）：
-   "再跌"= 跌（绿）、"再涨"= 涨（红）；盈亏金额仍用 盈绿亏红，两者语义不同 */
+   "再跌"= 跌（绿）、"再涨"= 涨（红）；盈亏金额同用 --rise/--fall（盈红亏绿），
+   同屏同一套方向语义，不再盈亏与行情互相矛盾 */
 .grid-shell .grid-portfolio-card__quote-main--drop {
-  color: var(--profit);
+  color: var(--fall);
 }
 
 .grid-shell .grid-portfolio-card__quote-main--rise {
-  color: var(--loss);
+  color: var(--rise);
 }
 
 .grid-shell .grid-portfolio-card__quote-main--flat,

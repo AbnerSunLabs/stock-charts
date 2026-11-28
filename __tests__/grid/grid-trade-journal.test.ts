@@ -105,6 +105,34 @@ describe('GridTradeJournal', () => {
 
     expect(container.textContent).toContain('222');
     expect(container.textContent).not.toContain('111');
+    /* 金额列与记账弹窗同一 formatter：恒两位小数 */
+    expect(container.textContent).toContain('444.00');
+    /* 盈亏列名与看板「总盈亏（按收盘估值）」区分口径 */
+    expect(container.textContent).toContain('已实现盈亏');
+    expect(container.textContent).not.toContain('盈利金额');
+  });
+
+  it('零策略零流水时不渲染筛选器与删除规则提示', () => {
+    act(() => {
+      root.render(
+        createElement(
+          App,
+          null,
+          createElement(GridTradeJournal, {
+            strategies: [],
+            trades: [],
+            strategyId: 'all',
+            onStrategyChange: () => undefined,
+            onDelete: () => Promise.resolve(),
+          })
+        )
+      );
+    });
+
+    expect(container.textContent).not.toContain('全部策略');
+    expect(container.textContent).not.toContain('全部方向');
+    expect(container.textContent).not.toContain('每档仅可删除最后录入的一笔');
+    expect(container.textContent).toContain('还没有成交流水');
   });
 
   it('点击组合卡片的流水后切换并只展示该策略流水', () => {
@@ -135,6 +163,10 @@ describe('GridTradeJournal', () => {
     }
 
     act(() => root.render(createElement(App, null, createElement(Harness))));
+
+    /* 收益标签自述口径；本夹具无行情数据 → 降级为「已实现盈亏（缺行情）」 */
+    expect(container.textContent).toContain('已实现盈亏（缺行情）');
+    expect(container.textContent).not.toContain('已实现收益');
 
     const strategyCard = Array.from(
       container.querySelectorAll<HTMLElement>('.grid-portfolio-card')

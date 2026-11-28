@@ -94,9 +94,9 @@ describe('指数悬停', () => {
       name: '中证传媒', code: '399971.SZ', points: POINTS, peHistory: POINTS, phase: 'ready',
     })));
     const cases = [
-      { tab: '近 5 年', label: '自2021-01-05以来累计涨跌', change: '+50.00%' },
-      { tab: '近 10 年', label: '自2016-01-05以来累计涨跌', change: '-40.00%' },
-      { tab: '有记录以来', label: '自2010-01-05以来累计涨跌', change: '+20.00%' },
+      { tab: '近 5 年', label: '自2021/01/05以来累计涨跌', change: '+50.00%' },
+      { tab: '近 10 年', label: '自2016/01/05以来累计涨跌', change: '-40.00%' },
+      { tab: '有记录以来', label: '自2010/01/05以来累计涨跌', change: '+20.00%' },
     ];
     for (const item of cases) {
       const button = Array.from(container.querySelectorAll('button')).find(node => node.textContent === item.tab);
@@ -117,7 +117,7 @@ describe('指数悬停', () => {
         points: filterCloseSpan(POINTS, span), peHistory: POINTS, phase: 'ready', span,
       })));
       const tip = hoverLatest();
-      const baseDate = span === 'all' ? '2010-01-05' : span === '10' ? '2016-01-05' : '2021-01-05';
+      const baseDate = span === 'all' ? '2010/01/05' : span === '10' ? '2016/01/05' : '2021/01/05';
       expect(tip.textContent).toContain(`自${baseDate}以来累计涨跌`);
     },
   );
@@ -130,7 +130,7 @@ describe('指数悬停', () => {
     })));
 
     const tip = hoverLatest();
-    expect(tip.textContent).toContain('距离最高点（2026-01-05）:0.00%');
+    expect(tip.textContent).toContain('距离最高点（2026/01/05）:0.00%');
   });
 
   it('悬停区间早期日期时，仍以整个所选区间的最高点为基准', () => {
@@ -144,7 +144,7 @@ describe('指数悬停', () => {
     })));
 
     expect(container.querySelector('.tip[data-show="true"]')?.textContent)
-      .toContain('距离最高点（2026-01-05）:-33.33%');
+      .toContain('距离最高点（2026/01/05）:-33.33%');
   });
 
   it('悬停在区间中途时，明确显示区间起点而非完整五年收益', () => {
@@ -161,8 +161,8 @@ describe('指数悬停', () => {
       bubbles: true, clientX: 408, clientY: 240,
     })));
     const tip = container.querySelector<HTMLElement>('.tip[data-show="true"]')!;
-    expect(tip.textContent).toContain('2023-01-05');
-    expect(tip.textContent).toContain('自2021-01-05以来累计涨跌');
+    expect(tip.textContent).toContain('2023/01/05');
+    expect(tip.textContent).toContain('自2021/01/05以来累计涨跌');
     expect(tip.textContent).toContain('+25.00%');
   });
 
@@ -179,11 +179,11 @@ describe('指数悬停', () => {
       })));
       return container.querySelector<HTMLElement>('.tip[data-show="true"]')!;
     };
-    expect(hoverLastPoint().textContent).toContain('自2007-01-05以来累计涨跌:+19.00%');
+    expect(hoverLastPoint().textContent).toContain('自2007/01/05以来累计涨跌:+19.00%');
     act(() => container.querySelector('svg')!.dispatchEvent(new WheelEvent('wheel', {
       bubbles: true, cancelable: true, clientX: 943, deltaY: -100,
     })));
-    expect(hoverLastPoint().textContent).toContain('自2007-01-05以来累计涨跌:+19.00%');
+    expect(hoverLastPoint().textContent).toContain('自2007/01/05以来累计涨跌:+19.00%');
   });
 
   it('缩放隐藏区间最高点后，距离最高点仍使用整个所选区间', () => {
@@ -202,7 +202,7 @@ describe('指数悬停', () => {
     })));
 
     expect(container.querySelector('.tip[data-show="true"]')?.textContent)
-      .toContain('距离最高点（2007-01-05）:-47.50%');
+      .toContain('距离最高点（2007/01/05）:-47.50%');
   });
 
   it('隐藏市盈率后仍保留当前时间范围的收盘提示', () => {
@@ -212,7 +212,7 @@ describe('指数悬停', () => {
     const button = Array.from(container.querySelectorAll('button')).find(node => node.textContent?.trim() === '市盈率');
     act(() => button!.click());
     const tip = hoverLatest();
-    expect(tip.textContent).toContain('自2021-01-05以来累计涨跌');
+    expect(tip.textContent).toContain('自2021/01/05以来累计涨跌');
     expect(tip.textContent).not.toContain('历史分位');
   });
 
@@ -228,14 +228,14 @@ describe('指数悬停', () => {
         svg.dispatchEvent(event);
       }
     });
-    expect(container.querySelector('.tip[data-show="true"]')?.textContent).toContain('2026-01-05');
+    expect(container.querySelector('.tip[data-show="true"]')?.textContent).toContain('2026/01/05');
     expect(svg.classList.contains('dragging')).toBe(false);
     const button = Array.from(container.querySelectorAll('button')).find(node => node.textContent === '近 10 年');
     act(() => button!.click());
     // 提示卡常驻挂载：切换范围后收起（data-show=false）且旧内容同步卸载
     expect(container.querySelector('.tip[data-show="true"]')).toBeNull();
     expect(container.querySelector('.tip')).not.toBeNull();
-    expect(container.querySelector('.tip')?.textContent).not.toContain('2026-01-05');
+    expect(container.querySelector('.tip')?.textContent).not.toContain('2026/01/05');
   });
 
   it('ETF 悬停保留成交价精度和买点说明', () => {
@@ -248,7 +248,7 @@ describe('指数悬停', () => {
       marks: MEDIA_ETF_TRADES,
     })));
     const tip = hoverLatest();
-    expect(tip.textContent).toContain('自2020-12-15以来累计涨跌');
+    expect(tip.textContent).toContain('自2020/12/15以来累计涨跌');
     expect(tip.textContent).toContain('0.945');
     expect(tip.textContent).toContain('买入 B');
     expect(tip.textContent).toContain('24.82 倍');
@@ -270,7 +270,7 @@ describe('指数悬停', () => {
     })));
     // 提示卡常驻挂载，但不得沿用上一只指数的触屏提示
     expect(container.querySelector('.tip[data-show="true"]')).toBeNull();
-    expect(container.querySelector('.tip')?.textContent).not.toContain('2026-01-05');
+    expect(container.querySelector('.tip')?.textContent).not.toContain('2026/01/05');
   });
 
   it('完整提示高于手机图表时向上展开，卡片底部保持可见', () => {

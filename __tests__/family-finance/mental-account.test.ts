@@ -8,6 +8,7 @@ import {
   formatMentalLedgerOptionLabel,
   groupMentalAccountsByPriority,
   listSelectableMentalLedgerItems,
+  MENTAL_PRIORITY_LABELS,
 } from '@/lib/family-finance/mental-account';
 
 function ledger(
@@ -197,6 +198,20 @@ describe('listSelectableMentalLedgerItems', () => {
     });
     expect(selectable.map(s => s.id).sort()).toEqual(['l1', 'l2', 'l3']);
   });
+
+  it('visible=false 时选项金额打码（金额显隐开关透传）', () => {
+    const selectable = listSelectableMentalLedgerItems({
+      items,
+      members,
+      allAccounts: [],
+      editingAccountId: null,
+      visible: false,
+    });
+    expect(selectable).toHaveLength(3);
+    for (const option of selectable) {
+      expect(option.label).toContain('****');
+    }
+  });
 });
 
 describe('formatMentalLedgerOptionLabel', () => {
@@ -209,6 +224,25 @@ describe('formatMentalLedgerOptionLabel', () => {
     expect(label).toContain('我');
     expect(label).toContain('稳钱');
     expect(label).toMatch(/¥|￥|1,234/);
+  });
+
+  it('隐藏时金额替换为掩码（默认显示保持兼容）', () => {
+    const label = formatMentalLedgerOptionLabel(
+      ledger({ id: 'l1', amount: 1234.5, fourPot: 'stable', name: '国债', memberId: 'm1' }),
+      new Map([['m1', '我']]),
+      { visible: false }
+    );
+    expect(label).toBe('国债 · 我 · 稳钱 · ****');
+  });
+});
+
+describe('MENTAL_PRIORITY_LABELS', () => {
+  it('三档优先级映射为用户可读名', () => {
+    expect(MENTAL_PRIORITY_LABELS).toEqual({
+      P0: 'P0 · 最高',
+      P1: 'P1 · 中',
+      P2: 'P2 · 低',
+    });
   });
 });
 

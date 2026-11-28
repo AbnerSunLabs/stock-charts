@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import { useFamilyAmountVisibility } from '@/components/family/family-amount-visibility';
 import { useFamilyChartAnimate } from '@/components/family/family-motion';
+import { MENTAL_PRIORITY_LABELS } from '@/lib/family-finance/mental-account';
 import { formatCompactCny, formatCny } from '@/lib/family-finance/format';
 import type { MentalGoalPriorityAggregate } from '@/types/family-finance';
 
@@ -14,6 +15,13 @@ const Column = dynamic(() => import('@ant-design/charts').then(mod => mod.Column
 });
 
 const BAR_COLORS = ['#0052ff', '#7c828a'] as const;
+
+/** X 轴/tooltip 标题用的优先级可读名；非枚举值原样返回。 */
+function priorityLabel(value: string): string {
+  return value === 'P0' || value === 'P1' || value === 'P2'
+    ? MENTAL_PRIORITY_LABELS[value]
+    : value;
+}
 
 interface FamilyMentalGoalsBarChartProps {
   aggregates: MentalGoalPriorityAggregate[];
@@ -67,6 +75,10 @@ export function FamilyMentalGoalsBarChart({
         color: { range: [...BAR_COLORS] },
       }}
       axis={{
+        x: {
+          // X 轴渲染用户可读的优先级名（P0 · 最高），不再裸出代码值
+          labelFormatter: (value: string) => priorityLabel(value),
+        },
         y: {
           labelFormatter: (value: number) =>
             formatCompactCny(value, { visible: amountsVisible }),
@@ -76,6 +88,7 @@ export function FamilyMentalGoalsBarChart({
         css: {
           zIndex: 1100,
         },
+        title: (datum: MentalGoalBarRow) => priorityLabel(datum.priority),
         items: [
           (datum: MentalGoalBarRow) => {
             const stats = completionByPriority.get(datum.priority);

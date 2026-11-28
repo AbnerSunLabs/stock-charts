@@ -13,8 +13,8 @@ export interface GridKpiItem {
 }
 
 function toneBySign(value: number): string | null {
-  if (value > 0) return 'var(--profit)';
-  if (value < 0) return 'var(--loss)';
+  if (value > 0) return 'var(--rise)';
+  if (value < 0) return 'var(--fall)';
   return null;
 }
 
