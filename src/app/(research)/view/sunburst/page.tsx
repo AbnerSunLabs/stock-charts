@@ -186,7 +186,19 @@ export default function SunburstPage() {
     setLeafAmounts(leafAmounts);
     setRestoredItemCount(countDraftItems(pruned));
     setDraftRestored(true);
+    skipNextChangeRef.current = true;
   }, []);
+
+  // 恢复横幅在用户首次改动后退场：计数是「恢复时刻」的快照，
+  // 继续编辑后不再滞留失真（清空重填另有自己的收回路径）
+  const skipNextChangeRef = useRef(false);
+  useEffect(() => {
+    if (skipNextChangeRef.current) {
+      skipNextChangeRef.current = false;
+      return;
+    }
+    setDraftRestored(prev => (prev ? false : prev));
+  }, [totalInvestment, leafAmounts]);
 
   // 草稿自动保存：金额变化 400ms 防抖写入；回到空表单时移除草稿键
   useEffect(() => {

@@ -12,7 +12,7 @@ export const GRID_LATEST_PROFIT_LABEL = '最新收益';
 
 /** 「最新收益」的口径说明（HelpTooltip 文案） */
 export const GRID_LATEST_PROFIT_TOOLTIP =
-  '已实现盈亏 + 未平仓股数按最新收盘价盯市的浮动盈亏';
+  '已实现盈亏；取得最新收盘价时，另加未平仓股数按收盘盯市的浮动盈亏（无行情时仅为已实现部分）';
 
 /** 流水页盈亏列标签：仅统计卖出部分 FIFO 已实现盈亏 */
 export const GRID_REALIZED_PROFIT_COLUMN_LABEL = '已实现盈利';

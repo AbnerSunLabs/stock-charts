@@ -79,12 +79,19 @@ export function FamilyPoliciesPage({ embedded = false, members: externalMembers 
   const { removingIds, fadeOutRow, settleRemovals } = useFamilyRowFadeRemoval();
   const [form] = Form.useForm();
 
+  // 内嵌成员经 ref 读取：externalMembers 引用随总览加载变化，
+  // 不应触发保单重复拉取（保单列表本身与成员无关，仅渲染取名字）
+  const externalMembersRef = useRef(externalMembers);
+  useEffect(() => {
+    externalMembersRef.current = externalMembers;
+  }, [externalMembers]);
+
   const reload = useCallback(async () => {
     // 状态变化：首屏加载 → 表格骨架；保单增删改 → 静默刷新（弹窗按钮自有 confirmLoading）
     const silent = loadedOnceRef.current;
     if (!silent) setLoading(true);
     try {
-      if (externalMembers) {
+      if (externalMembersRef.current) {
         // 总览内嵌：成员由外部下发（总览加载时已 ensureSelfMember），
         // 不再重复请求成员列表，只刷新保单
         setPolicies(await repo.listPolicies());
@@ -105,7 +112,7 @@ export function FamilyPoliciesPage({ embedded = false, members: externalMembers 
       // 刷新落定后清算删除淡出标记：失败时旧数据仍在的行恢复可见，杜绝幽灵行
       settleRemovals();
     }
-  }, [repo, message, settleRemovals, externalMembers]);
+  }, [repo, message, settleRemovals]);
 
   useEffect(() => {
     void reload();

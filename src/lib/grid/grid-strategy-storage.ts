@@ -15,7 +15,8 @@ import {
   type SavedGridStrategyV1,
 } from '@/types/grid-strategy-storage';
 
-const GRID_PARAM_NUMBER_KEYS = [
+/** 数值参数键清单（导出供计算器草稿校验复用，避免两份清单漂移） */
+export const GRID_PARAM_NUMBER_KEYS = [
   'minTradeUnit',
   'priceUnit',
   'basePrice',

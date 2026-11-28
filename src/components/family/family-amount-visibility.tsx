@@ -88,8 +88,17 @@ export function useFamilyAmountVisibilityState(): [
     setVisible(readSharedAmountsVisible());
     const listener = (next: boolean) => setVisible(next);
     sharedListeners.add(listener);
+    // 跨标签页同步：storage 事件只在其他标签页写入本键时触发本页刷新，
+    // 避免一个标签页隐藏、另一个还停留在明文（隐私底线不因多开而击穿）
+    const onStorage = (e: StorageEvent): void => {
+      if (e.key === AMOUNTS_VISIBLE_STORAGE_KEY) {
+        setVisible(readSharedAmountsVisible());
+      }
+    };
+    window.addEventListener('storage', onStorage);
     return () => {
       sharedListeners.delete(listener);
+      window.removeEventListener('storage', onStorage);
     };
   }, []);
 

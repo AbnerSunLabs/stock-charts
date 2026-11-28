@@ -4,6 +4,7 @@ import type {
 } from '@/types/grid-strategy-storage';
 import type { GridParams } from '@/types/grid';
 import {
+  GRID_PARAM_NUMBER_KEYS,
   assertSuccessfulGridSnapshot,
   parseSavedGridStrategy,
 } from '@/lib/grid/grid-strategy-storage';
@@ -38,26 +39,6 @@ export function getSessionStorageSafe(): StorageLike | null {
   }
 }
 
-/** 数值参数键清单：镜像 grid-strategy-storage 的 GRID_PARAM_NUMBER_KEYS，用于无快照草稿的结构校验 */
-const GRID_PARAM_NUMBER_KEYS = [
-  'minTradeUnit',
-  'priceUnit',
-  'basePrice',
-  'minPrice',
-  'totalBudget',
-  'amountPerGrid',
-  'smallGridStep',
-  'mediumGridStep',
-  'largeGridStep',
-  'amountMultiplier',
-  'profitReserveMultiplier',
-  'buyCommissionRate',
-  'sellCommissionRate',
-  'minCommission',
-  'stampDutyRate',
-  'transferFeeRate',
-  'slippageTicks',
-] as const satisfies ReadonlyArray<keyof GridParams>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

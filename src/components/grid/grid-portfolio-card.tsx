@@ -68,9 +68,11 @@ export function toPortfolioCardView(
   const sellAnchor = close == null ? null : pickLatestAwaitingSellPrice(levels, strategyTrades);
   // 无收盘时区分成因告知用户：代码无效 / 行情获取失败 / 仍在加载，不再一律光杆「收盘 —」
   const code = extractEtfCode(strategy.symbol);
+  const symbolText = strategy.symbol?.trim() ?? '';
   const closeLabel = quote
     ? `收盘 ${formatCloseMonthDay(quote.tradeDate)}`
-    : code == null
+    : // 留空是用户的主动选择（选填），不算错误；只有填了但解析不出 6 位代码才标注无效
+      code == null && symbolText.length > 0
       ? '收盘 · 代码无效'
       : opts?.quoteFailed
         ? '收盘 · 获取失败'

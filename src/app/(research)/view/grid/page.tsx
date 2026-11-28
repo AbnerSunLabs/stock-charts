@@ -33,7 +33,7 @@ import {
   readGridCalculatorDraft,
   writeGridCalculatorDraft
 } from '@/lib/grid/grid-calculator-draft';
-import { PENDING_GRID_STRATEGY_SAVE_KEY } from '@/lib/grid/grid-strategy-pending-save';
+import { PENDING_GRID_STRATEGY_SAVE_KEY, readPendingGridStrategySave } from '@/lib/grid/grid-strategy-pending-save';
 import { describeError } from '@/lib/describe-error';
 import { formatGridAmount, formatGridPrice } from '@/lib/grid/format-grid-amount';
 import { extractEtfCode } from '@/lib/grid/grid-board-close-quote';
@@ -318,7 +318,12 @@ function GridStrategyPageInner() {
     if (!storage) return;
     const query = new URLSearchParams(window.location.search);
     if (query.get('strategy')) return;
-    if (storage.getItem(PENDING_GRID_STRATEGY_SAVE_KEY)) return;
+    // 待保存意图仍有效时优先走它（登录后会弹命名框）；无主/过期的残留键
+    // 直接清理，不在未登录会话里永久压制草稿恢复
+    if (storage.getItem(PENDING_GRID_STRATEGY_SAVE_KEY) != null) {
+      if (readPendingGridStrategySave(storage) != null) return;
+      storage.removeItem(PENDING_GRID_STRATEGY_SAVE_KEY);
+    }
     const draft = readGridCalculatorDraft(storage);
     if (!draft) return;
     replaceParams(draft.config.params);

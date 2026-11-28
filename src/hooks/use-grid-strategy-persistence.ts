@@ -1,5 +1,6 @@
 'use client';
 
+import { getSessionStorageSafe } from '@/lib/grid/grid-calculator-draft';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
@@ -70,16 +71,7 @@ function sortByUpdatedAtDesc(items: GridStrategyMetadata[]): GridStrategyMetadat
   return [...items].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
 }
 
-function getSessionStorage(): Storage | null {
-  // 与 grid-calculator-draft 的 getSessionStorageSafe 同一兜底口径：
-  // 访问器自身抛异常（隐私模式）时返回 null，待保存意图静默降级
-  if (typeof window === 'undefined') return null;
-  try {
-    return window.sessionStorage;
-  } catch {
-    return null;
-  }
-}
+
 
 /**
  * 网格策略登录、列表与 CRUD 编排（不含页面结果 state）。
@@ -145,7 +137,7 @@ export function useGridStrategyPersistence(
         const nextUser = !error && data.user ? data.user : null;
         setUser(nextUser);
 
-        const storage = getSessionStorage();
+        const storage = getSessionStorageSafe();
         if (!storage || restoredRef.current) return;
         restoredRef.current = true;
 
@@ -190,7 +182,7 @@ export function useGridStrategyPersistence(
   }, [handleAuthError, onRestorePendingSave, repo]);
 
   const openLibrary = useCallback(async () => {
-    const storage = getSessionStorage();
+    const storage = getSessionStorageSafe();
     if (!user) {
       if (storage) writePendingGridStrategyLibrary(storage);
       setLoginPurpose('library');
@@ -203,7 +195,7 @@ export function useGridStrategyPersistence(
 
   const closeLibrary = useCallback(() => {
     setLibraryOpen(false);
-    const storage = getSessionStorage();
+    const storage = getSessionStorageSafe();
     if (storage) clearPendingGridStrategyLibrary(storage);
   }, []);
 
@@ -241,11 +233,11 @@ export function useGridStrategyPersistence(
         setStrategies(prev =>
           sortByUpdatedAtDesc([meta, ...prev.filter(s => s.id !== meta.id)])
         );
-        const storage = getSessionStorage();
+        const storage = getSessionStorageSafe();
         if (storage) clearPendingGridStrategySave(storage);
       } catch (error) {
         if (handleAuthError(error)) {
-          const storage = getSessionStorage();
+          const storage = getSessionStorageSafe();
           if (storage) writePendingGridStrategySave(payload, storage);
         }
         throw error;
@@ -271,7 +263,7 @@ export function useGridStrategyPersistence(
         );
       } catch (error) {
         if (handleAuthError(error)) {
-          const storage = getSessionStorage();
+          const storage = getSessionStorageSafe();
           if (storage) writePendingGridStrategySave(payload, storage);
         }
         throw error;
@@ -328,7 +320,7 @@ export function useGridStrategyPersistence(
   const requireLoginForSave = useCallback(
     (payload: GridStrategySavePayload): boolean => {
       if (user) return false;
-      const storage = getSessionStorage();
+      const storage = getSessionStorageSafe();
       if (storage) writePendingGridStrategySave(payload, storage);
       setLoginPurpose('save');
       setLoginOpen(true);
@@ -348,7 +340,7 @@ export function useGridStrategyPersistence(
     setListError(null);
     setLibraryOpen(false);
     setLoginOpen(false);
-    const storage = getSessionStorage();
+    const storage = getSessionStorageSafe();
     if (storage) clearAllGridStrategyPendingIntents(storage);
   }, []);
 

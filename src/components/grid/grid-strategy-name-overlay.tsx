@@ -312,11 +312,8 @@ export function GridStrategyNameOverlay({
             </p>
           ) : null}
           <label className="grid-name-overlay__label" htmlFor="grid-strategy-symbol-input">
-            <span className="grid-name-overlay__required" aria-hidden>
-              *
-            </span>
             标的代码
-            <HelpTooltip title="6 位 ETF 数字代码，用于组合看板收盘对比" />
+            <HelpTooltip title="选填。6 位 ETF 数字代码，用于组合看板收盘对比；留空则不做行情对比" />
           </label>
           <input
             id="grid-strategy-symbol-input"
