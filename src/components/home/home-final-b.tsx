@@ -142,7 +142,9 @@ export function HomeFinalB() {
   const { message } = App.useApp();
   const [loginOpen, setLoginOpen] = useState(false);
   /** OAuth 回调失败（?auth_error=）的一次性顶部提示；null 表示无失败或已关闭 */
-  const [authErrorReason, clearAuthError] = useAuthErrorNotice();
+  const [authErrorReason, clearAuthError, authRetryNext] = useAuthErrorNotice();
+  /** 本次登录的目标页：家账入口固定 /view/family；失败重试沿用发起登录的原目标 */
+  const [loginRedirectTo, setLoginRedirectTo] = useState('/view/family');
   /** 「打开家账」被白名单拒绝：如实提示原因与指引，保留会话不登出 */
   const [familyDenied, setFamilyDenied] = useState(false);
   /** 「打开家账」核验中：按钮禁用 + 箭头换转圈 + 文案「正在核验…」，请求结束自动复位。 */
@@ -170,8 +172,10 @@ export function HomeFinalB() {
         return;
       }
       // 未登录：点击「打开家账」即用户主动的登录意图，此时才弹登录窗
+      setLoginRedirectTo('/view/family');
       setLoginOpen(true);
     } catch {
+      setLoginRedirectTo('/view/family');
       setLoginOpen(true);
     } finally {
       setCheckingFamily(false);
@@ -195,7 +199,10 @@ export function HomeFinalB() {
             <AuthFailureAlert
               reason={authErrorReason}
               onClose={clearAuthError}
-              onRetry={() => setLoginOpen(true)}
+              onRetry={() => {
+                setLoginRedirectTo(authRetryNext ?? '/view/family');
+                setLoginOpen(true);
+              }}
             />
           )}
           <div className="intro home-intro motion-enter--card"><h1><span className="h-line"><span className="h-strong">家里的账</span><span className="h-soft">要清，</span></span><span className="h-line"><span className="h-strong">手里的仓</span><span className="h-soft">要稳。</span></span></h1><p>不猜涨跌。钱记清楚，买卖的规矩提前写好，剩下的交给时间。</p></div>
@@ -206,7 +213,10 @@ export function HomeFinalB() {
                 onSwitchAccount={() => {
                   // 先登出再弹登录：否则 GitHub 对已授权账号静默回调，
                   // 「换账号」会绕一圈回到同一个被拒账号
-                  void signOut().finally(() => setLoginOpen(true));
+                  void signOut().finally(() => {
+                    setLoginRedirectTo('/view/family');
+                    setLoginOpen(true);
+                  });
                 }}
               />
             </div>
@@ -217,7 +227,7 @@ export function HomeFinalB() {
           </div>
         </section>
       </main>
-      <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} redirectTo="/view/family" />
+      <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} redirectTo={loginRedirectTo} />
     </div>
   );
 }

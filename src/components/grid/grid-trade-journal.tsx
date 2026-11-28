@@ -150,9 +150,9 @@ export function GridTradeJournal({
       width: 80,
       render: (side: 'buy' | 'sell') =>
         side === 'buy' ? (
-          <Tag color="processing">买入</Tag>
+          <Tag color="red">买入</Tag>
         ) : (
-          <Tag color="success">卖出</Tag>
+          <Tag color="green">卖出</Tag>
         ),
     },
     {

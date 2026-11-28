@@ -107,8 +107,8 @@ describe('GridTradeJournal', () => {
     expect(container.textContent).not.toContain('111');
     /* 金额列与记账弹窗同一 formatter：恒两位小数 */
     expect(container.textContent).toContain('444.00');
-    /* 盈亏列名与看板「最新收益」区分口径 */
-    expect(container.textContent).toContain('已实现盈利');
+    /* 盈亏列名与看板「总盈亏（按收盘估值）」区分口径 */
+    expect(container.textContent).toContain('已实现盈亏');
     expect(container.textContent).not.toContain('盈利金额');
   });
 
@@ -164,8 +164,8 @@ describe('GridTradeJournal', () => {
 
     act(() => root.render(createElement(App, null, createElement(Harness))));
 
-    /* 收益标签统一为「最新收益」，旧名「已实现收益」不再出现 */
-    expect(container.textContent).toContain('最新收益');
+    /* 收益标签自述口径；本夹具无行情数据 → 降级为「已实现盈亏（缺行情）」 */
+    expect(container.textContent).toContain('已实现盈亏（缺行情）');
     expect(container.textContent).not.toContain('已实现收益');
 
     const strategyCard = Array.from(

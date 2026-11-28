@@ -211,13 +211,29 @@ export default function SunburstPage() {
     leaves: Record<string, number>;
   } | null>(null);
 
-  // 草稿自动保存：金额变化 400ms 防抖写入；回到空表单时移除草稿键
+  // 草稿自动保存：金额变化 400ms 防抖写入；回到空表单时移除草稿键；
+  // 离开页面（卸载）与刷新/关闭（pagehide）时同步冲刷，防抖窗口内不丢键击
+  const saveDraftRef = useRef((): void => {
+    savePositionDraft({ totalInvestment, leafAmounts });
+  });
+  saveDraftRef.current = () => {
+    savePositionDraft({ totalInvestment, leafAmounts });
+  };
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      savePositionDraft({ totalInvestment, leafAmounts });
-    }, POSITION_DRAFT_DEBOUNCE_MS);
+    const timer = window.setTimeout(
+      () => saveDraftRef.current(),
+      POSITION_DRAFT_DEBOUNCE_MS
+    );
     return () => window.clearTimeout(timer);
   }, [totalInvestment, leafAmounts]);
+  useEffect(() => {
+    const flush = (): void => saveDraftRef.current();
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, []);
 
   /** 清空重填：丢弃已恢复内容属破坏性操作，modal.confirm 二次确认后执行 */
   const handleClearDraft = useCallback(() => {
@@ -368,6 +384,27 @@ export default function SunburstPage() {
     return () => window.clearTimeout(timer);
   }, [chartData]);
 
+  /** 画布已为当前数据落笔：解锁下载（React 状态先于异步重绘，直接解锁会导出旧图） */
+  const [chartPainted, setChartPainted] = useState(false);
+  useEffect(() => {
+    if (!chartData) return;
+    setChartPainted(false);
+    let cancelled = false;
+    // 双 requestAnimationFrame：确保图表库完成本轮数据到画布的绘制
+    const raf1 = requestAnimationFrame(() => {
+      const raf2 = requestAnimationFrame(() => {
+        if (!cancelled) setChartPainted(true);
+      });
+      raf2Ref.current = raf2;
+    });
+    const raf2Ref = { current: raf1 };
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2Ref.current);
+    };
+  }, [chartData]);
+
   const handleDownloadPng = useCallback(() => {
     const wrap = chartWrapRef.current;
     if (!wrap) {
@@ -429,8 +466,12 @@ export default function SunburstPage() {
             type="button"
             className={SUNBURST_BTN_SECONDARY}
             onClick={handleDownloadPng}
-            disabled={chartStale}
-            title={chartStale ? '金额已修改，重新生成后可下载' : undefined}
+            disabled={chartStale || !chartPainted}
+            title={
+              chartStale
+                ? '金额已修改，重新生成后可下载'
+                : undefined
+            }
           >
             下载图表 PNG
           </button>

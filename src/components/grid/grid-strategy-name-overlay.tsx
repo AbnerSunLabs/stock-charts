@@ -321,7 +321,6 @@ export function GridStrategyNameOverlay({
               symbolInvalid ? ' grid-name-overlay__input--error' : ''
             }`}
             value={symbol}
-            maxLength={6}
             inputMode="numeric"
             autoComplete="off"
             placeholder="例如：510300"

@@ -518,20 +518,38 @@ function GridStrategyPageInner() {
   });
 
   // 草稿防抖落盘：只在存在未保存改动时写入，纯净态不产生草稿；
-  // 保存成功/打开云端策略/显式重置由各自路径清键，防止幽灵草稿
-  useEffect(() => {
+  // 保存成功/打开云端策略/显式重置由各自路径清键，防止幽灵草稿。
+  // 快照仅在「参数与生成该结果的配置一致」（!draftDirty）时随草稿保存：
+  // 参数已改而结果未重新生成时存参数不存结果，杜绝恢复出可保存的错配对
+  const persistDraftNow = useCallback(() => {
     if (!draftDirty && !generatedDirty) return;
     const storage = getSessionStorageSafe();
     if (!storage) return;
-    const timer = window.setTimeout(() => {
-      writeGridCalculatorDraft(
-        draftConfig,
-        hasResult ? result : null,
-        storage
-      );
-    }, CALCULATOR_DRAFT_DEBOUNCE_MS);
+    writeGridCalculatorDraft(
+      draftConfig,
+      hasResult && !draftDirty ? result : null,
+      storage
+    );
+  }, [draftConfig, result, draftDirty, generatedDirty, hasResult]);
+  const persistDraftRef = useRef(persistDraftNow);
+  persistDraftRef.current = persistDraftNow;
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => persistDraftRef.current(),
+      CALCULATOR_DRAFT_DEBOUNCE_MS
+    );
     return () => window.clearTimeout(timer);
   }, [draftConfig, result, draftDirty, generatedDirty, hasResult]);
+  // 离开页面（组件卸载）与刷新/关闭（pagehide）时同步冲刷：
+  // 防抖窗口内的最后一次录入不再丢失
+  useEffect(() => {
+    const flush = (): void => persistDraftRef.current();
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, []);
 
   const buildSavePayload = (): GridStrategySavePayload | null => {
     if (!generatedConfig || !result || !hasResult) return null;

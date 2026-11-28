@@ -7,6 +7,7 @@ import {
 } from '@/components/grid/grid-portfolio-card';
 import {
   GRID_LATEST_PROFIT_LABEL,
+  GRID_LATEST_PROFIT_LABEL_DEGRADED,
   GRID_LATEST_PROFIT_TOOLTIP,
   GRID_MAX_LOSS_TOOLTIP,
 } from '@/components/grid/grid-pnl-labels';
@@ -49,6 +50,8 @@ interface BoardKpis {
   dd: number;
   realized: number;
   buyCost: number;
+  /** 任一策略缺行情：汇总数字含未估值持仓 */
+  anyQuoteMissing: boolean;
 }
 
 /** 汇总行单项：有 tooltip 时标签旁带问号说明 */
@@ -132,7 +135,9 @@ function BoardSummaryRow({ kpis }: { kpis: BoardKpis }) {
       color: 'var(--fall)',
     },
     {
-      label: GRID_LATEST_PROFIT_LABEL,
+      label: kpis.anyQuoteMissing
+        ? GRID_LATEST_PROFIT_LABEL_DEGRADED
+        : GRID_LATEST_PROFIT_LABEL,
       value: formatSignedGridAmount(kpis.realized),
       color:
         kpis.realized > 0
@@ -257,7 +262,9 @@ export function GridPortfolioBoard({
       buyCost += c.st.occupied;
     }
     const dd = maxCapital > 0 ? (maxLoss / maxCapital) * 100 : 0;
-    return { maxCapital, maxLoss, dd, realized, buyCost };
+    // 任一策略缺行情：汇总里就有未经估值的持仓，标签同步自述降级口径
+    const anyQuoteMissing = cards.some(c => c.closeText === '—');
+    return { maxCapital, maxLoss, dd, realized, buyCost, anyQuoteMissing };
   }, [cards]);
 
   /** 捕获卡片当前布局（必须在触发重排的 setState 之前调用） */

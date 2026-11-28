@@ -103,7 +103,7 @@ describe('首页「打开家账」白名单拒绝呈现契约', () => {
     // signOut 只允许出现在「换账号登录」的显式点击路径里（否则 GitHub 静默回调同一被拒账号）
     const deniedBranch = source.split("reason === 'denied'")[1]?.slice(0, 300) ?? '';
     expect(deniedBranch).not.toContain('signOut');
-    expect(source).toContain('signOut().finally(() => setLoginOpen(true))');
+    expect(source).toContain('void signOut().finally(() => {');
     // denied 分支单独呈现，说明真实原因并给出联系管理员的指引
     expect(source).toContain("reason === 'denied'");
     expect(source).toContain('FamilyDeniedAlert');

@@ -28,25 +28,40 @@ export function readAuthErrorCode(search: string): AuthErrorCode | null {
 }
 
 /**
+ * 校验回调带回的重试目标：仅接受站内相对路径，防开放重定向。
+ */
+export function readAuthRetryNext(search: string): string | null {
+  const raw = new URLSearchParams(search).get('next');
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\') || raw.includes('://')) {
+    return null;
+  }
+  return raw;
+}
+
+/**
  * 一次性消费 OAuth 回调失败参数：读 ?auth_error= 展示顶部提示，
  * 并用 router.replace 清掉参数，避免刷新或分享链接时重复弹出。
  * 沿用 useLegacyToolsRedirect 惯用法（effect 读 window.location + replace），
  * 不引入 useSearchParams，首页保持静态渲染、无需 Suspense 边界。
- * @returns [失败原因文案, 关闭提示的回调]；无失败参数时文案为 null
+ * @returns [失败原因文案, 关闭提示的回调, 重试登录的目标路径（无则 null）]
  */
-export function useAuthErrorNotice(): [string | null, () => void] {
+export function useAuthErrorNotice(): [string | null, () => void, string | null] {
   const router = useRouter();
   const [reason, setReason] = useState<string | null>(null);
+  const [retryNext, setRetryNext] = useState<string | null>(null);
 
   useEffect(() => {
     // 挂载后才读 location：SSR 首帧不依赖浏览器环境，避免水合不一致
     const code = readAuthErrorCode(window.location.search);
     if (!code) return;
     setReason(AUTH_ERROR_REASONS[code]);
-    // 只清 auth_error 一个参数，保留路径、hash 与其余查询参数
+    // 重试沿用发起登录时的目标页（如从网格保存发起，重试成功后回到网格）
+    setRetryNext(readAuthRetryNext(window.location.search));
+    // 只清 auth_error 与 next 两个参数，保留路径、hash 与其余查询参数
     // （同跳携带的 utm 等深链参数不应随失败提示一起消失）
     const rest = new URLSearchParams(window.location.search);
     rest.delete('auth_error');
+    rest.delete('next');
     const query = rest.toString();
     router.replace(
       `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`
@@ -54,7 +69,7 @@ export function useAuthErrorNotice(): [string | null, () => void] {
   }, [router]);
 
   const clearReason = useCallback((): void => setReason(null), []);
-  return [reason, clearReason];
+  return [reason, clearReason, retryNext];
 }
 
 /**

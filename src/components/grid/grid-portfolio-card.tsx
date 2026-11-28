@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 
 import {
   GRID_LATEST_PROFIT_LABEL,
+  GRID_LATEST_PROFIT_LABEL_DEGRADED,
   GRID_LATEST_PROFIT_TOOLTIP,
   GRID_MAX_LOSS_TOOLTIP,
 } from '@/components/grid/grid-pnl-labels';
@@ -48,6 +49,8 @@ export interface PortfolioCardView {
   buyView: BoardDistanceView;
   sellView: BoardDistanceView;
   latestProfit: number;
+  /** 收益标签：行情缺失时自述降级口径（仅已实现），不靠 tooltip 传达 */
+  profitLabel: string;
 }
 
 /** 看板卡片上的数字，点位页复用同一份。 */
@@ -89,6 +92,8 @@ export function toPortfolioCardView(
     buyView: describeBoardDistance(close, buyAnchor, priceUnit),
     sellView: describeBoardDistance(close, sellAnchor, priceUnit),
     latestProfit: computeLatestProfit(st, close),
+    profitLabel:
+      close == null ? GRID_LATEST_PROFIT_LABEL_DEGRADED : GRID_LATEST_PROFIT_LABEL,
   };
 }
 
@@ -109,7 +114,7 @@ export function GridPortfolioCard({
   onOpenJournal: (strategyId: string) => void;
   onEdit?: (strategy: SavedGridStrategyV1) => void;
 }) {
-  const { s, st, maxLoss, closeLabel, closeText, buyView, sellView, latestProfit } = view;
+  const { s, st, maxLoss, closeLabel, closeText, buyView, sellView, latestProfit, profitLabel } = view;
   return (
     <Card
       className="grid-portfolio-card"
@@ -163,7 +168,7 @@ export function GridPortfolioCard({
           </div>
           <div className="grid-portfolio-card__kpi">
             <KpiLabel
-              label={GRID_LATEST_PROFIT_LABEL}
+              label={profitLabel}
               tooltip={GRID_LATEST_PROFIT_TOOLTIP}
             />
             <span
