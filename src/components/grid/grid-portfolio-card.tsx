@@ -55,7 +55,7 @@ export function toPortfolioCardView(
   strategy: SavedGridStrategyV1,
   trades: GridStrategyTrade[],
   quote: EtfLatestClose | undefined,
-  opts?: { quoteFailed?: boolean }
+  opts?: { quoteFailed?: boolean; quoteMissing?: boolean }
 ): PortfolioCardView {
   const levelKeys = strategy.resultSnapshot.legs.map(leg => leg.id);
   const strategyTrades = trades.filter(trade => trade.strategyId === strategy.id);
@@ -76,7 +76,9 @@ export function toPortfolioCardView(
       ? '收盘 · 代码无效'
       : opts?.quoteFailed
         ? '收盘 · 获取失败'
-        : '收盘';
+        : opts?.quoteMissing
+          ? '收盘 · 暂无行情'
+          : '收盘';
   return {
     s: strategy,
     st,

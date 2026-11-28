@@ -204,25 +204,12 @@ export default function SunburstPage() {
     };
   }, []);
 
-  // 恢复横幅在用户改动（输入偏离恢复快照）后退场：计数是恢复时刻的快照，不滞留失真
+  /** 恢复时刻的输入快照：横幅可见性在渲染期派生（无 effect、无状态更新链，
+   *  从时序上杜绝「恢复赋值被误判为用户改动」把横幅顶掉的问题） */
   const restoredInputsRef = useRef<{
     total: number | null;
     leaves: Record<string, number>;
   } | null>(null);
-  useEffect(() => {
-    setDraftRestored(prev => {
-      if (!prev) return prev;
-      const snap = restoredInputsRef.current;
-      if (snap == null) return prev;
-      if (
-        snap.total === totalInvestment &&
-        sameLeafAmounts(snap.leaves, leafAmounts)
-      ) {
-        return prev;
-      }
-      return false;
-    });
-  }, [totalInvestment, leafAmounts]);
 
   // 草稿自动保存：金额变化 400ms 防抖写入；回到空表单时移除草稿键
   useEffect(() => {
@@ -416,7 +403,12 @@ export default function SunburstPage() {
         onLeafAmountChange={handleLeafAmountChange}
         calculatedNodes={calculatedNodes}
         warnings={warnings}
-        draftRestored={draftRestored}
+        draftRestored={
+          draftRestored &&
+          restoredInputsRef.current != null &&
+          restoredInputsRef.current.total === totalInvestment &&
+          sameLeafAmounts(restoredInputsRef.current.leaves, leafAmounts)
+        }
         restoredItemCount={restoredItemCount}
         onClearDraft={handleClearDraft}
       />
@@ -443,7 +435,13 @@ export default function SunburstPage() {
             下载图表 PNG
           </button>
         )}
-        {hasChart && chartStale && buildChartData() != null ? (
+        {hasChart &&
+        chartStale &&
+        canGenerateSunburstChart(effectiveTotal) &&
+        !(
+          totalInvestment != null &&
+          roundAmount(allocatedTotal) > roundAmount(totalInvestment)
+        ) ? (
           <span className="text-xs text-[var(--text-muted)]">
             金额已修改，重新生成后可下载
           </span>

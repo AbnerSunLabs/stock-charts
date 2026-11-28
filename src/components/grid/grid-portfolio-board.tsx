@@ -237,11 +237,10 @@ export function GridPortfolioBoard({
     return strategies.map(strategy => {
       const code = extractEtfCode(strategy.symbol);
       return toPortfolioCardView(strategy, trades, code ? closes.get(code) : undefined, {
-        // 整体失败，或拉取已落定但库里没有该标的（新上市 ETF 等）：都如实标注成因
-        quoteFailed:
-          code != null &&
-          (quotePhase === 'failed' ||
-            (quotePhase === 'ready' && !closes.has(code))),
+        // 整体失败标「获取失败」；拉取成功但库里没有该标的（新上市 ETF 等）
+        // 标「暂无行情」——刷新重试救不了缺数据，口径与计算器页一致
+        quoteFailed: code != null && quotePhase === 'failed',
+        quoteMissing: code != null && quotePhase === 'ready' && !closes.has(code),
       });
     });
   }, [strategies, trades, closes, quotePhase]);

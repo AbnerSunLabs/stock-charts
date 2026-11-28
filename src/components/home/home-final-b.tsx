@@ -13,7 +13,7 @@ import {
   useAuthErrorNotice,
 } from '@/components/home/auth-error-notice';
 import { FamilyDeniedAlert } from '@/components/home/family-denied-alert';
-import { checkFamilyAccess } from '@/lib/supabase/auth';
+import { checkFamilyAccess, signOut } from '@/lib/supabase/auth';
 
 const moneyFills = [
   ...Array(22).fill('#e58a3f'),
@@ -203,7 +203,11 @@ export function HomeFinalB() {
             <div className="mt-8">
               <FamilyDeniedAlert
                 onClose={() => setFamilyDenied(false)}
-                onSwitchAccount={() => setLoginOpen(true)}
+                onSwitchAccount={() => {
+                  // 先登出再弹登录：否则 GitHub 对已授权账号静默回调，
+                  // 「换账号」会绕一圈回到同一个被拒账号
+                  void signOut().finally(() => setLoginOpen(true));
+                }}
               />
             </div>
           )}
