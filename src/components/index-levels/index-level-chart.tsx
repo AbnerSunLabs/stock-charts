@@ -536,7 +536,7 @@ export function IndexLevelChart({
       ) : null}
       {bare ? null : (
         <div className="chart-foot">
-          {last ? <span>更新至 {slashDate(last.tradeDate)}</span> : null}
+          {last ? <span>更新至 {formatTradeDate(last.tradeDate)}</span> : null}
         </div>
       )}
     </>
@@ -1269,6 +1269,3 @@ function fmtClose(value: number, digits: number): string {
   });
 }
 
-function slashDate(value: string): string {
-  return value.replaceAll("-", "/");
-}

@@ -121,8 +121,10 @@ function GridStrategyPageInner() {
   const [tradeModalOpen, setTradeModalOpen] = useState(false);
   const [tradeSubmitting, setTradeSubmitting] = useState(false);
   const [latestClose, setLatestClose] = useState<number | null>(null);
-  /** 行情拉取失败标志：与「代码解析失败」一起驱动可见提示，不再静默显示「—」 */
+  /** 行情拉取失败标志：与「代码解析失败」「无行情数据」一起驱动可见提示，不再静默显示「—」 */
   const [quoteFetchFailed, setQuoteFetchFailed] = useState(false);
+  /** 拉取成功但库里没有该标的（新上市 ETF 等）：也是可见的「—」成因之一 */
+  const [quoteNoData, setQuoteNoData] = useState(false);
   /** 挂载时恢复了计算器草稿：摘要条上方给一行不打断的提示，直至被消费/清空 */
   const [draftRestored, setDraftRestored] = useState(false);
   const shellRef = useRef<HTMLElement | null>(null);
@@ -353,9 +355,14 @@ function GridStrategyPageInner() {
     }
     let cancelled = false;
     setQuoteFetchFailed(false);
+    setQuoteNoData(false);
     void fetchLatestEtfCloses(createBrowserSupabaseClient(), [code])
       .then(map => {
-        if (!cancelled) setLatestClose(map.get(code)?.close ?? null);
+        if (!cancelled) {
+          const close = map.get(code)?.close ?? null;
+          setLatestClose(close);
+          setQuoteNoData(close == null);
+        }
       })
       .catch(() => {
         // 拉取失败不再静默：置失败标志，页面给可见提示（「—」有原因说明）
@@ -884,6 +891,9 @@ function GridStrategyPageInner() {
     }
     if (quoteFetchFailed) {
       return '最新行情获取失败，持仓市值与摊薄成本暂按「—」显示，刷新页面可重试。';
+    }
+    if (quoteNoData) {
+      return '行情库暂无该标的的收盘数据（可能为新上市 ETF），最新收盘对比按「—」显示。';
     }
     return null;
   })();

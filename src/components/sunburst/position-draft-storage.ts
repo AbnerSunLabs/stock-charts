@@ -19,9 +19,9 @@ export interface PositionDraft {
   leafAmounts: Record<string, number>;
 }
 
-/** 金额合法性：非负有限数字（页面录入时已按分归一，这里只做兜底校验） */
+/** 总投资额合法性：必须为正数（0 无法出图，恢复它只会得到注定不可用的状态） */
 function isValidAmount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
 }
 
 /** 叶子金额合法性：必须为正数（页面录入时 0 会被删除，不会存入草稿） */

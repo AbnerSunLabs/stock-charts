@@ -154,6 +154,16 @@ function SunburstStage({
  * 录入防抖落本地草稿（刷新/切走自动恢复）；生成过图表后金额变化自动重绘，
  * 下载仅在图表与当前输入一致时可用。
  */
+/** 叶子金额浅比较（键集合 + 各值相等）：恢复快照与当前输入的一致性判定 */
+function sameLeafAmounts(
+  a: Record<string, number>,
+  b: Record<string, number>
+): boolean {
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every(key => a[key] === b[key]);
+}
+
 export default function SunburstPage() {
   const { message, modal } = App.useApp();
   const [totalInvestment, setTotalInvestment] = useState<number | null>(null);
@@ -186,18 +196,32 @@ export default function SunburstPage() {
     setLeafAmounts(leafAmounts);
     setRestoredItemCount(countDraftItems(pruned));
     setDraftRestored(true);
-    skipNextChangeRef.current = true;
+    // 记录恢复时刻的输入快照：横幅退场只认「与快照不一致的后续改动」，
+    // 不依赖 effect 触发顺序（恢复赋值本身绝不能清掉横幅）
+    restoredInputsRef.current = {
+      total: pruned.totalInvestment,
+      leaves: pruned.leafAmounts,
+    };
   }, []);
 
-  // 恢复横幅在用户首次改动后退场：计数是「恢复时刻」的快照，
-  // 继续编辑后不再滞留失真（清空重填另有自己的收回路径）
-  const skipNextChangeRef = useRef(false);
+  // 恢复横幅在用户改动（输入偏离恢复快照）后退场：计数是恢复时刻的快照，不滞留失真
+  const restoredInputsRef = useRef<{
+    total: number | null;
+    leaves: Record<string, number>;
+  } | null>(null);
   useEffect(() => {
-    if (skipNextChangeRef.current) {
-      skipNextChangeRef.current = false;
-      return;
-    }
-    setDraftRestored(prev => (prev ? false : prev));
+    setDraftRestored(prev => {
+      if (!prev) return prev;
+      const snap = restoredInputsRef.current;
+      if (snap == null) return prev;
+      if (
+        snap.total === totalInvestment &&
+        sameLeafAmounts(snap.leaves, leafAmounts)
+      ) {
+        return prev;
+      }
+      return false;
+    });
   }, [totalInvestment, leafAmounts]);
 
   // 草稿自动保存：金额变化 400ms 防抖写入；回到空表单时移除草稿键
@@ -419,7 +443,7 @@ export default function SunburstPage() {
             下载图表 PNG
           </button>
         )}
-        {hasChart && chartStale ? (
+        {hasChart && chartStale && buildChartData() != null ? (
           <span className="text-xs text-[var(--text-muted)]">
             金额已修改，重新生成后可下载
           </span>

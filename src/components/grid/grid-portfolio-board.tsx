@@ -195,8 +195,8 @@ export function GridPortfolioBoard({
   const [closes, setCloses] = useState<Map<string, EtfLatestClose>>(
     () => new Map()
   );
-  /** 行情整体拉取失败时，卡片收盘格给出「获取失败」而非静默「—」 */
-  const [quoteFailed, setQuoteFailed] = useState(false);
+  /** 行情拉取阶段：loading 期间不误报，ready/failed 后缺键也如实标注「获取失败」 */
+  const [quotePhase, setQuotePhase] = useState<'loading' | 'ready' | 'failed'>('loading');
   const cardsRef = useRef<HTMLDivElement>(null);
   const flipStateRef = useRef<BoardFlipState | null>(null);
 
@@ -210,21 +210,22 @@ export function GridPortfolioBoard({
     );
     if (codes.length === 0) {
       setCloses(new Map());
-      setQuoteFailed(false);
+      setQuotePhase('ready');
       return;
     }
     let cancelled = false;
+    setQuotePhase('loading');
     void fetchLatestEtfCloses(createBrowserSupabaseClient(), codes)
       .then(map => {
         if (!cancelled) {
           setCloses(map);
-          setQuoteFailed(false);
+          setQuotePhase('ready');
         }
       })
       .catch(() => {
         if (!cancelled) {
           setCloses(new Map());
-          setQuoteFailed(true);
+          setQuotePhase('failed');
         }
       });
     return () => {
@@ -236,10 +237,14 @@ export function GridPortfolioBoard({
     return strategies.map(strategy => {
       const code = extractEtfCode(strategy.symbol);
       return toPortfolioCardView(strategy, trades, code ? closes.get(code) : undefined, {
-        quoteFailed: code != null && quoteFailed,
+        // 整体失败，或拉取已落定但库里没有该标的（新上市 ETF 等）：都如实标注成因
+        quoteFailed:
+          code != null &&
+          (quotePhase === 'failed' ||
+            (quotePhase === 'ready' && !closes.has(code))),
       });
     });
-  }, [strategies, trades, closes, quoteFailed]);
+  }, [strategies, trades, closes, quotePhase]);
 
   const kpis = useMemo<BoardKpis>(() => {
     let maxCapital = 0;
