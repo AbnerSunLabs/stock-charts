@@ -1,0 +1,29 @@
+/**
+ * 网格收益口径的共享标签与说明文案。
+ *
+ * 「最新收益」（看板卡片 / 看板汇总行）与「已实现盈利」（成交流水页）
+ * 是两个不同口径的数字：前者含未平仓按最新收盘盯市的浮动盈亏，
+ * 后者仅统计卖出部分 FIFO 已落袋盈亏。相关表面必须引用本文件常量，
+ * 防止同一概念的名称与口径说明再次漂移。
+ */
+
+/** 看板口径的收益标签：已实现盈亏 + 未平仓盯市浮动盈亏 */
+export const GRID_LATEST_PROFIT_LABEL = '最新收益';
+
+/** 「最新收益」的口径说明（HelpTooltip 文案） */
+export const GRID_LATEST_PROFIT_TOOLTIP =
+  '已实现盈亏 + 未平仓股数按最新收盘价盯市的浮动盈亏';
+
+/** 流水页盈亏列标签：仅统计卖出部分 FIFO 已实现盈亏 */
+export const GRID_REALIZED_PROFIT_COLUMN_LABEL = '已实现盈利';
+
+/** 「已实现盈利」的口径说明（HelpTooltip 文案） */
+export const GRID_REALIZED_PROFIT_COLUMN_TOOLTIP =
+  '仅统计卖出部分按 FIFO 计算的已落袋盈亏';
+
+/** 「已实现盈亏」术语：删除确认等叙述性文案复用 */
+export const GRID_REALIZED_PNL_TERM = '已实现盈亏';
+
+/** 「预计最大亏损」的推演口径说明：看板卡片与汇总行共用 */
+export const GRID_MAX_LOSS_TOOLTIP =
+  '压力推演值：假设所有档位按计划全部买入后，股价跌至配置的最低价时的浮亏，非当前实际亏损';

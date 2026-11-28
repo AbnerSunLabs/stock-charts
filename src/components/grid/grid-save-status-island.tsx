@@ -1,6 +1,7 @@
 'use client';
 
 import { CheckOutlined } from '@ant-design/icons';
+import { DsTooltip } from '@/components/shared/help-tooltip';
 import { MOTION, isReducedMotion } from '@/lib/motion';
 import { useGSAP } from '@gsap/react';
 import { gsap } from 'gsap';
@@ -100,15 +101,16 @@ export function GridSaveStatusIsland({
   return (
     <div ref={rootRef} className="grid-save-island-wrap">
       {reason && disabled ? (
-        <span className="grid-save-island-wrap__tooltip" title={reason}>
-          {button}
-        </span>
+        /* 禁用原因只走白底 DsTooltip（替代浏览器原生 title）：参数变脏时摘要条已有
+           信息更全的常驻 dirty-hint，这里不再重复渲染第二条近义行内文案（同屏去重） */
+        <DsTooltip title={reason} placement="top">
+          <span className="grid-save-island-wrap__tooltip" tabIndex={0}>
+            {button}
+          </span>
+        </DsTooltip>
       ) : (
         button
       )}
-      {reason ? (
-        <span className="grid-summary-bar__reason">{reason}</span>
-      ) : null}
     </div>
   );
 }

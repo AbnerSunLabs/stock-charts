@@ -12,6 +12,7 @@ import {
 } from "react";
 import { Spin } from "antd";
 
+import { formatTradeDate } from "@/components/index-levels/format-trade-date";
 import {
   filterCloseSpan,
   type CloseSpan,
@@ -40,8 +41,10 @@ const SPANS = CLOSE_SPANS;
 /** 折线用聚焦页的靛色。买卖徽章仍是 A 股语系：买入绿、卖出红。 */
 const LINE = "#8183d8";
 const PE_LINE = "#c4a15a";
-const BUY = "#05b169";
-const SELL = "#cf202f";
+// 买卖徽章与同页涨跌同用 A股方向色：红=买入（资金流入），绿=卖出，
+// 与 .chg 的 涨红/跌绿 保持同一套语义（原先 买绿卖红 与涨跌色互相矛盾）。
+const BUY = "#cf202f";
+const SELL = "#048a52";
 const MIN_WINDOW = 15;
 const PLOT_TOP = 16;
 const PLOT_BOTTOM = 28;
@@ -799,7 +802,7 @@ function TipBody({
   const cumulative = base === 0 ? 0 : (point.close / base - 1) * 100;
   const fromPeak = peak > 0 ? (point.close / peak - 1) * 100 : 0;
   const cumulativeStart = rangePoints[0]?.tradeDate ?? point.tradeDate;
-  const cumulativeLabel = `自${cumulativeStart}以来累计涨跌`;
+  const cumulativeLabel = `自${formatTradeDate(cumulativeStart)}以来累计涨跌`;
   const summary = (
     <>
       <div>
@@ -811,7 +814,7 @@ function TipBody({
         <Pct value={cumulative} />
       </div>
       <div>
-        <em>距离最高点（{peakDate}）{indexTip ? ":" : ""}</em>
+        <em>距离最高点（{formatTradeDate(peakDate)}）{indexTip ? ":" : ""}</em>
         <Pct value={fromPeak} />
       </div>
     </>
@@ -825,7 +828,7 @@ function TipBody({
             <div className="tip-title">
               <b>{name}</b> <span className="tip-code">({code})</span>
             </div>
-            <div className="tip-date">{point.tradeDate}</div>
+            <div className="tip-date">{formatTradeDate(point.tradeDate)}</div>
           </div>
         </div>
       ) : (
@@ -836,7 +839,7 @@ function TipBody({
               {name} ({code})
             </b>
           </div>
-          <div className="tip-date">{point.tradeDate}</div>
+          <div className="tip-date">{formatTradeDate(point.tradeDate)}</div>
         </>
       )}
       {indexTip ? (

@@ -4,7 +4,13 @@ import { EditOutlined } from '@ant-design/icons';
 import { Button, Card, Space, Tag } from 'antd';
 import { useRef, useState } from 'react';
 
-import { DsTooltip } from '@/components/shared/help-tooltip';
+import {
+  GRID_LATEST_PROFIT_LABEL,
+  GRID_LATEST_PROFIT_TOOLTIP,
+  GRID_MAX_LOSS_TOOLTIP,
+} from '@/components/grid/grid-pnl-labels';
+import { GRID_ROUNDS_TOOLTIP } from '@/components/grid/grid-table-terms';
+import { DsTooltip, HelpTooltip } from '@/components/shared/help-tooltip';
 import {
   formatGridAmount,
   formatGridPrice,
@@ -28,6 +34,10 @@ import type { EtfLatestClose } from '@/lib/supabase/etf-daily-repository';
 import type { GridStrategyTrade } from '@/types/grid-strategy-trade';
 import type { SavedGridStrategyV1 } from '@/types/grid-strategy-storage';
 
+/** 「已投入金额」口径：未平仓部分按成交价计的买入金额（不含佣金） */
+export const OCCUPIED_TOOLTIP =
+  '当前未平仓部分的买入成交金额（按 FIFO 冲抵已卖出部分，不含佣金）';
+
 export interface PortfolioCardView {
   s: SavedGridStrategyV1;
   st: ReturnType<typeof computeStrategyTradeStats>;
@@ -44,7 +54,8 @@ export interface PortfolioCardView {
 export function toPortfolioCardView(
   strategy: SavedGridStrategyV1,
   trades: GridStrategyTrade[],
-  quote: EtfLatestClose | undefined
+  quote: EtfLatestClose | undefined,
+  opts?: { quoteFailed?: boolean }
 ): PortfolioCardView {
   const levelKeys = strategy.resultSnapshot.legs.map(leg => leg.id);
   const strategyTrades = trades.filter(trade => trade.strategyId === strategy.id);
@@ -55,12 +66,21 @@ export function toPortfolioCardView(
   const levels = buildBoardQuoteLevels(strategy.resultSnapshot.legs, strategyTrades);
   const buyAnchor = close == null ? null : pickNearestUnboughtBuyPrice(close, levels);
   const sellAnchor = close == null ? null : pickLatestAwaitingSellPrice(levels, strategyTrades);
+  // 无收盘时区分成因告知用户：代码无效 / 行情获取失败 / 仍在加载，不再一律光杆「收盘 —」
+  const code = extractEtfCode(strategy.symbol);
+  const closeLabel = quote
+    ? `收盘 ${formatCloseMonthDay(quote.tradeDate)}`
+    : code == null
+      ? '收盘 · 代码无效'
+      : opts?.quoteFailed
+        ? '收盘 · 获取失败'
+        : '收盘';
   return {
     s: strategy,
     st,
     maxCapital: stress?.v2?.totalBudgetRequired ?? stress?.totalBuyAmount ?? 0,
     maxLoss: estimateMaxLossFromSnapshot(stress, strategy.config.params.minPrice),
-    closeLabel: quote ? `收盘 ${formatCloseMonthDay(quote.tradeDate)}` : '收盘',
+    closeLabel,
     closeText: close == null ? '—' : formatGridPrice(close, priceUnit),
     buyView: describeBoardDistance(close, buyAnchor, priceUnit),
     sellView: describeBoardDistance(close, sellAnchor, priceUnit),
@@ -112,9 +132,11 @@ export function GridPortfolioCard({
         </span>
       }
       extra={
-        <Tag color="processing" className="m-0">
-          持仓中 {st.openLevels}/{st.totalLevels}，累计 {st.rounds} 轮
-        </Tag>
+        <DsTooltip title={GRID_ROUNDS_TOOLTIP} placement="top" maxWidth="13rem">
+          <Tag color="processing" className="m-0">
+            持仓中 {st.openLevels}/{st.totalLevels}，累计 {st.rounds} 轮
+          </Tag>
+        </DsTooltip>
       }
     >
       <Space direction="vertical" size={8} className="w-full">
@@ -126,21 +148,24 @@ export function GridPortfolioCard({
         </div>
         <div className="grid-portfolio-card__kpis">
           <div className="grid-portfolio-card__kpi">
-            <span>预计最大亏损</span>
-            <span className="font-mono tabular-nums" style={{ color: 'var(--loss)' }}>
+            <KpiLabel label="预计最大亏损" tooltip={GRID_MAX_LOSS_TOOLTIP} />
+            <span className="font-mono tabular-nums" style={{ color: 'var(--fall)' }}>
               {formatGridAmount(maxLoss)}
             </span>
           </div>
           <div className="grid-portfolio-card__kpi">
-            <span>已投入金额</span>
+            <KpiLabel label="已投入金额" tooltip={OCCUPIED_TOOLTIP} />
             <span className="font-mono tabular-nums">{formatGridAmount(st.occupied)}</span>
           </div>
           <div className="grid-portfolio-card__kpi">
-            <span>已实现收益</span>
+            <KpiLabel
+              label={GRID_LATEST_PROFIT_LABEL}
+              tooltip={GRID_LATEST_PROFIT_TOOLTIP}
+            />
             <span
               className="font-mono tabular-nums"
               style={{
-                color: latestProfit > 0 ? 'var(--profit)' : latestProfit < 0 ? 'var(--loss)' : undefined,
+                color: latestProfit > 0 ? 'var(--rise)' : latestProfit < 0 ? 'var(--fall)' : undefined,
               }}
             >
               {formatSignedGridAmount(latestProfit)}
@@ -162,6 +187,18 @@ export function GridPortfolioCard({
         </Space>
       </Space>
     </Card>
+  );
+}
+
+/** 卡片 KPI 标签：有口径说明时带问号说明图标 */
+function KpiLabel({ label, tooltip }: { label: string; tooltip?: string }) {
+  return (
+    <span className="inline-flex items-center gap-1">
+      {label}
+      {tooltip ? (
+        <HelpTooltip title={tooltip} placement="top" maxWidth="13rem" />
+      ) : null}
+    </span>
   );
 }
 

@@ -42,9 +42,13 @@ import {
 import { formatCny, formatDateTime } from '@/lib/family-finance/format';
 import { listTransferTargetOptions } from '@/lib/family-finance/ledger-transfer';
 import { describeError } from '@/lib/describe-error';
-import { FamilyAmountVisibilityProvider } from '@/components/family/family-amount-visibility';
+import {
+  FamilyAmountVisibilityProvider,
+  useFamilyAmountVisibilityState,
+} from '@/components/family/family-amount-visibility';
 import { FamilyAmountVisibilityButton } from '@/components/family/family-amount-visibility-toggle';
 import { FamilyAmountText } from '@/components/family/family-amount-text';
+import { HelpTooltip } from '@/components/shared/help-tooltip';
 import {
   FamilyFormDisclosure,
   FamilyMotionStyles,
@@ -53,6 +57,21 @@ import {
 import { FamilyAssetStructurePie } from '@/components/family/family-asset-structure-pie';
 import { FamilyAssetHistoryLine } from '@/components/family/family-asset-history-line';
 import { buildFamilyAssetHistory } from '@/lib/family-finance/history';
+
+/** 「四笔钱」字段说明（问号 Tooltip）：如实解释为何下拉只有三档。 */
+const FOUR_POT_HELP = (
+  <div className="max-w-[260px] space-y-1.5 text-xs leading-relaxed">
+    <p className="m-0 font-medium">四笔钱：家庭资产的分类框架，本页标注其中三档：</p>
+    <ul className="m-0 list-disc space-y-0.5 pl-4">
+      <li>活钱：随时要用的钱，流动性优先</li>
+      <li>稳钱：中短期要用的钱，稳健为主</li>
+      <li>长钱：长期不动的钱，追求增值</li>
+    </ul>
+    <p className="m-0 text-[var(--muted-foreground)]">
+      第四笔「保障」由保单模块单独跟踪，不在资产记账中标注。
+    </p>
+  </div>
+);
 
 /**
  * 家庭资产记账主界面。
@@ -76,8 +95,8 @@ export function FamilyLedgerPage() {
   const [assetMemberFilter, setAssetMemberFilter] = useState<string | null>(null);
   /** 筛选切换后资产表容器重放一次 small 档淡切（高频操作，纯淡切不抢戏） */
   const [assetTableFading, setAssetTableFading] = useState(false);
-  /** 金额默认隐藏；每次进入页面重置，不持久化。 */
-  const [amountsVisible, setAmountsVisible] = useState(false);
+  /** 金额显隐：三页共享同一份状态（localStorage 持久化），切换页面不再重置。 */
+  const [amountsVisible, setAmountsVisible] = useFamilyAmountVisibilityState();
   /** 首屏加载完成后，后续增删改一律静默刷新（不再整页骨架闪一遍） */
   const loadedOnceRef = useRef(false);
   const { removingIds, fadeOutRow, settleRemovals } = useFamilyRowFadeRemoval();
@@ -99,7 +118,8 @@ export function FamilyLedgerPage() {
         ? '转移金额不能超过当前余额'
         : amountAfterTransfer === 0
           ? '转移后本条目余额为 0，转空后仍保留本条目'
-          : `转移后本条目余额 ${formatCny(amountAfterTransfer)}`;
+          : // 金额隐藏时输出掩码，与全站显隐口径一致
+            `转移后本条目余额 ${formatCny(amountAfterTransfer, { visible: amountsVisible })}`;
 
   const reload = useCallback(async () => {
     // 状态变化：首屏加载 → 全页骨架；保存/删除等后续刷新 → 静默更新（按钮自有 confirmLoading）
@@ -151,6 +171,14 @@ export function FamilyLedgerPage() {
     [items]
   );
 
+  useEffect(() => {
+    // 零资产时隐藏筛选器；同时清空残留筛选，避免资产恢复后旧筛选静默生效
+    if (!loading && assetItems.length === 0) {
+      if (assetFourPotFilter != null) setAssetFourPotFilter(null);
+      if (assetMemberFilter != null) setAssetMemberFilter(null);
+    }
+  }, [loading, assetItems.length, assetFourPotFilter, assetMemberFilter]);
+
   const openCreate = () => {
     setEditing(null);
     form.resetFields();
@@ -188,8 +216,10 @@ export function FamilyLedgerPage() {
       items,
       members,
       sourceId: editing.id,
+      // 金额隐藏时「转移至」下拉的选项金额同步打码，防止编辑弹窗击穿显隐开关
+      visible: amountsVisible,
     });
-  }, [editing, items, members]);
+  }, [editing, items, members, amountsVisible]);
 
   const saveItem = async () => {
     // 同步锁：避免 validateFields 完成前连点并行进入
@@ -272,6 +302,23 @@ export function FamilyLedgerPage() {
       itemSavingRef.current = false;
       setItemSaving(false);
     }
+  };
+
+  /** 取消/关闭前的脏检查：表单已改动未保存时二次确认，避免误触丢失已填内容。 */
+  const requestCloseItemModal = () => {
+    if (itemSavingRef.current) return;
+    if (form.isFieldsTouched()) {
+      modal.confirm({
+        title: '放弃已填内容？',
+        content: '条目表单已有未保存的修改，关闭后将丢失。',
+        okText: '放弃',
+        okButtonProps: { danger: true },
+        cancelText: '继续编辑',
+        onOk: () => setItemModalOpen(false),
+      });
+      return;
+    }
+    setItemModalOpen(false);
   };
 
   const categoryOptions: Array<{ value: LedgerCategory; label: string }> =
@@ -454,7 +501,7 @@ export function FamilyLedgerPage() {
                   animationTimingFunction: 'var(--motion-ease-out)',
                 }}
               >
-                <Empty description="还没有活钱/稳钱/长钱标注的资产" />
+                <Empty description="还没有活钱/稳钱/长钱标注的资产，添加或编辑资产条目并选择四笔钱分类后在此展示" />
               </div>
             ) : (
               <div
@@ -488,35 +535,38 @@ export function FamilyLedgerPage() {
             <div>
               <div className="family-ledger-table-toolbar">
                 <h3 className="family-ledger-table-title">资产</h3>
-                <Space wrap size="small" className="family-ledger-asset-filters">
-                  <Select
-                    allowClear
-                    placeholder="四笔钱"
-                    value={assetFourPotFilter ?? undefined}
-                    onChange={(v: StructureFourPot | undefined) => {
-                      setAssetFourPotFilter(v ?? null);
-                      setAssetTableFading(true);
-                    }}
-                    options={STRUCTURE_FOUR_POTS.map(k => ({
-                      value: k,
-                      label: FOUR_POT_LABELS[k],
-                    }))}
-                    className="family-ledger-filter-select"
-                    aria-label="按四笔钱筛选资产"
-                  />
-                  <Select
-                    allowClear
-                    placeholder="家庭成员"
-                    value={assetMemberFilter ?? undefined}
-                    onChange={(v: string | undefined) => {
-                      setAssetMemberFilter(v ?? null);
-                      setAssetTableFading(true);
-                    }}
-                    options={members.map(m => ({ value: m.id, label: m.name }))}
-                    className="family-ledger-filter-select"
-                    aria-label="按家庭成员筛选资产"
-                  />
-                </Space>
+                {/* 零资产时隐藏筛选器（筛无可用之物）；加载中保持渲染，避免首屏控件闪现 */}
+                {!loading && assetItems.length === 0 ? null : (
+                  <Space wrap size="small" className="family-ledger-asset-filters">
+                    <Select
+                      allowClear
+                      placeholder="四笔钱"
+                      value={assetFourPotFilter ?? undefined}
+                      onChange={(v: StructureFourPot | undefined) => {
+                        setAssetFourPotFilter(v ?? null);
+                        setAssetTableFading(true);
+                      }}
+                      options={STRUCTURE_FOUR_POTS.map(k => ({
+                        value: k,
+                        label: FOUR_POT_LABELS[k],
+                      }))}
+                      className="family-ledger-filter-select"
+                      aria-label="按四笔钱筛选资产"
+                    />
+                    <Select
+                      allowClear
+                      placeholder="家庭成员"
+                      value={assetMemberFilter ?? undefined}
+                      onChange={(v: string | undefined) => {
+                        setAssetMemberFilter(v ?? null);
+                        setAssetTableFading(true);
+                      }}
+                      options={members.map(m => ({ value: m.id, label: m.name }))}
+                      className="family-ledger-filter-select"
+                      aria-label="按家庭成员筛选资产"
+                    />
+                  </Space>
+                )}
               </div>
               {/* 状态变化：筛选切换 → 行集合替换，容器重放一次 small 档纯淡切（表格本体不重挂载） */}
               <div
@@ -583,13 +633,31 @@ export function FamilyLedgerPage() {
                   aria-label="正在加载成员资产变动…"
                 />
               ))
-            : assetHistory.map(series => (
-                <FamilyAssetHistoryLine
-                  key={series.memberId}
-                  title={`${series.memberName}的资产`}
-                  points={series.points}
-                />
-              ))}
+            : assetHistory.length === 0
+              ? /* 加载完成但无历史（新账户/仅记负债）：交代成因与下一步，不留标题空壳 */
+                (
+                  <div
+                    key="history-empty"
+                    className="col-span-full flex h-[200px] items-center justify-center"
+                    style={{
+                      animationName: 'viewFadeIn',
+                      animationDuration: 'var(--motion-duration-small)',
+                      animationTimingFunction: 'var(--motion-ease-out)',
+                    }}
+                  >
+                    <Empty
+                      image={Empty.PRESENTED_IMAGE_SIMPLE}
+                      description="保存资产条目后，这里会按成员展示活钱 / 稳钱 / 长钱的每日走势"
+                    />
+                  </div>
+                )
+              : assetHistory.map(series => (
+                  <FamilyAssetHistoryLine
+                    key={series.memberId}
+                    title={`${series.memberName}的资产`}
+                    points={series.points}
+                  />
+                ))}
         </div>
       </section>
 
@@ -597,10 +665,10 @@ export function FamilyLedgerPage() {
         title={editing ? '编辑条目' : '添加条目'}
         open={itemModalOpen}
         width={640}
-        onCancel={() => {
-          if (itemSavingRef.current) return;
-          setItemModalOpen(false);
-        }}
+        /* 长表单防误触：禁遮罩点击与 ESC 关闭，关闭只走「取消」并做脏检查 */
+        maskClosable={false}
+        keyboard={false}
+        onCancel={requestCloseItemModal}
         onOk={() => saveItem()}
         confirmLoading={itemSaving}
         okButtonProps={{ disabled: itemSaving }}
@@ -681,7 +749,12 @@ export function FamilyLedgerPage() {
                   <Col span={12}>
                     <Form.Item
                       name="fourPot"
-                      label="四笔钱"
+                      label={
+                        <span className="inline-flex items-center gap-1">
+                          四笔钱
+                          <HelpTooltip title={FOUR_POT_HELP} />
+                        </span>
+                      }
                       rules={
                         sideWatch === 'asset'
                           ? [{ required: true, message: '请选择四笔钱分类' }]
@@ -756,7 +829,11 @@ export function FamilyLedgerPage() {
                           precision={2}
                           className="w-full min-w-[10rem]"
                           style={{ width: '100%', minWidth: '10rem' }}
-                          placeholder={editing ? `最多 ${formatCny(editing.amount)}` : undefined}
+                          placeholder={
+                            editing
+                              ? `最多 ${formatCny(editing.amount, { visible: amountsVisible })}`
+                              : undefined
+                          }
                         />
                       </Form.Item>
                     </FamilyFormDisclosure>

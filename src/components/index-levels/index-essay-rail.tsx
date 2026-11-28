@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+import { formatTradeDate } from '@/components/index-levels/format-trade-date';
 import { quoteSource } from '@/lib/index-levels/catalog';
 import { essayHref, type IndexEssay } from '@/lib/index-levels/index-essays';
 
@@ -86,7 +87,7 @@ export function EssayRail({
         <div className="essay-head">
           <div>
             <h2>E大怎么说</h2>
-            <p>聚焦估值、仓位与买卖节奏，共 {essays.length} 篇（单句观点已归入点位下方）。</p>
+            <p>聚焦估值、仓位与买卖节奏，共 {essays.length} 篇。</p>
           </div>
           <button type="button" className="essay-close" ref={closeRef} onClick={onClose}>关闭</button>
         </div>
@@ -95,7 +96,7 @@ export function EssayRail({
             const href = essayHref(essay.postId);
             return (
               <article className="utter" key={essay.id}>
-                <time dateTime={essay.date}>{essay.date.replaceAll('-', '/')}</time>
+                <time dateTime={essay.date}>{formatTradeDate(essay.date)}</time>
                 <div className="words">
                   {essay.note ? <p className="essay-note">{essay.note}</p> : null}
                   {essay.paragraphs.map((text, index) => (

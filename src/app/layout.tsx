@@ -15,17 +15,17 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(baseUrl),
-  title: '仓位视图 | 投资图表',
+  title: '仓位视图 | 长流',
   description: '私有投资图表与仓位分布',
   openGraph: {
-    title: '仓位视图 | 投资图表',
+    title: '仓位视图 | 长流',
     description: '私有投资图表与仓位分布',
     type: 'website',
     locale: 'zh_CN',
   },
   twitter: {
     card: 'summary_large_image',
-    title: '仓位视图 | 投资图表',
+    title: '仓位视图 | 长流',
     description: '私有投资图表与仓位分布',
   },
 };

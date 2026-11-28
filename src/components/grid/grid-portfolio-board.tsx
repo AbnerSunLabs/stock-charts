@@ -1,6 +1,16 @@
 'use client';
 
-import { GridPortfolioCard, toPortfolioCardView } from '@/components/grid/grid-portfolio-card';
+import {
+  GridPortfolioCard,
+  OCCUPIED_TOOLTIP,
+  toPortfolioCardView,
+} from '@/components/grid/grid-portfolio-card';
+import {
+  GRID_LATEST_PROFIT_LABEL,
+  GRID_LATEST_PROFIT_TOOLTIP,
+  GRID_MAX_LOSS_TOOLTIP,
+} from '@/components/grid/grid-pnl-labels';
+import { HelpTooltip } from '@/components/shared/help-tooltip';
 import { formatGridAmount, formatSignedGridAmount } from '@/lib/grid/format-grid-amount';
 import { extractEtfCode } from '@/lib/grid/grid-board-close-quote';
 import { MOTION, isReducedMotion } from '@/lib/motion';
@@ -39,6 +49,14 @@ interface BoardKpis {
   dd: number;
   realized: number;
   buyCost: number;
+}
+
+/** 汇总行单项：有 tooltip 时标签旁带问号说明 */
+interface BoardSummaryItem {
+  label: string;
+  value: string;
+  color?: string;
+  tooltip?: string;
 }
 
 /**
@@ -100,29 +118,35 @@ function BoardSkeleton() {
 
 /** 顶部 KPI 汇总行：数值变化（收盘价到达/记账）以 small 档微闪淡入 */
 function BoardSummaryRow({ kpis }: { kpis: BoardKpis }) {
-  const items = [
+  const items: BoardSummaryItem[] = [
     { label: '预计最大投入', value: formatGridAmount(kpis.maxCapital) },
     {
       label: '预计最大亏损',
       value: formatGridAmount(kpis.maxLoss),
-      color: 'var(--loss)',
+      color: 'var(--fall)',
+      tooltip: GRID_MAX_LOSS_TOOLTIP,
     },
     {
       label: '最大亏损幅度',
       value: `${kpis.dd.toFixed(1)}%`,
-      color: 'var(--loss)',
+      color: 'var(--fall)',
     },
     {
-      label: '已实现收益',
+      label: GRID_LATEST_PROFIT_LABEL,
       value: formatSignedGridAmount(kpis.realized),
       color:
         kpis.realized > 0
-          ? 'var(--profit)'
+          ? 'var(--rise)'
           : kpis.realized < 0
-            ? 'var(--loss)'
+            ? 'var(--fall)'
             : undefined,
+      tooltip: GRID_LATEST_PROFIT_TOOLTIP,
     },
-    { label: '买入成本价', value: formatGridAmount(kpis.buyCost) },
+    {
+      label: '已投入金额',
+      value: formatGridAmount(kpis.buyCost),
+      tooltip: OCCUPIED_TOOLTIP,
+    },
   ];
 
   return (
@@ -132,8 +156,15 @@ function BoardSummaryRow({ kpis }: { kpis: BoardKpis }) {
           key={item.label}
           className="grid-portfolio-board__summary-item rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--card)] p-4 shadow-[var(--ds-shadow-md)]"
         >
-          <div className="mb-2 text-xs font-medium text-[var(--muted-foreground)]">
+          <div className="mb-2 flex items-center gap-1 text-xs font-medium text-[var(--muted-foreground)]">
             {item.label}
+            {item.tooltip ? (
+              <HelpTooltip
+                title={item.tooltip}
+                placement="topLeft"
+                maxWidth="13rem"
+              />
+            ) : null}
           </div>
           <div
             key={item.value}
@@ -164,6 +195,8 @@ export function GridPortfolioBoard({
   const [closes, setCloses] = useState<Map<string, EtfLatestClose>>(
     () => new Map()
   );
+  /** 行情整体拉取失败时，卡片收盘格给出「获取失败」而非静默「—」 */
+  const [quoteFailed, setQuoteFailed] = useState(false);
   const cardsRef = useRef<HTMLDivElement>(null);
   const flipStateRef = useRef<BoardFlipState | null>(null);
 
@@ -177,15 +210,22 @@ export function GridPortfolioBoard({
     );
     if (codes.length === 0) {
       setCloses(new Map());
+      setQuoteFailed(false);
       return;
     }
     let cancelled = false;
     void fetchLatestEtfCloses(createBrowserSupabaseClient(), codes)
       .then(map => {
-        if (!cancelled) setCloses(map);
+        if (!cancelled) {
+          setCloses(map);
+          setQuoteFailed(false);
+        }
       })
       .catch(() => {
-        if (!cancelled) setCloses(new Map());
+        if (!cancelled) {
+          setCloses(new Map());
+          setQuoteFailed(true);
+        }
       });
     return () => {
       cancelled = true;
@@ -195,9 +235,11 @@ export function GridPortfolioBoard({
   const cards = useMemo(() => {
     return strategies.map(strategy => {
       const code = extractEtfCode(strategy.symbol);
-      return toPortfolioCardView(strategy, trades, code ? closes.get(code) : undefined);
+      return toPortfolioCardView(strategy, trades, code ? closes.get(code) : undefined, {
+        quoteFailed: code != null && quoteFailed,
+      });
     });
-  }, [strategies, trades, closes]);
+  }, [strategies, trades, closes, quoteFailed]);
 
   const kpis = useMemo<BoardKpis>(() => {
     let maxCapital = 0;

@@ -89,6 +89,11 @@ function TradeEntryFields({
           name="qty"
           label="股数"
           rules={[{ required: true, message: '请输入股数' }]}
+          extra={
+            defaults.side === 'sell' && defaults.maxSellQty != null
+              ? `最多可卖 ${defaults.maxSellQty.toLocaleString('zh-CN')} 股`
+              : undefined
+          }
         >
           <InputNumber
             controls={false}
@@ -105,7 +110,12 @@ function TradeEntryFields({
         label="成交日"
         rules={[{ required: true, message: '请选择成交日' }]}
       >
-        <DatePicker style={FULL_WIDTH} />
+        <DatePicker
+          style={FULL_WIDTH}
+          /* 成交日不可能在未来：从源头禁止，避免流水按日期排序错位 */
+          disabledDate={current =>
+            Boolean(current && current.isAfter(dayjs().endOf('day')))}
+        />
       </Form.Item>
       <div className="grid-trade-entry-modal__amount">
         <span>成交额</span>

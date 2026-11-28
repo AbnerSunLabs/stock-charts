@@ -1,5 +1,9 @@
 'use client';
 
+import {
+  GRID_LEVEL_POSITION_TOOLTIP,
+  GRID_ROUNDS_TOOLTIP,
+} from '@/components/grid/grid-table-terms';
 import { HelpTooltip } from '@/components/shared/help-tooltip';
 import {
   buildFirstPositionByType,
@@ -81,7 +85,8 @@ const DETAIL_CELL_CLS =
 /** 与 Ant Design 展开列宽度对齐 */
 const EXPAND_COL_WIDTH = 48;
 const EXEC_COL_WIDTH = 160;
-const ROUNDS_COL_WIDTH = 64;
+/** 轮次列宽：含问号说明图标，与「跌幅」列对齐 */
+const ROUNDS_COL_WIDTH = 88;
 
 function renderRoundsCell(
   record: ResultTableRow,
@@ -127,7 +132,7 @@ function DropRateCell({
     <span
       className="text-sm font-medium"
       style={{
-        color: displayDropRate < 0 ? 'var(--loss)' : 'var(--foreground)',
+        color: displayDropRate < 0 ? 'var(--fall)' : 'var(--foreground)',
       }}
     >
       {displayDropRate === 0 ? '—' : `${displayDropRate.toFixed(2)}%`}
@@ -357,13 +362,31 @@ function buildGridResultColumns(
       },
     },
     {
-      title: '档位',
-      width: 72,
+      title: (
+        <div className="flex items-center gap-1">
+          <span>档位</span>
+          <HelpTooltip
+            title={GRID_LEVEL_POSITION_TOOLTIP}
+            placement="bottomLeft"
+            maxWidth="12rem"
+          />
+        </div>
+      ),
+      width: 88,
       render: (_: unknown, record: ResultTableRow) =>
         record.kind === 'detail' ? record.row.position.toFixed(2) : '—',
     },
     {
-      title: '轮次',
+      title: (
+        <div className="flex items-center gap-1">
+          <span>轮次</span>
+          <HelpTooltip
+            title={GRID_ROUNDS_TOOLTIP}
+            placement="bottomLeft"
+            maxWidth="12rem"
+          />
+        </div>
+      ),
       width: ROUNDS_COL_WIDTH,
       render: (_: unknown, record: ResultTableRow) =>
         renderRoundsCell(record, expandedRowKeys, tradeActions),

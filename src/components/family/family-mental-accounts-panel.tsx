@@ -27,6 +27,7 @@ import {
   computeMentalAccountTimeProgress,
   groupMentalAccountsByPriority,
   listSelectableMentalLedgerItems,
+  MENTAL_PRIORITY_LABELS,
   type MentalPaceStatus,
 } from '@/lib/family-finance/mental-account';
 import type {
@@ -37,11 +38,14 @@ import type {
 } from '@/types/family-finance';
 import { MENTAL_ACCOUNT_PRIORITIES } from '@/types/family-finance';
 import { isStructureFourPot } from '@/lib/family-finance/aggregates';
+import { describeError } from '@/lib/describe-error';
+import { useFamilyAmountVisibility } from '@/components/family/family-amount-visibility';
 import { FamilyMentalAccountLiquid } from '@/components/family/family-mental-account-liquid';
 import { FamilyMentalGoalsBarChart } from '@/components/family/family-mental-goals-bar-chart';
 import { FamilyChartAmountFade } from '@/components/family/family-chart-amount-fade';
+import { HelpTooltip } from '@/components/shared/help-tooltip';
 import Link from 'next/link';
-import { CloseOutlined, EditOutlined, QuestionCircleOutlined } from '@ant-design/icons';
+import { EditOutlined, QuestionCircleOutlined } from '@ant-design/icons';
 
 interface FamilyMentalAccountsPanelProps {
   repo: FamilyFinanceRepository;
@@ -64,8 +68,20 @@ interface MentalAccountFormValues {
 
 const PRIORITY_OPTIONS = MENTAL_ACCOUNT_PRIORITIES.map(value => ({
   value,
-  label: value,
+  label: MENTAL_PRIORITY_LABELS[value],
 }));
+
+/** 「优先级」字段说明（问号 Tooltip）：三档语义与在分组/目标图中的作用。 */
+const PRIORITY_HELP = (
+  <div className="max-w-[240px] space-y-1.5 text-xs leading-relaxed">
+    <p className="m-0 font-medium">优先级：目标的重要程度，决定左侧分组与目标总览的排序：</p>
+    <ul className="m-0 list-disc space-y-0.5 pl-4">
+      <li>P0 · 最高：刚性目标，优先保障（如应急金）</li>
+      <li>P1 · 中：重要但可适度调整</li>
+      <li>P2 · 低：弹性目标（如旅游基金）</li>
+    </ul>
+  </div>
+);
 
 /** 鼓励文案按进度对比态区分色；状态切换时颜色/描边走 small 档过渡（Tailwind 任意值引用 motion token）。 */
 const PACE_MESSAGE_CLASS: Record<MentalPaceStatus, string> = {
@@ -114,6 +130,7 @@ export function FamilyMentalAccountsPanel({
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [form] = Form.useForm<MentalAccountFormValues>();
+  const amountsVisible = useFamilyAmountVisibility();
 
   const selectable = useMemo(
     () =>
@@ -122,8 +139,10 @@ export function FamilyMentalAccountsPanel({
         members,
         allAccounts: accounts,
         editingAccountId: editing?.id ?? null,
+        // 金额隐藏时下拉选项金额同步打码，防止「关联账目」明文击穿显隐开关
+        visible: amountsVisible,
       }),
-    [items, members, accounts, editing]
+    [items, members, accounts, editing, amountsVisible]
   );
 
   const priorityGroups = useMemo(
@@ -135,6 +154,26 @@ export function FamilyMentalAccountsPanel({
     () => aggregateMentalGoalsByPriority(accounts, items),
     [accounts, items]
   );
+
+  /** 加载完成后仍无可关联账目：新增入口前置拦截（避免打开一张永远无法提交的表单）。 */
+  const createGated = !loading && selectable.length === 0;
+
+  /** 取消/关闭前的脏检查：表单已改动未保存时二次确认，避免误触丢失已填内容。 */
+  const requestClose = () => {
+    if (savingRef.current) return;
+    if (form.isFieldsTouched()) {
+      modal.confirm({
+        title: '放弃已填内容？',
+        content: '心理账户表单已有未保存的修改，关闭后将丢失。',
+        okText: '放弃',
+        okButtonProps: { danger: true },
+        cancelText: '继续编辑',
+        onOk: () => setOpen(false),
+      });
+      return;
+    }
+    setOpen(false);
+  };
 
   const openCreate = () => {
     setEditing(null);
@@ -189,7 +228,8 @@ export function FamilyMentalAccountsPanel({
       setOpen(false);
       await onChanged();
     } catch (e) {
-      message.error(e instanceof Error ? e.message : '保存失败');
+      // 保存失败：中文兜底提示 + rethrow 让 Modal 保持打开便于重试
+      message.error(describeError(e, '保存失败，请重试'));
       throw e;
     } finally {
       savingRef.current = false;
@@ -202,13 +242,16 @@ export function FamilyMentalAccountsPanel({
     modal.confirm({
       title: `删除心理账户「${account.name}」？`,
       content: '不会删除关联的活账条目。',
-      okType: 'danger',
+      okText: '删除',
+      okButtonProps: { danger: true },
+      cancelText: '取消',
       onOk: async () => {
         try {
           await repo.deleteMentalAccount(account.id);
           deleted = true;
         } catch (e) {
-          message.error(e instanceof Error ? e.message : '删除失败');
+          // 删除失败：提示原因并保持确认框打开便于重试
+          message.error(describeError(e, '删除失败，请重试'));
           throw e;
         }
       },
@@ -229,24 +272,37 @@ export function FamilyMentalAccountsPanel({
             title={<h2 className="family-finance-section__title">心理账户</h2>}
             loading={loading}
             extra={
-              <Button type="primary" size="small" onClick={openCreate}>
-                添加心理账户
-              </Button>
+              /* 前置条件不满足时禁用入口并说明原因（Tooltip 包 span：禁用按钮不响应鼠标事件） */
+              <Tooltip
+                title={createGated ? '先在资产记账中添加资产并标注活钱 / 稳钱 / 长钱，才能添加心理账户' : ''}
+              >
+                <span>
+                  <Button type="primary" size="small" disabled={createGated} onClick={openCreate}>
+                    添加心理账户
+                  </Button>
+                </span>
+              </Tooltip>
             }
           >
             {accounts.length === 0 ? (
-              <Empty description="还没有设立心理账户，点「添加心理账户」把目标存到这里" />
+              <Empty
+                description={
+                  createGated
+                    ? '还没有设立心理账户；先在资产记账中添加并标注活钱 / 稳钱 / 长钱，再来创建第一个心理账户'
+                    : '还没有设立心理账户，点「添加心理账户」把目标存到这里'
+                }
+              />
             ) : (
               <div className="family-mental-accounts-groups">
                 {priorityGroups.map(group => (
                   <section
                     key={group.priority}
                     className="family-mental-accounts-group"
-                    aria-label={`${group.priority} 心理账户`}
+                    aria-label={`${MENTAL_PRIORITY_LABELS[group.priority]}心理账户`}
                   >
                     <header className="family-mental-accounts-group__header">
                       <span className="family-mental-accounts-group__title">
-                        {group.priority}
+                        {MENTAL_PRIORITY_LABELS[group.priority]}
                       </span>
                       <span className="family-mental-accounts-group__count">
                         {group.accounts.length} 个
@@ -288,14 +344,15 @@ export function FamilyMentalAccountsPanel({
                                     aria-label="编辑"
                                     onClick={() => openEdit(account)}
                                   />
+                                  {/* 明确的「删除」入口：X 图标易被理解为「收起/关闭」，换成动作词按钮 */}
                                   <Button
-                                    type="text"
+                                    type="link"
                                     size="small"
                                     danger
-                                    icon={<CloseOutlined />}
-                                    aria-label="删除"
                                     onClick={() => remove(account)}
-                                  />
+                                  >
+                                    删除
+                                  </Button>
                                 </Space>
                               </div>
                               <div className="mt-1 flex min-w-0 items-center gap-1.5">
@@ -355,12 +412,17 @@ export function FamilyMentalAccountsPanel({
             title={<h2 className="family-finance-section__title">目标总览</h2>}
             loading={loading}
           >
-            <div className="family-mental-goals-chart-wrap">
-              {/* 状态变化：金额显隐切换——Y 轴/提示金额与其它图表共用统一淡切节奏 */}
-              <FamilyChartAmountFade>
-                <FamilyMentalGoalsBarChart aggregates={goalAggregates} />
-              </FamilyChartAmountFade>
-            </div>
+            {accounts.length === 0 ? (
+              /* 零账户空态：不渲染全 0 空壳柱状图（与左侧卡片同条件的 Empty 口径一致） */
+              <Empty description="还没有心理账户，左侧添加后这里按优先级汇总目标与达成" />
+            ) : (
+              <div className="family-mental-goals-chart-wrap">
+                {/* 状态变化：金额显隐切换——Y 轴/提示金额与其它图表共用统一淡切节奏 */}
+                <FamilyChartAmountFade>
+                  <FamilyMentalGoalsBarChart aggregates={goalAggregates} />
+                </FamilyChartAmountFade>
+              </div>
+            )}
           </Card>
         </Col>
       </Row>
@@ -368,9 +430,10 @@ export function FamilyMentalAccountsPanel({
       <Modal
         title={editing ? '编辑心理账户' : '添加心理账户'}
         open={open}
-        onCancel={() => {
-          if (!savingRef.current) setOpen(false);
-        }}
+        /* 长表单防误触：禁遮罩点击与 ESC 关闭，关闭只走「取消」并做脏检查 */
+        maskClosable={false}
+        keyboard={false}
+        onCancel={requestClose}
         onOk={() => save()}
         confirmLoading={saving}
         okButtonProps={{ disabled: saving || selectable.length === 0 }}
@@ -426,10 +489,15 @@ export function FamilyMentalAccountsPanel({
           </Form.Item>
           <Form.Item
             name="priority"
-            label="优先级"
+            label={
+              <span className="inline-flex items-center gap-1">
+                优先级
+                <HelpTooltip title={PRIORITY_HELP} />
+              </span>
+            }
             rules={[{ required: true, message: '请选择优先级' }]}
           >
-            <Select options={PRIORITY_OPTIONS} placeholder="选择 P0 / P1 / P2" />
+            <Select options={PRIORITY_OPTIONS} placeholder="选择优先级" />
           </Form.Item>
           <Form.Item
             name="startDate"

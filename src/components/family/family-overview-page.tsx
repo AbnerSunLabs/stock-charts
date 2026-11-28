@@ -27,7 +27,11 @@ import {
   type FamilyMentalAccount,
 } from '@/types/family-finance';
 import { computeLedgerTotals } from '@/lib/family-finance/aggregates';
-import { FamilyAmountVisibilityProvider } from '@/components/family/family-amount-visibility';
+import { describeError } from '@/lib/describe-error';
+import {
+  FamilyAmountVisibilityProvider,
+  useFamilyAmountVisibilityState,
+} from '@/components/family/family-amount-visibility';
 import { FamilyAmountVisibilityButton } from '@/components/family/family-amount-visibility-toggle';
 import { FamilyChartAmountFade } from '@/components/family/family-chart-amount-fade';
 import { FamilyMotionStyles, useFamilyRowFadeRemoval } from '@/components/family/family-motion';
@@ -35,6 +39,7 @@ import { FamilyAssetSankey } from '@/components/family/family-asset-sankey';
 import { FamilyBalanceTrendChart } from '@/components/family/family-balance-trend-chart';
 import { FamilyMentalAccountsPanel } from '@/components/family/family-mental-accounts-panel';
 import { FamilyFinanceMetricCard } from '@/components/family/family-finance-metric-card';
+import { FamilyMemberRenameModal } from '@/components/family/family-member-rename-modal';
 import { FamilyPoliciesPage } from '@/components/family/family-policies-page';
 
 /**
@@ -54,8 +59,10 @@ export function FamilyOverviewPage() {
   const [memberDrawer, setMemberDrawer] = useState(false);
   /** 成员添加提交中（按钮原位 loading + 「添加中…」文案，防连点） */
   const [memberSaving, setMemberSaving] = useState(false);
-  /** 金额默认隐藏；每次进入页面重置，不持久化。 */
-  const [amountsVisible, setAmountsVisible] = useState(false);
+  /** 待改名的成员（null 表示改名弹窗关闭）。 */
+  const [renamingMember, setRenamingMember] = useState<FamilyMember | null>(null);
+  /** 金额显隐：三页共享同一份状态（localStorage 持久化），切换页面不再重置。 */
+  const [amountsVisible, setAmountsVisible] = useFamilyAmountVisibilityState();
   const [memberForm] = Form.useForm();
   /** 首屏加载完成后，后续增删改一律静默刷新（不再整页骨架闪一遍） */
   const loadedOnceRef = useRef(false);
@@ -78,7 +85,8 @@ export function FamilyOverviewPage() {
       setMentalAccounts(mental);
       setBalanceSnapshots(snapshots);
     } catch (e) {
-      const reason = e instanceof Error ? e.message : '加载失败';
+      // 纯英文技术报错替换为可行动的中文兜底（describeError），与台账页统一口径
+      const reason = describeError(e, '加载失败，请重试');
       // 静默刷新失败：保留旧数据（回滚提示），明确告知当前展示的是最近一次数据
       message.error(silent ? `数据刷新失败，当前展示的是最近一次数据（${reason}）` : reason);
     } finally {
@@ -158,34 +166,7 @@ export function FamilyOverviewPage() {
                 <Button
                   type="link"
                   size="small"
-                  onClick={() => {
-                    modal.confirm({
-                      title: '改名',
-                      content: (
-                        <Input
-                          defaultValue={row.name}
-                          id="rename-member-input"
-                          onPressEnter={e => {
-                            const v = (e.target as HTMLInputElement).value;
-                            void (async () => {
-                              await repo.renameMember(row.id, v);
-                              message.success('已更新姓名');
-                              await reload();
-                            })();
-                          }}
-                        />
-                      ),
-                      onOk: async () => {
-                        const el = document.getElementById(
-                          'rename-member-input'
-                        ) as HTMLInputElement | null;
-                        if (!el?.value.trim()) throw new Error('名称不能为空');
-                        await repo.renameMember(row.id, el.value);
-                        message.success('已更新姓名');
-                        await reload();
-                      },
-                    });
-                  }}
+                  onClick={() => setRenamingMember(row)}
                 >
                   改名
                 </Button>
@@ -197,6 +178,11 @@ export function FamilyOverviewPage() {
                     onClick={() => {
                       modal.confirm({
                         title: `删除成员「${row.name}」？`,
+                        content:
+                          '成员删除后不可恢复；若名下仍有资产条目或保单引用该成员，需先改挂或删除相关记录。',
+                        okText: '删除',
+                        okButtonProps: { danger: true },
+                        cancelText: '取消',
                         onOk: async () => {
                           try {
                             await repo.deleteMember(row.id);
@@ -204,7 +190,8 @@ export function FamilyOverviewPage() {
                             await fadeOutRow(row.id);
                             await reload();
                           } catch (e) {
-                            message.error(e instanceof Error ? e.message : '删除失败');
+                            // 删除失败：提示原因并保持确认框打开便于重试
+                            message.error(describeError(e, '删除失败，请重试'));
                             throw e;
                           }
                         },
@@ -235,7 +222,7 @@ export function FamilyOverviewPage() {
             message.success('已添加成员');
             await reload();
           } catch (e) {
-            message.error(e instanceof Error ? e.message : '添加成员失败，请稍后重试');
+            message.error(describeError(e, '添加成员失败，请稍后重试'));
           } finally {
             setMemberSaving(false);
           }
@@ -260,6 +247,17 @@ export function FamilyOverviewPage() {
     </Drawer>
   );
 
+  /** 成员改名弹窗：受控表单 + 成功才关闭（与成员抽屉同生命周期） */
+  const renameModalNode = (
+    <FamilyMemberRenameModal
+      open={renamingMember != null}
+      member={renamingMember}
+      repo={repo}
+      onCancel={() => setRenamingMember(null)}
+      onRenamed={reload}
+    />
+  );
+
   if (!loading && !hasLedger) {
     return (
       <FamilyAmountVisibilityProvider value={amountsVisible}>
@@ -271,9 +269,11 @@ export function FamilyOverviewPage() {
             <Empty description="还没有资产条目，前往资产记账添加后，总览会即时展示。" />
           </Card>
           <Card className="family-finance-section-card family-overview-policies-card">
-            <FamilyPoliciesPage embedded />
+            {/* 下发成员列表：总览添加/改名/删除成员后，内嵌保单的「被保人」选项即时同步 */}
+            <FamilyPoliciesPage embedded members={members} />
           </Card>
           {memberDrawerNode}
+          {renameModalNode}
         </div>
       </FamilyAmountVisibilityProvider>
     );
@@ -358,13 +358,15 @@ export function FamilyOverviewPage() {
                 className="family-finance-section-card family-overview-policies-card"
                 loading={loading}
               >
-                <FamilyPoliciesPage embedded />
+                {/* 下发成员列表：总览添加/改名/删除成员后，内嵌保单的「被保人」选项即时同步 */}
+                <FamilyPoliciesPage embedded members={members} />
               </Card>
             </Col>
           </Row>
         </div>
 
         {memberDrawerNode}
+        {renameModalNode}
       </div>
     </FamilyAmountVisibilityProvider>
   );

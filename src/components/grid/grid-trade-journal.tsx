@@ -1,7 +1,14 @@
 'use client';
 
 import {
-  formatGridAmount,
+  GRID_REALIZED_PNL_TERM,
+  GRID_REALIZED_PROFIT_COLUMN_LABEL,
+  GRID_REALIZED_PROFIT_COLUMN_TOOLTIP,
+} from '@/components/grid/grid-pnl-labels';
+import { GRID_LEVEL_POSITION_TOOLTIP } from '@/components/grid/grid-table-terms';
+import { HelpTooltip } from '@/components/shared/help-tooltip';
+import { formatTradeAmount } from '@/lib/grid/format-trade-amount';
+import {
   formatGridPrice,
   formatSignedGridAmount,
 } from '@/lib/grid/format-grid-amount';
@@ -148,7 +155,20 @@ export function GridTradeJournal({
           <Tag color="success">卖出</Tag>
         ),
     },
-    { title: '档位', dataIndex: 'level', width: 80 },
+    {
+      title: (
+        <div className="flex items-center gap-1">
+          <span>档位</span>
+          <HelpTooltip
+            title={GRID_LEVEL_POSITION_TOOLTIP}
+            placement="bottomLeft"
+            maxWidth="12rem"
+          />
+        </div>
+      ),
+      dataIndex: 'level',
+      width: 88,
+    },
     {
       title: '成交价',
       dataIndex: 'price',
@@ -173,14 +193,26 @@ export function GridTradeJournal({
       title: '金额',
       dataIndex: 'amount',
       width: 110,
-      render: (v: number) => (
-        <span className="font-mono tabular-nums">{formatGridAmount(v)}</span>
+      /* 与记账弹窗同一 formatter：提交前预览与提交后展示逐字一致（恒两位小数） */
+      render: (_: unknown, r: JournalRow) => (
+        <span className="font-mono tabular-nums">
+          {formatTradeAmount(r.price, r.qty)}
+        </span>
       ),
     },
     {
-      title: '盈利金额',
+      title: (
+        <div className="flex items-center gap-1">
+          <span>{GRID_REALIZED_PROFIT_COLUMN_LABEL}</span>
+          <HelpTooltip
+            title={GRID_REALIZED_PROFIT_COLUMN_TOOLTIP}
+            placement="bottomLeft"
+            maxWidth="12rem"
+          />
+        </div>
+      ),
       dataIndex: 'pnl',
-      width: 110,
+      width: 120,
       render: (v: number | null) =>
         v == null ? (
           '-'
@@ -189,7 +221,7 @@ export function GridTradeJournal({
             className="font-mono tabular-nums"
             style={{
               color:
-                v > 0 ? 'var(--profit)' : v < 0 ? 'var(--loss)' : undefined,
+                v > 0 ? 'var(--rise)' : v < 0 ? 'var(--fall)' : undefined,
             }}
           >
             {formatSignedGridAmount(v)}
@@ -211,7 +243,7 @@ export function GridTradeJournal({
                   onClick={() => {
                     modal.confirm({
                       title: `删除 ${r.date} 的${r.side === 'buy' ? '买入' : '卖出'}流水？`,
-                      content: '删除后将重新计算该档持仓与已实现盈亏。',
+                      content: `删除后将重新计算该档持仓与${GRID_REALIZED_PNL_TERM}。`,
                       okText: '删除',
                       okButtonProps: { danger: true },
                       cancelText: '取消',
@@ -236,6 +268,8 @@ export function GridTradeJournal({
   ];
 
   const hasFilter = strategyId !== 'all' || sideFilter !== 'all';
+  /* 零策略零流水：筛选器与删除规则都指向不存在的数据，隐藏只留空态引导 */
+  const emptyCatalog = strategies.length === 0 && trades.length === 0;
 
   return (
     <Space direction="vertical" size={12} className="w-full">
@@ -256,38 +290,40 @@ export function GridTradeJournal({
           }
         />
       ) : null}
-      <Space wrap>
-        <Select
-          value={strategyId}
-          onChange={onStrategyChange}
-          style={{ minWidth: 180 }}
-          options={[
-            { value: 'all', label: '全部策略' },
-            ...strategies.map(s => ({
-              value: s.id,
-              label: s.symbol ? `${s.name} ${s.symbol}` : s.name,
-            })),
-          ]}
-        />
-        <Select
-          value={sideFilter}
-          onChange={setSideFilter}
-          style={{ width: 120 }}
-          options={[
-            { value: 'all', label: '全部方向' },
-            { value: 'buy', label: '买入' },
-            { value: 'sell', label: '卖出' },
-          ]}
-        />
-        {onDelete ? (
-          <span className="text-xs text-[var(--muted-foreground)]">
-            每档仅可删除最后录入的一笔
-          </span>
-        ) : null}
-      </Space>
+      {!emptyCatalog ? (
+        <Space wrap>
+          <Select
+            value={strategyId}
+            onChange={onStrategyChange}
+            style={{ minWidth: 180 }}
+            options={[
+              { value: 'all', label: '全部策略' },
+              ...strategies.map(s => ({
+                value: s.id,
+                label: s.symbol ? `${s.name} ${s.symbol}` : s.name,
+              })),
+            ]}
+          />
+          <Select
+            value={sideFilter}
+            onChange={setSideFilter}
+            style={{ width: 120 }}
+            options={[
+              { value: 'all', label: '全部方向' },
+              { value: 'buy', label: '买入' },
+              { value: 'sell', label: '卖出' },
+            ]}
+          />
+          {onDelete ? (
+            <span className="text-xs text-[var(--muted-foreground)]">
+              每档仅可删除最后录入的一笔
+            </span>
+          ) : null}
+        </Space>
+      ) : null}
       {rows.length === 0 ? (
         /* 读失败不算"无流水"：错误横幅已交代失败与重试，空态文案反而误导 */
-        loadError ? null : hasFilter ? (
+        loadError ? null : hasFilter && !emptyCatalog ? (
           <Empty description="当前筛选没有流水">
             <Button
               shape="round"
@@ -309,7 +345,7 @@ export function GridTradeJournal({
           columns={columns}
           dataSource={rows}
           pagination={{ pageSize: 20 }}
-          scroll={{ x: 900 }}
+          scroll={{ x: 940 }}
         />
       )}
     </Space>

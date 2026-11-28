@@ -4,7 +4,8 @@
  * 策略对比折线图：网格策略 vs 一次全仓死拿的浮亏对比（recharts）。
  */
 
-import { TOOLTIP_Z_INDEX } from '@/components/shared/help-tooltip';
+import { GRID_LEVEL_POSITION_TOOLTIP } from '@/components/grid/grid-table-terms';
+import { DsTooltip, TOOLTIP_Z_INDEX } from '@/components/shared/help-tooltip';
 import { formatGridAmount } from '@/lib/grid/format-grid-amount';
 import { MOTION } from '@/lib/motion';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
@@ -51,10 +52,12 @@ interface CustomTooltipProps {
   priceDecimals: number;
 }
 
-/** 与 `.grid-shell` token 对齐的图表色（recharts 需实色字符串） */
+/** 与 `.grid-shell` token 对齐的图表色（recharts 需实色字符串）。
+ *  两条曲线都是「浮亏」数值，系列色用中性分类色而非红绿方向色：
+ *  基准（一次全仓死拿）用灰、本策略用品牌蓝，方向语义只留给数字本身。 */
 const CHART_COLORS: ChartColors = {
-  lumpSum: '#cf202f', // --loss
-  grid: '#05b169', // --profit
+  lumpSum: '#5b616e', // --muted-foreground（基准：一次全仓死拿）
+  grid: '#0052ff', // --accent（本策略）
   text: '#0a0b0d', // --foreground
   textLight: '#5b616e', // --muted-foreground
   gridLine: '#dee1e6', // --border
@@ -101,9 +104,15 @@ function CustomTooltip({
       }}
     >
       <div className="grid-chart-tooltip__head">
-        <span className="grid-chart-tooltip__eyebrow">
-          档位 {data.gridPosition.toFixed(2)}
-        </span>
+        <DsTooltip
+          title={GRID_LEVEL_POSITION_TOOLTIP}
+          placement="top"
+          maxWidth="13rem"
+        >
+          <span className="grid-chart-tooltip__eyebrow">
+            档位 {data.gridPosition.toFixed(2)}
+          </span>
+        </DsTooltip>
         <div className="grid-chart-tooltip__title">
           买入触发价 {data.priceLabel}
         </div>
@@ -127,7 +136,7 @@ function CustomTooltip({
             className="grid-chart-tooltip__value"
             style={{ color: colors.lumpSum }}
           >
-            -¥{Math.abs(lumpSumLossAmount / 1000).toFixed(1)}k
+            -¥{formatGridAmount(Math.abs(lumpSumLossAmount))}
           </span>
           <span className="grid-chart-tooltip__muted">
             (跌幅 -{Math.abs(lumpSumDropRate).toFixed(1)}%)
@@ -154,7 +163,7 @@ function CustomTooltip({
             className="grid-chart-tooltip__value"
             style={{ color: colors.grid }}
           >
-            -¥{Math.abs(gridLossAmount / 1000).toFixed(1)}k
+            -¥{formatGridAmount(Math.abs(gridLossAmount))}
           </span>
           <span className="grid-chart-tooltip__muted">
             (跌幅 -{Math.abs(gridDropRate).toFixed(1)}%)
@@ -174,7 +183,7 @@ function CustomTooltip({
           <span>
             少亏{' '}
             <strong style={{ color: colors.grid }}>
-              ¥{Math.abs(lessLoss / 1000).toFixed(1)}k
+              ¥{formatGridAmount(Math.abs(lessLoss))}
             </strong>
           </span>
           <span className="grid-chart-tooltip__dot" aria-hidden>

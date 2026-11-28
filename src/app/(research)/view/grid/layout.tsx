@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import './grid.css';
 
 export const metadata: Metadata = {
-  title: '网格交易策略 | 投资图表',
+  title: '网格交易策略 | 长流',
   description: '配置网格步长与资金系数，生成策略并推演抗跌优势',
 };
 

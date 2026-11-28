@@ -13,7 +13,7 @@ interface FundCoefficientConfigProps {
 }
 
 /**
- * 资金系数：单格金额 + 加码/留利系数（已去掉总弹药与自动反推）。
+ * 资金系数：单格金额 + 金额加码系数 / 保留利润系数（已去掉总弹药与自动反推）。
  */
 export function FundCoefficientConfig({
   amountPerGrid,
@@ -46,7 +46,12 @@ export function FundCoefficientConfig({
             className="flex items-center gap-1 text-xs font-semibold text-[var(--foreground)]"
           >
             <span className="text-[var(--loss)]">*</span>
-            每份金额
+            单格金额
+            <HelpTooltip
+              title="每档买入的基础金额（元）；实际买入金额会随档位跌幅按「金额加码系数」放大"
+              placement="topLeft"
+              maxWidth="13rem"
+            />
           </label>
           <InputNumber
             id="amountPerGrid"
@@ -55,6 +60,7 @@ export function FundCoefficientConfig({
             precision={0}
             min={100}
             controls={false}
+            suffix="元"
             className="w-full"
             style={{
               width: "100%",
@@ -103,6 +109,11 @@ export function FundCoefficientConfig({
             >
               <span className="text-[var(--loss)]">*</span>
               保留利润系数
+              <HelpTooltip
+                title="每档买入后，卖出时按「间距比例 × 本系数」的股数留存不卖、滚入留利底仓。系数越大底仓越厚、每轮回笼资金越少；乘积达到 100% 时该档只买不卖；0 表示不留底仓"
+                placement="topLeft"
+                maxWidth="13rem"
+              />
             </label>
             <InputNumber
               id="profitReserveMultiplier"

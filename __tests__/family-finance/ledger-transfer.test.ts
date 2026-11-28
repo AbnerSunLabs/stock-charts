@@ -109,4 +109,22 @@ describe('listTransferTargetOptions', () => {
     );
     expect(label).toBe('活期 · 本人 · ¥12.30');
   });
+
+  it('formatTransferTargetLabel 隐藏时金额替换为掩码（默认显示保持兼容）', () => {
+    const item = asset({ id: 'a', name: '活期', amount: 12.3, memberId: 'm1' });
+    const memberNameById = new Map([['m1', '本人']]);
+    expect(formatTransferTargetLabel(item, memberNameById, { visible: false })).toBe(
+      '活期 · 本人 · ****'
+    );
+  });
+
+  it('listTransferTargetOptions 透传 visible：隐藏时选项金额打码', () => {
+    const options = listTransferTargetOptions({
+      items: [asset({ id: 'a', name: '现金', amount: 100 })],
+      members,
+      sourceId: 'other',
+      visible: false,
+    });
+    expect(options[0].label).toBe('现金 · 本人 · ****');
+  });
 });

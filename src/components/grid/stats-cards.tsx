@@ -64,9 +64,9 @@ export function StatsCards({
           value: formatSignedGridAmount(v2.realizedGridProfit),
           color:
             v2.realizedGridProfit > 0
-              ? "var(--profit)"
+              ? "var(--rise)"
               : v2.realizedGridProfit < 0
-                ? "var(--loss)"
+                ? "var(--fall)"
                 : null,
           tooltip: "假设全档回补后的推演净利润，非成交记账",
         },
@@ -78,9 +78,9 @@ export function StatsCards({
             "%",
           color:
             v2.realizedGridProfitRate > 0
-              ? "var(--profit)"
+              ? "var(--rise)"
               : v2.realizedGridProfitRate < 0
-                ? "var(--loss)"
+                ? "var(--fall)"
                 : null,
           tooltip: "推演网格利润 / 预计最大投入",
         },
@@ -96,9 +96,9 @@ export function StatsCards({
           value: formatSignedGridAmount(stressTest.profit),
           color:
             stressTest.profit > 0
-              ? "var(--profit)"
+              ? "var(--rise)"
               : stressTest.profit < 0
-                ? "var(--loss)"
+                ? "var(--fall)"
                 : null,
           tooltip: "利润 = 卖出金额 - 买入金额 + 剩余股数 × 基准价",
         },
@@ -108,9 +108,9 @@ export function StatsCards({
             (stressTest.profitRate > 0 ? "+" : "") + stressTest.profitRate + "%",
           color:
             stressTest.profitRate > 0
-              ? "var(--profit)"
+              ? "var(--rise)"
               : stressTest.profitRate < 0
-                ? "var(--loss)"
+                ? "var(--fall)"
                 : null,
           tooltip: "利润 / 买入金额 × 100",
         },
@@ -119,9 +119,9 @@ export function StatsCards({
   const baseCards: StatCardItem[] = v2
     ? [
         {
-          label: "底仓份额",
+          label: "底仓股数",
           value: v2.basePositionShares.toLocaleString(),
-          tooltip: "所有网格累积留利底仓份额",
+          tooltip: "所有网格累积留利底仓股数",
         },
         {
           label: "底仓成本",
@@ -133,9 +133,9 @@ export function StatsCards({
           value: formatSignedGridAmount(v2.basePositionUnrealizedPnL),
           color:
             v2.basePositionUnrealizedPnL > 0
-              ? "var(--profit)"
+              ? "var(--rise)"
               : v2.basePositionUnrealizedPnL < 0
-                ? "var(--loss)"
+                ? "var(--fall)"
                 : null,
           tooltip: "底仓市值 - 底仓成本",
         },
@@ -144,9 +144,9 @@ export function StatsCards({
           value: formatSignedGridAmount(v2.totalNetProfit),
           color:
             v2.totalNetProfit > 0
-              ? "var(--profit)"
+              ? "var(--rise)"
               : v2.totalNetProfit < 0
-                ? "var(--loss)"
+                ? "var(--fall)"
                 : null,
           tooltip: "推演网格利润 + 底仓浮盈",
         },

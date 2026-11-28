@@ -10,9 +10,16 @@ import type {
 } from '@/types/family-finance';
 import { FOUR_POT_LABELS, MENTAL_ACCOUNT_PRIORITIES } from '@/types/family-finance';
 import { isStructureFourPot, roundMoney } from '@/lib/family-finance/aggregates';
-import { formatCny } from '@/lib/family-finance/format';
+import { formatCny, type FormatCnyOptions } from '@/lib/family-finance/format';
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** 优先级枚举 → 用户可读名（P0 最高；供选项、分组标题与柱图 X 轴统一映射）。 */
+export const MENTAL_PRIORITY_LABELS: Record<MentalAccountPriority, string> = {
+  P0: 'P0 · 最高',
+  P1: 'P1 · 中',
+  P2: 'P2 · 低',
+};
 
 /**
  * 校验优先级枚举。
@@ -185,10 +192,12 @@ export function aggregateMentalGoalsByPriority(
 
 /**
  * 多选选项文案：账目名 · 成员 · 四笔钱 · 金额。
+ * @param options.visible 为 false 时金额替换为掩码（金额显隐开关透传，防止下拉击穿）
  */
 export function formatMentalLedgerOptionLabel(
   item: FamilyLedgerItem,
-  memberNameById: Map<string, string>
+  memberNameById: Map<string, string>,
+  options?: FormatCnyOptions
 ): string {
   const memberName =
     item.memberId != null ? (memberNameById.get(item.memberId) ?? '未知成员') : '家庭';
@@ -196,19 +205,21 @@ export function formatMentalLedgerOptionLabel(
     item.fourPot != null && isStructureFourPot(item.fourPot)
       ? FOUR_POT_LABELS[item.fourPot]
       : '未标注';
-  return `${item.name} · ${memberName} · ${potLabel} · ${formatCny(item.amount)}`;
+  return `${item.name} · ${memberName} · ${potLabel} · ${formatCny(item.amount, options)}`;
 }
 
 /**
  * 可选账目列表：活钱/稳钱/长钱；排除其他心理账户已占用；编辑时保留本账户关联。
+ * @param params.visible 为 false 时选项金额打码（默认 true，保持纯函数兼容）
  */
 export function listSelectableMentalLedgerItems(params: {
   items: FamilyLedgerItem[];
   members: FamilyMember[];
   allAccounts: FamilyMentalAccount[];
   editingAccountId: string | null;
+  visible?: boolean;
 }): SelectableMentalLedgerItem[] {
-  const { items, members, allAccounts, editingAccountId } = params;
+  const { items, members, allAccounts, editingAccountId, visible } = params;
   const memberNameById = new Map(members.map(m => [m.id, m.name]));
 
   const occupied = new Set<string>();
@@ -226,7 +237,9 @@ export function listSelectableMentalLedgerItems(params: {
     )
     .map(item => ({
       id: item.id,
-      label: formatMentalLedgerOptionLabel(item, memberNameById),
+      label: formatMentalLedgerOptionLabel(item, memberNameById, {
+        visible: visible ?? true,
+      }),
       amount: item.amount,
     }));
 }

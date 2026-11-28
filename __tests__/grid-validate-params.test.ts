@@ -49,6 +49,35 @@ describe('validateGridParams', () => {
     expect(result.isValid).toBe(false);
     expect(result.errors).toContain('总弹药必须大于 0');
   });
+
+  it('手动模式单格金额 <= 0 时应报错', () => {
+    const result = validateGridParams({
+      ...DEFAULT_GRID_PARAMS,
+      amountPerGrid: 0,
+    });
+    expect(result.isValid).toBe(false);
+    expect(result.errors).toContain('手动模式下单格金额必须大于 0');
+  });
+
+  it('保留利润系数 < 0 时应报错', () => {
+    const result = validateGridParams({
+      ...DEFAULT_GRID_PARAMS,
+      profitReserveMultiplier: -0.1,
+    });
+    expect(result.isValid).toBe(false);
+    expect(result.errors).toContain('保留利润系数不能小于 0');
+  });
+
+  it('大网步长 × 保留利润系数超过 100% 时应报错', () => {
+    const result = validateGridParams({
+      ...DEFAULT_GRID_PARAMS,
+      profitReserveMultiplier: 3.4,
+    });
+    expect(result.isValid).toBe(false);
+    expect(result.errors).toContain(
+      '保留利润系数过大：大网步长 × 保留利润系数 不能超过 100%'
+    );
+  });
 });
 
 describe('validateGeneratedLegs', () => {

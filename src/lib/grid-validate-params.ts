@@ -54,7 +54,7 @@ export function validateGridParams(params: GridParams): GridParamsValidation {
     errors.push('金额加码系数不能小于 0');
   }
   if (params.profitReserveMultiplier < 0) {
-    errors.push('留利系数不能小于 0');
+    errors.push('保留利润系数不能小于 0');
   }
   if (params.priceUnit <= 0) {
     errors.push('价格精度必须大于 0');
@@ -63,12 +63,12 @@ export function validateGridParams(params: GridParams): GridParamsValidation {
     errors.push('最小交易单位必须大于等于 1');
   }
   if (params.budgetMode === 'manual' && params.amountPerGrid <= 0) {
-    errors.push('手动模式下每份金额必须大于 0');
+    errors.push('手动模式下单格金额必须大于 0');
   }
   if (
     (params.largeGridStep / 100) * params.profitReserveMultiplier > 1
   ) {
-    errors.push('利润留存系数过大：大网步长 × 留存系数 不能超过 100%');
+    errors.push('保留利润系数过大：大网步长 × 保留利润系数 不能超过 100%');
   }
 
   return { isValid: errors.length === 0, errors };

@@ -27,6 +27,12 @@ import {
   isDraftConfigDirty,
 } from '@/lib/grid/grid-strategy-workflow';
 import { normalizeJournalStrategyId } from '@/lib/grid/grid-journal-filter';
+import {
+  clearGridCalculatorDraft,
+  readGridCalculatorDraft,
+  writeGridCalculatorDraft,
+} from '@/lib/grid/grid-calculator-draft';
+import { PENDING_GRID_STRATEGY_SAVE_KEY } from '@/lib/grid/grid-strategy-pending-save';
 import { describeError } from '@/lib/describe-error';
 import { formatGridAmount, formatGridPrice } from '@/lib/grid/format-grid-amount';
 import { extractEtfCode } from '@/lib/grid/grid-board-close-quote';
@@ -51,6 +57,18 @@ import { useGSAP } from '@gsap/react';
 import { App, Button, Card, Drawer, Empty, Grid, Tabs } from 'antd';
 import { gsap } from 'gsap';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+
+/** 草稿防抖写入间隔（交互节流时长，非动效时长，不走 motion token） */
+const CALCULATOR_DRAFT_DEBOUNCE_MS = 500;
+
+/** sessionStorage 在隐私模式等场景访问会抛异常，统一兜底返回 null，草稿功能静默降级 */
+function getSessionStorageSafe(): Storage | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
 
 
 /**
@@ -111,6 +129,10 @@ function GridStrategyPageInner() {
   const [tradeModalOpen, setTradeModalOpen] = useState(false);
   const [tradeSubmitting, setTradeSubmitting] = useState(false);
   const [latestClose, setLatestClose] = useState<number | null>(null);
+  /** 行情拉取失败标志：与「代码解析失败」一起驱动可见提示，不再静默显示「—」 */
+  const [quoteFetchFailed, setQuoteFetchFailed] = useState(false);
+  /** 挂载时恢复了计算器草稿：摘要条上方给一行不打断的提示，直至被消费/清空 */
+  const [draftRestored, setDraftRestored] = useState(false);
   const shellRef = useRef<HTMLElement | null>(null);
   const resultRegionRef = useRef<HTMLDivElement | null>(null);
   /** 结果区整组卡片入场只在「首次生成」播放，后续替换降级为纯淡切 */
@@ -165,6 +187,12 @@ function GridStrategyPageInner() {
     baselineConfigRef.current
   );
 
+  /** 清掉计算器草稿：页面状态已被云端策略/保存/显式重置接管，避免下次进入恢复出过期草稿 */
+  const clearDraftStorage = useCallback(() => {
+    const storage = getSessionStorageSafe();
+    if (storage) clearGridCalculatorDraft(storage);
+  }, []);
+
   const applyOpenedStrategy = useCallback(
     (strategy: SavedGridStrategyV1) => {
       replaceParams(strategy.config.params);
@@ -175,8 +203,10 @@ function GridStrategyPageInner() {
       setResult(strategy.resultSnapshot);
       setGeneratedDirty(false);
       setParamsDrawerOpen(false);
+      clearDraftStorage();
+      setDraftRestored(false);
     },
-    [replaceParams]
+    [clearDraftStorage, replaceParams]
   );
 
   const persistence = useGridStrategyPersistence({
@@ -286,6 +316,29 @@ function GridStrategyPageInner() {
     );
   }, [mainTab, journalStrategyFilter]);
 
+  // 挂载时恢复计算器草稿：调参与未保存结果离开页面（切菜单/刷新）后不再静默丢失。
+  // 优先级：?strategy= 深链 > 未登录待保存意图（pending-save，恢复时会弹命名框）> 本草稿
+  const draftRestoreTriedRef = useRef(false);
+  useEffect(() => {
+    if (draftRestoreTriedRef.current) return;
+    draftRestoreTriedRef.current = true;
+    const storage = getSessionStorageSafe();
+    if (!storage) return;
+    const query = new URLSearchParams(window.location.search);
+    if (query.get('strategy')) return;
+    if (storage.getItem(PENDING_GRID_STRATEGY_SAVE_KEY)) return;
+    const draft = readGridCalculatorDraft(storage);
+    if (!draft) return;
+    replaceParams(draft.config.params);
+    setDynamicGridEnabled(draft.config.dynamicGridEnabled);
+    setDynamicGridMode(draft.config.dynamicGridMode);
+    baselineConfigRef.current = draft.config;
+    setGeneratedConfig(draft.resultSnapshot ? draft.config : null);
+    setResult(draft.resultSnapshot);
+    setGeneratedDirty(draft.resultSnapshot != null);
+    setDraftRestored(true);
+  }, [replaceParams]);
+
   const currentStrategyTrades = useMemo(() => {
     const id = persistence.currentStrategy?.id;
     if (!id) return [];
@@ -298,15 +351,21 @@ function GridStrategyPageInner() {
     const code = extractEtfCode(quoteSymbol);
     if (!code) {
       setLatestClose(null);
+      setQuoteFetchFailed(false);
       return;
     }
     let cancelled = false;
+    setQuoteFetchFailed(false);
     void fetchLatestEtfCloses(createBrowserSupabaseClient(), [code])
       .then(map => {
         if (!cancelled) setLatestClose(map.get(code)?.close ?? null);
       })
       .catch(() => {
-        if (!cancelled) setLatestClose(null);
+        // 拉取失败不再静默：置失败标志，页面给可见提示（「—」有原因说明）
+        if (!cancelled) {
+          setLatestClose(null);
+          setQuoteFetchFailed(true);
+        }
       });
     return () => {
       cancelled = true;
@@ -454,6 +513,22 @@ function GridStrategyPageInner() {
     generatedDirty,
   });
 
+  // 草稿防抖落盘：只在存在未保存改动时写入，纯净态不产生草稿；
+  // 保存成功/打开云端策略/显式重置由各自路径清键，防止幽灵草稿
+  useEffect(() => {
+    if (!draftDirty && !generatedDirty) return;
+    const storage = getSessionStorageSafe();
+    if (!storage) return;
+    const timer = window.setTimeout(() => {
+      writeGridCalculatorDraft(
+        draftConfig,
+        hasResult ? result : null,
+        storage
+      );
+    }, CALCULATOR_DRAFT_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [draftConfig, result, draftDirty, generatedDirty, hasResult]);
+
   const buildSavePayload = (): GridStrategySavePayload | null => {
     if (!generatedConfig || !result || !hasResult) return null;
     return {
@@ -489,6 +564,8 @@ function GridStrategyPageInner() {
           ? '当前有未保存的结果或尚未重新生成的参数修改，另起一份将覆盖当前页面。云端已保存的策略不会被删除。'
           : '当前有未保存的结果或尚未重新生成的参数修改，打开其他策略将覆盖当前页面。',
       okText: kind === 'create' ? '放弃并新建' : '放弃并打开',
+      // 丢弃不可恢复，确认键与删除类操作同为危险色
+      okButtonProps: { danger: true },
       cancelText: '取消',
       onOk: onConfirm,
     });
@@ -507,6 +584,23 @@ function GridStrategyPageInner() {
       dynamicGridEnabled: false,
       dynamicGridMode: 'stable',
     };
+    // 显式重置：同步清掉草稿与恢复提示，避免下次进入恢复出已被放弃的状态
+    clearDraftStorage();
+    setDraftRestored(false);
+  };
+
+  /** 清空已恢复的草稿属破坏性操作（丢弃不可恢复），保持 modal.confirm 二次确认 */
+  const handleDiscardRestoredDraft = () => {
+    modal.confirm({
+      title: '清空已恢复的草稿？',
+      content: '将放弃本次恢复的参数与结果，回到默认计算器状态。',
+      okText: '清空',
+      okButtonProps: { danger: true },
+      cancelText: '取消',
+      onOk: () => {
+        resetCalculatorDraft();
+      },
+    });
   };
 
   const handleCreateGridStrategy = () => {
@@ -543,6 +637,8 @@ function GridStrategyPageInner() {
         '',
     });
     setGeneratedDirty(true);
+    // 用户已基于恢复的草稿产出新结果，恢复提示完成使命
+    setDraftRestored(false);
     message.success('策略已生成');
     return true;
   };
@@ -585,6 +681,8 @@ function GridStrategyPageInner() {
         try {
           await persistence.updateCurrentStrategy(payload);
           setGeneratedDirty(false);
+          clearDraftStorage();
+          setDraftRestored(false);
         } catch (error) {
           message.error(describeError(error, '更新失败，请重试'));
         }
@@ -636,6 +734,9 @@ function GridStrategyPageInner() {
         baselineConfigRef.current = { ...generatedConfig, note };
       }
       setGeneratedDirty(false);
+      // 结果已入云端：清掉本地草稿与恢复提示，防幽灵草稿
+      clearDraftStorage();
+      setDraftRestored(false);
       void tradesApi.refresh();
       void refreshBoardStrategies();
     } catch (error) {
@@ -778,6 +879,18 @@ function GridStrategyPageInner() {
   const legs = result?.legs ?? [];
   const amountPerGrid = result?.amountPerGrid ?? 0;
 
+  /** 行情链路可见反馈：代码解析失败/拉取失败给原因说明，不再静默显示「—」 */
+  const quoteStatusNotice = (() => {
+    if (quoteSymbol.trim() === '') return null;
+    if (!extractEtfCode(quoteSymbol)) {
+      return '标的代码不是 6 位 ETF 代码，最新收盘对比不可用；编辑该策略修正代码后可恢复。';
+    }
+    if (quoteFetchFailed) {
+      return '最新行情获取失败，持仓市值与摊薄成本暂按「—」显示，刷新页面可重试。';
+    }
+    return null;
+  })();
+
   /** 参数告警与跌破边界提示：进场 0fr→1fr 展开加淡入，离场瞬切（见 grid.css .grid-reveal） */
   const statusBlocks = (
     <>
@@ -815,6 +928,19 @@ function GridStrategyPageInner() {
           </div>
         </div>
       )}
+
+      {quoteStatusNotice ? (
+        <div className="grid-reveal">
+          <div className="grid-reveal__inner">
+            <div
+              role="status"
+              className="mb-4 rounded-[var(--radius-compact)] border border-[color-mix(in_srgb,var(--accent-warm)_40%,var(--border))] bg-[color-mix(in_srgb,var(--accent-warm)_6%,var(--card))] px-4 py-3 text-sm"
+            >
+              {quoteStatusNotice}
+            </div>
+          </div>
+        </div>
+      ) : null}
     </>
   );
 
@@ -956,6 +1082,24 @@ function GridStrategyPageInner() {
         {mainTab === 'calc' ? (
           /* 计算器面板容器只在 Tab 切换时淡入；空态↔结果态互换不重播（由结果区入场语言接管） */
           <div key="calc" className="grid-tab-panel">
+            {draftRestored ? (
+              /* 草稿恢复提示：一行不打断，仅说明 + 可清空（清空走二次确认） */
+              <div
+                role="status"
+                className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-compact)] border border-[color-mix(in_srgb,var(--accent-warm)_40%,var(--border))] bg-[color-mix(in_srgb,var(--accent-warm)_6%,var(--card))] px-4 py-3 text-sm"
+              >
+                <span>
+                  已恢复上次未保存的调参{result ? '与结果' : ''}，可继续编辑或保存
+                </span>
+                <button
+                  type="button"
+                  className="text-sm font-semibold text-[var(--accent)]"
+                  onClick={handleDiscardRestoredDraft}
+                >
+                  清空
+                </button>
+              </div>
+            ) : null}
             {!hasResult ? (
               <>
                 <ErrorAlert errors={errors} />

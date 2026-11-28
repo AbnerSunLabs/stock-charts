@@ -1008,10 +1008,10 @@
   font-weight: 600;
 }
 .index-levels .tip-trade.buy em {
-  color: #05b169;
+  color: var(--red);
 }
 .index-levels .tip-trade.sell em {
-  color: var(--red);
+  color: var(--green-deep);
 }
 .index-levels .tip-buy-note {
   display: grid;
