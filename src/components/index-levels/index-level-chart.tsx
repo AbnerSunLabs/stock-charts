@@ -1268,4 +1268,3 @@ function fmtClose(value: number, digits: number): string {
     maximumFractionDigits: digits,
   });
 }
-
