@@ -71,8 +71,14 @@ function sortByUpdatedAtDesc(items: GridStrategyMetadata[]): GridStrategyMetadat
 }
 
 function getSessionStorage(): Storage | null {
+  // 与 grid-calculator-draft 的 getSessionStorageSafe 同一兜底口径：
+  // 访问器自身抛异常（隐私模式）时返回 null，待保存意图静默降级
   if (typeof window === 'undefined') return null;
-  return window.sessionStorage;
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
 }
 
 /**

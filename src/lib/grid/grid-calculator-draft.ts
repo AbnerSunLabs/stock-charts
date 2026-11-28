@@ -29,6 +29,15 @@ interface CalculatorDraftV1 {
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
+/** sessionStorage 安全访问（隐私模式等场景访问器可能抛异常）：统一兜底返回 null，调用方静默降级 */
+export function getSessionStorageSafe(): StorageLike | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
 /** 数值参数键清单：镜像 grid-strategy-storage 的 GRID_PARAM_NUMBER_KEYS，用于无快照草稿的结构校验 */
 const GRID_PARAM_NUMBER_KEYS = [
   'minTradeUnit',

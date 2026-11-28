@@ -26,6 +26,7 @@ import {
   computeMentalAccountProgress,
   computeMentalAccountTimeProgress,
   groupMentalAccountsByPriority,
+  hasEligibleMentalLedgerItems,
   listSelectableMentalLedgerItems,
   MENTAL_PRIORITY_LABELS,
   type MentalPaceStatus,
@@ -157,6 +158,11 @@ export function FamilyMentalAccountsPanel({
 
   /** 加载完成后仍无可关联账目：新增入口前置拦截（避免打开一张永远无法提交的表单）。 */
   const createGated = !loading && selectable.length === 0;
+  /** 区分禁用成因：有活/稳/长钱资产但全被占用 ≠ 还没有任何可关联资产。 */
+  const allEligibleOccupied = createGated && hasEligibleMentalLedgerItems(items);
+  const gateHint = allEligibleOccupied
+    ? '活钱 / 稳钱 / 长钱资产都已关联其他心理账户；可编辑现有账户调整关联'
+    : '先在资产记账中添加资产并标注活钱 / 稳钱 / 长钱，才能添加心理账户';
 
   /** 取消/关闭前的脏检查：表单已改动未保存时二次确认，避免误触丢失已填内容。 */
   const requestClose = () => {
@@ -273,9 +279,7 @@ export function FamilyMentalAccountsPanel({
             loading={loading}
             extra={
               /* 前置条件不满足时禁用入口并说明原因（Tooltip 包 span：禁用按钮不响应鼠标事件） */
-              <Tooltip
-                title={createGated ? '先在资产记账中添加资产并标注活钱 / 稳钱 / 长钱，才能添加心理账户' : ''}
-              >
+              <Tooltip title={createGated ? gateHint : ''}>
                 <span>
                   <Button type="primary" size="small" disabled={createGated} onClick={openCreate}>
                     添加心理账户
@@ -288,7 +292,9 @@ export function FamilyMentalAccountsPanel({
               <Empty
                 description={
                   createGated
-                    ? '还没有设立心理账户；先在资产记账中添加并标注活钱 / 稳钱 / 长钱，再来创建第一个心理账户'
+                    ? allEligibleOccupied
+                      ? '活钱 / 稳钱 / 长钱资产都已关联其他心理账户；可编辑现有账户调整关联'
+                      : '还没有设立心理账户；先在资产记账中添加并标注活钱 / 稳钱 / 长钱，再来创建第一个心理账户'
                     : '还没有设立心理账户，点「添加心理账户」把目标存到这里'
                 }
               />

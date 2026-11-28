@@ -29,8 +29,9 @@ import {
 import { normalizeJournalStrategyId } from '@/lib/grid/grid-journal-filter';
 import {
   clearGridCalculatorDraft,
+  getSessionStorageSafe,
   readGridCalculatorDraft,
-  writeGridCalculatorDraft,
+  writeGridCalculatorDraft
 } from '@/lib/grid/grid-calculator-draft';
 import { PENDING_GRID_STRATEGY_SAVE_KEY } from '@/lib/grid/grid-strategy-pending-save';
 import { describeError } from '@/lib/describe-error';
@@ -60,15 +61,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 
 /** 草稿防抖写入间隔（交互节流时长，非动效时长，不走 motion token） */
 const CALCULATOR_DRAFT_DEBOUNCE_MS = 500;
-
-/** sessionStorage 在隐私模式等场景访问会抛异常，统一兜底返回 null，草稿功能静默降级 */
-function getSessionStorageSafe(): Storage | null {
-  try {
-    return window.sessionStorage;
-  } catch {
-    return null;
-  }
-}
 
 
 /**

@@ -84,10 +84,16 @@ export function FamilyPoliciesPage({ embedded = false, members: externalMembers 
     const silent = loadedOnceRef.current;
     if (!silent) setLoading(true);
     try {
-      await repo.ensureSelfMember();
-      const [m, p] = await Promise.all([repo.listMembers(), repo.listPolicies()]);
-      setMembers(m);
-      setPolicies(p);
+      if (externalMembers) {
+        // 总览内嵌：成员由外部下发（总览加载时已 ensureSelfMember），
+        // 不再重复请求成员列表，只刷新保单
+        setPolicies(await repo.listPolicies());
+      } else {
+        await repo.ensureSelfMember();
+        const [m, p] = await Promise.all([repo.listMembers(), repo.listPolicies()]);
+        setMembers(m);
+        setPolicies(p);
+      }
     } catch (e) {
       // 纯英文技术报错替换为可行动的中文兜底（describeError），与台账页统一口径
       const reason = describeError(e, '保单加载失败，请重试');
@@ -99,7 +105,7 @@ export function FamilyPoliciesPage({ embedded = false, members: externalMembers 
       // 刷新落定后清算删除淡出标记：失败时旧数据仍在的行恢复可见，杜绝幽灵行
       settleRemovals();
     }
-  }, [repo, message, settleRemovals]);
+  }, [repo, message, settleRemovals, externalMembers]);
 
   useEffect(() => {
     void reload();

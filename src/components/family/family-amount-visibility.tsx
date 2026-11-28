@@ -95,13 +95,13 @@ export function useFamilyAmountVisibilityState(): [
 
   const setVisibleShared = useCallback(
     (update: boolean | ((prev: boolean) => boolean)) => {
-      const next =
-        typeof update === 'function'
-          ? update(readSharedAmountsVisible())
-          : update;
+      // 以内存态为基准计算下一个值：localStorage 写入失败（隐私模式/配额）时
+      // 本次会话的切换仍然生效，不会卡死在单一状态
+      const next = typeof update === 'function' ? update(visible) : update;
+      setVisible(next);
       writeSharedAmountsVisible(next);
     },
-    []
+    [visible]
   );
 
   return [visible, setVisibleShared];

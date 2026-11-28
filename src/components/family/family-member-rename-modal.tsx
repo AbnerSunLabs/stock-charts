@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { App, Form, Input, Modal } from 'antd';
+import type { FormInstance } from 'antd';
 import { describeError } from '@/lib/describe-error';
 import type { FamilyFinanceRepository } from '@/lib/supabase/family-finance-repository';
 import type { FamilyMember } from '@/types/family-finance';
@@ -67,20 +68,48 @@ export function FamilyMemberRenameModal({
   };
 
   return (
-    <Modal
-      title={member ? `成员改名：「${member.name}」` : '成员改名'}
+    <RenameModalBody
       open={open}
-      onOk={() => void submit()}
+      saving={saving}
+      title={member ? `成员改名：「${member.name}」` : '成员改名'}
+      form={form}
+      onSubmit={() => void submit()}
       onCancel={() => {
         if (!saving) onCancel();
       }}
+    />
+  );
+}
+
+/** 弹窗外壳 + 表单体：独立展示组件，保持主组件不超过 50 行。 */
+function RenameModalBody({
+  open,
+  saving,
+  title,
+  form,
+  onSubmit,
+  onCancel,
+}: {
+  open: boolean;
+  saving: boolean;
+  title: string;
+  form: FormInstance<RenameFormValues>;
+  onSubmit: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <Modal
+      title={title}
+      open={open}
+      onOk={onSubmit}
+      onCancel={onCancel}
       confirmLoading={saving}
       okButtonProps={{ disabled: saving }}
       okText={saving ? '保存中…' : '保存'}
       cancelText="取消"
       destroyOnHidden
     >
-      <Form form={form} layout="vertical" className="mt-2" onFinish={() => void submit()}>
+      <Form form={form} layout="vertical" className="mt-2" onFinish={onSubmit}>
         <Form.Item
           name="name"
           label="新成员姓名"

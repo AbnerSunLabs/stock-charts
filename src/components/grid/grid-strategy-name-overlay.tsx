@@ -60,8 +60,15 @@ export function GridStrategyNameOverlay({
   const busy = loading || submitting;
   const trimmed = name.trim();
   const trimmedSymbol = symbol.trim();
-  // 标的代码必须为 6 位数字：非该格式时看板收盘对比等行情功能会静默失效
-  const symbolInvalid = !ETF_CODE_PATTERN.test(trimmedSymbol);
+  // 标的代码为 6 位数字：非该格式时看板收盘对比等行情功能会静默失效。
+  // 存量策略符号按旧 32 字符规则保存，编辑时未改动则放行（ grandfathered），
+  // 用户一旦改动就必须符合新规则；留空保持可选（不填则无行情对比，卡片会如实标注）。
+  const legacySymbolUntouched =
+    mode === 'rename' && trimmedSymbol === (initialSymbol ?? '').trim();
+  const symbolInvalid =
+    !legacySymbolUntouched &&
+    trimmedSymbol.length > 0 &&
+    !ETF_CODE_PATTERN.test(trimmedSymbol);
   const invalid =
     trimmed.length < 1 ||
     trimmed.length > 50 ||

@@ -209,6 +209,18 @@ export function formatMentalLedgerOptionLabel(
 }
 
 /**
+ * 是否存在可参与心理账户关联的资产（活钱/稳钱/长钱，不论是否已被其他账户占用）。
+ * 用于区分「尚无可关联资产」与「可关联资产已全部被占用」两种禁用成因。
+ */
+export function hasEligibleMentalLedgerItems(
+  items: FamilyLedgerItem[]
+): boolean {
+  return items.some(
+    item => item.side === 'asset' && isStructureFourPot(item.fourPot)
+  );
+}
+
+/**
  * 可选账目列表：活钱/稳钱/长钱；排除其他心理账户已占用；编辑时保留本账户关联。
  * @param params.visible 为 false 时选项金额打码（默认 true，保持纯函数兼容）
  */

@@ -13,6 +13,7 @@ import { calculatePositionTree, roundAmount } from '@/utils/calculate-position-t
 import {
   CASH_CATEGORY_NAME,
   POSITION_CATEGORY_TREE,
+  listPositionLeafPaths,
 } from '@/utils/position-category-tree';
 import { isReducedMotion } from '@/lib/motion';
 import { SUNBURST_TOOL_LABEL } from '@/components/research/research-catalog';
@@ -20,6 +21,7 @@ import {
   POSITION_DRAFT_DEBOUNCE_MS,
   clearPositionDraft,
   countDraftItems,
+  isDraftEmpty,
   loadPositionDraft,
   savePositionDraft,
 } from '@/components/sunburst/position-draft-storage';
@@ -169,9 +171,20 @@ export default function SunburstPage() {
   useEffect(() => {
     const draft = loadPositionDraft();
     if (!draft) return;
-    setTotalInvestment(draft.totalInvestment);
-    setLeafAmounts(draft.leafAmounts);
-    setRestoredItemCount(countDraftItems(draft));
+    // 只恢复当前分类树上仍存在的叶子：树上改名/移除过的孤儿金额一并剪掉，
+    // 避免「看不见的金额」参与合计（超额警告/现金缩水却无从下手）
+    const validLeaves = new Set(listPositionLeafPaths(POSITION_CATEGORY_TREE));
+    const leafAmounts = Object.fromEntries(
+      Object.entries(draft.leafAmounts).filter(([path]) => validLeaves.has(path))
+    );
+    const pruned = { totalInvestment: draft.totalInvestment, leafAmounts };
+    if (isDraftEmpty(pruned)) {
+      clearPositionDraft();
+      return;
+    }
+    setTotalInvestment(pruned.totalInvestment);
+    setLeafAmounts(leafAmounts);
+    setRestoredItemCount(countDraftItems(pruned));
     setDraftRestored(true);
   }, []);
 

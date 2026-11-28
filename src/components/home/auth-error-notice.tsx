@@ -43,8 +43,14 @@ export function useAuthErrorNotice(): [string | null, () => void] {
     const code = readAuthErrorCode(window.location.search);
     if (!code) return;
     setReason(AUTH_ERROR_REASONS[code]);
-    // 只清参数、保留路径与 hash；软导航不会重播页面入场动画
-    router.replace(`${window.location.pathname}${window.location.hash}`);
+    // 只清 auth_error 一个参数，保留路径、hash 与其余查询参数
+    // （同跳携带的 utm 等深链参数不应随失败提示一起消失）
+    const rest = new URLSearchParams(window.location.search);
+    rest.delete('auth_error');
+    const query = rest.toString();
+    router.replace(
+      `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`
+    );
   }, [router]);
 
   const clearReason = useCallback((): void => setReason(null), []);
