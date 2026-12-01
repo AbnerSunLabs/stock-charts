@@ -14,6 +14,30 @@ import {
 } from '@/lib/grid/grid-strategy-storage';
 import { normalizeGridStrategySymbol } from '@/lib/grid/grid-strategy-trade-parse';
 
+/** 「策略不存在或无权访问」的错误标记：调用方据此区分「确定已失效」和临时失败 */
+export const GRID_STRATEGY_NOT_FOUND_CODE = 'GRID_STRATEGY_NOT_FOUND';
+
+/** 策略不存在或当前用户无权访问的错误（行级权限下两者表现相同） */
+export interface GridStrategyNotFoundError extends Error {
+  code: typeof GRID_STRATEGY_NOT_FOUND_CODE;
+}
+
+/** 是否「策略不存在或无权访问」：调用方据此把确定失效和临时失败区别对待 */
+export function isGridStrategyNotFoundError(
+  error: unknown
+): error is GridStrategyNotFoundError {
+  return (
+    error instanceof Error &&
+    (error as { code?: unknown }).code === GRID_STRATEGY_NOT_FOUND_CODE
+  );
+}
+
+function createNotFoundError(): GridStrategyNotFoundError {
+  const error = new Error('策略不存在或无权访问') as GridStrategyNotFoundError;
+  error.code = GRID_STRATEGY_NOT_FOUND_CODE;
+  return error;
+}
+
 function mapPostgrestError(error: {
   code?: string;
   message: string;
@@ -92,7 +116,7 @@ export class GridStrategyRepository {
       .maybeSingle();
 
     if (error) throw mapPostgrestError(error);
-    if (!data) throw new Error('策略不存在或无权访问');
+    if (!data) throw createNotFoundError();
     return parseSavedGridStrategy(data);
   }
 
@@ -155,7 +179,7 @@ export class GridStrategyRepository {
       .maybeSingle();
 
     if (error) throw mapPostgrestError(error);
-    if (!data) throw new Error('策略不存在或无权访问');
+    if (!data) throw createNotFoundError();
     return parseSavedGridStrategy(data);
   }
 
@@ -192,7 +216,7 @@ export class GridStrategyRepository {
       .maybeSingle();
 
     if (error) throw mapPostgrestError(error);
-    if (!data) throw new Error('策略不存在或无权访问');
+    if (!data) throw createNotFoundError();
     return parseGridStrategyMetadata(data);
   }
 
@@ -208,6 +232,6 @@ export class GridStrategyRepository {
       .maybeSingle();
 
     if (error) throw mapPostgrestError(error);
-    if (!data) throw new Error('策略不存在或无权访问');
+    if (!data) throw createNotFoundError();
   }
 }

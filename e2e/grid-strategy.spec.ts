@@ -183,4 +183,12 @@ test.describe('网格策略', () => {
     await expect(saveLogin).toBeVisible();
     await expect(page.getByText(/家庭账号|已授权/)).toHaveCount(0);
   });
+
+  test('未登录打开带策略参数的流水链接：停在流水页签且网址参数保留', async ({ page }) => {
+    await page.goto('/view/grid?tab=journal&strategy=deep-1');
+
+    await expect(page.getByText('登录后查看成交流水')).toBeVisible();
+    // 未登录时无法确认策略是否存在：参数原样保留，登录回跳后还能接着用
+    await expect(page).toHaveURL(/\/view\/grid\?tab=journal&strategy=deep-1$/);
+  });
 });
