@@ -215,6 +215,30 @@ describe('useGridStrategyTrades 用户身份与在途请求', () => {
     expect(latest!.trades.map(t => t.id)).toEqual(['created-1']);
   });
 
+  it('在途时重复删除同一条流水，只发一个请求', async () => {
+    list.mockResolvedValue([]);
+    const gate = deferred<void>();
+    remove.mockReturnValue(gate.promise);
+    await render();
+    let first!: Promise<void>;
+    let second!: Promise<void>;
+    act(() => {
+      first = latest!.deleteTrade('t1');
+      second = latest!.deleteTrade('t1');
+    });
+    expect(remove).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      gate.resolve();
+      await Promise.all([first, second]);
+    });
+    // 请求结束后同一键可以再次发起
+    remove.mockResolvedValue(undefined);
+    await act(async () => {
+      await latest!.deleteTrade('t1');
+    });
+    expect(remove).toHaveBeenCalledTimes(2);
+  });
+
   it('刷新失败保留上次数据与错误提示', async () => {
     list.mockResolvedValueOnce([trade('t1')]);
     await render();

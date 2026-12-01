@@ -9,10 +9,12 @@ alwaysApply: true
 
 ## 要求
 
-- 用 `App.useApp()` 的 `modal.confirm`（组件已在 antd `App` 内时）；禁止 `window.confirm`。
+- 用 `App.useApp()` 的 `modal.confirm`（组件已在 antd `App` 内时）；禁止 `window.confirm` 和静态 `Modal.confirm`（后者的返回值没法消费）。
 - `okText` 用动作词（如「删除」）；`okButtonProps: { danger: true }`；必须有「取消」。
 - 标题点明对象（如「删除该笔流水？」）；需要时加一句后果或约束。
 - 点击「删除」不得直接调用删除 API。
+- `confirm` 的返回值必须紧接着 `.then(() => undefined, () => undefined)`，否则 `onOk` 抛错保留弹窗时会冒泡成 `unhandledrejection`（由 `__tests__/destructive-confirm-guard.test.ts` 守住）。
+- 同一记录的删除请求按 ID 在途去重（`useKeyedInFlight`，提示与 `throw` 写在任务里）；删除成功后先本地移除该行再刷新。
 
 ```tsx
 // ❌
@@ -20,12 +22,23 @@ onClick={() => void onDelete(r.id)}
 
 // ✅
 onClick={() => {
-  modal.confirm({
+  // 消费 thenable：antd 切换静默模式，onOk 抛错保留弹窗且不冒泡 unhandledrejection
+  void modal.confirm({
     title: '删除该笔流水？',
     okText: '删除',
     okButtonProps: { danger: true },
     cancelText: '取消',
-    onOk: () => onDelete(r.id),
-  });
+    onOk: () =>
+      runInFlight(r.id, async () => {
+        try {
+          await onDelete(r.id);
+        } catch (e) {
+          message.error(describeError(e, '删除失败，请重试'));
+          throw e; // 保留确认框，便于直接重试
+        }
+        setRows(prev => prev.filter(row => row.id !== r.id)); // 先本地移除，再刷新
+        await reload();
+      }),
+  }).then(() => undefined, () => undefined);
 }}
 ```

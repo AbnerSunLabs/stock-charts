@@ -37,6 +37,8 @@ import type {
 } from '@/types/family-finance';
 import { MENTAL_ACCOUNT_PRIORITIES } from '@/types/family-finance';
 import { isStructureFourPot } from '@/lib/family-finance/aggregates';
+import { describeError } from '@/lib/describe-error';
+import { useKeyedInFlight } from '@/hooks/use-keyed-in-flight';
 import { FamilyMentalAccountLiquid } from '@/components/family/family-mental-account-liquid';
 import { FamilyMentalGoalsBarChart } from '@/components/family/family-mental-goals-bar-chart';
 import { FamilyChartAmountFade } from '@/components/family/family-chart-amount-fade';
@@ -49,7 +51,8 @@ interface FamilyMentalAccountsPanelProps {
   items: FamilyLedgerItem[];
   members: FamilyMember[];
   accounts: FamilyMentalAccount[];
-  onChanged: () => Promise<void>;
+  /** 增改后刷新；删除成功时带上已删账户 ID，父级先本地移除它再刷新 */
+  onChanged: (removedAccountId?: string) => Promise<void>;
 }
 
 interface MentalAccountFormValues {
@@ -197,27 +200,31 @@ export function FamilyMentalAccountsPanel({
     }
   };
 
+  const runInFlight = useKeyedInFlight();
   const remove = (account: FamilyMentalAccount) => {
-    let deleted = false;
-    modal.confirm({
+    // 消费 confirm 返回的 thenable：onOk 抛错保留弹窗可重试，且不冒泡 unhandledrejection
+    void modal.confirm({
       title: `删除心理账户「${account.name}」？`,
       content: '不会删除关联的活账条目。',
-      okType: 'danger',
-      onOk: async () => {
-        try {
-          await repo.deleteMentalAccount(account.id);
-          deleted = true;
-        } catch (e) {
-          message.error(e instanceof Error ? e.message : '删除失败');
-          throw e;
-        }
-      },
-      afterClose: () => {
-        if (!deleted) return;
-        message.success('已删除');
-        void onChanged();
-      },
-    });
+      okText: '删除',
+      okButtonProps: { danger: true },
+      cancelText: '取消',
+      onOk: () =>
+        // 按 ID 在途去重：取消后再确认同一账户，不并发第二个删除请求
+        runInFlight(account.id, async () => {
+          try {
+            await repo.deleteMentalAccount(account.id);
+          } catch (e) {
+            message.error(describeError(e, '删除失败，请重试'));
+            throw e; // 保留确认框，便于直接重试
+          }
+          // 请求一落地就提示并移除：请求在途时用户取消的话，没有弹窗会再收场，
+          // 不能把收尾寄托在弹窗关闭上
+          message.success('已删除该心理账户');
+          // 父级先本地移除该账户再刷新，刷新失败时已删账户不残留
+          void onChanged(account.id);
+        }),
+    }).then(() => undefined, () => undefined);
   };
 
   return (

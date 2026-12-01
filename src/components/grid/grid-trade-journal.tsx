@@ -11,7 +11,8 @@ import type { GridStrategyTrade } from '@/types/grid-strategy-trade';
 import type { SavedGridStrategyV1 } from '@/types/grid-strategy-storage';
 import { Alert, App, Button, Empty, Select, Space, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useKeyedInFlight } from '@/hooks/use-keyed-in-flight';
 
 export interface GridTradeJournalProps {
   strategies: SavedGridStrategyV1[];
@@ -83,6 +84,43 @@ export function GridTradeJournal({
   }, [strategies]);
 
   const deletableIds = useMemo(() => computeDeletableIds(trades), [trades]);
+
+  const runInFlight = useKeyedInFlight();
+  // 页签切走会让本组件卸载，而在途请求落地时这里的提示仍会执行；
+  // 卸载后就不再提示，交给重新挂载后用户的那次操作，避免同一笔提示两次
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  /** 删除单笔流水：按 ID 在途去重，取消后再次确认同一条目不并发第二个请求。
+   *  失败提示与抛回放在请求本身里：复用在途请求时不重复提示 */
+  const deleteTrade = useCallback(
+    (id: string): Promise<void> => {
+      // 操作列仅在 onDelete 提供时渲染；兜底返回只为类型收窄
+      const doDelete = onDelete;
+      if (!doDelete) {
+        return Promise.resolve();
+      }
+      return runInFlight(id, async () => {
+        try {
+          await doDelete(id);
+        } catch (e) {
+          if (mountedRef.current) {
+            message.error(describeError(e, '删除失败，请重试'));
+          }
+          throw e; // 保留确认框，便于直接重试
+        }
+        if (mountedRef.current) {
+          message.success('已删除该笔流水');
+        }
+      });
+    },
+    [onDelete, message, runInFlight]
+  );
 
   const rows = useMemo((): JournalRow[] => {
     let list = [...trades];
@@ -209,22 +247,16 @@ export function GridTradeJournal({
                   danger
                   size="small"
                   onClick={() => {
-                    modal.confirm({
+                    // 消费 confirm 返回的 thenable：antd 据此切换为静默模式，
+                    // onOk 抛错保留弹窗可重试的同时不再冒泡 unhandledrejection
+                    void modal.confirm({
                       title: `删除 ${r.date} 的${r.side === 'buy' ? '买入' : '卖出'}流水？`,
                       content: '删除后将重新计算该档持仓与已实现盈亏。',
                       okText: '删除',
                       okButtonProps: { danger: true },
                       cancelText: '取消',
-                      onOk: async () => {
-                        try {
-                          await onDelete(r.id);
-                          message.success('已删除该笔流水');
-                        } catch (e) {
-                          message.error(describeError(e, '删除失败，请重试'));
-                          throw e; // 保留确认框，便于直接重试
-                        }
-                      },
-                    });
+                      onOk: () => deleteTrade(r.id),
+                    }).then(() => undefined, () => undefined);
                   }}
                 >
                   删除

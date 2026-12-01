@@ -16,6 +16,7 @@ import {
 } from 'antd';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { describeError } from '@/lib/describe-error';
+import { useKeyedInFlight } from '@/hooks/use-keyed-in-flight';
 import { FamilyFinanceRepository } from '@/lib/supabase/family-finance-repository';
 import {
   FamilyAmountVisibilityProvider,
@@ -76,7 +77,7 @@ export function FamilyPoliciesPage({ embedded = false }: { embedded?: boolean })
       setMembers(m);
       setPolicies(p);
     } catch (e) {
-      const reason = e instanceof Error ? e.message : '加载失败';
+      const reason = describeError(e, '保单加载失败，请重试');
       // 静默刷新失败：保留旧数据（回滚提示），明确告知当前展示的是最近一次数据
       message.error(silent ? `数据刷新失败，当前展示的是最近一次数据（${reason}）` : reason);
     } finally {
@@ -90,6 +91,28 @@ export function FamilyPoliciesPage({ embedded = false }: { embedded?: boolean })
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  const runInFlight = useKeyedInFlight();
+
+  /** 删除单张保单：按 ID 在途去重；成功后先本地移除再刷新，刷新失败不残留已删保单 */
+  const removePolicy = useCallback(
+    (id: string) =>
+      runInFlight(id, async () => {
+        try {
+          await repo.deletePolicy(id);
+        } catch (e) {
+          // 抛回确认框保持打开便于重试，避免"看着关了其实没删掉"；此时行未被标记淡出，不存在幽灵行
+          message.error(describeError(e, '删除失败，请重试'));
+          throw e;
+        }
+        message.success('已删除保单');
+        // 状态变化：删除确认成功 → 该行先淡出（exit-small）再静默刷新数据
+        await fadeOutRow(id);
+        setPolicies(prev => prev.filter(p => p.id !== id));
+        await reload();
+      }),
+    [repo, message, fadeOutRow, reload, runInFlight]
+  );
 
   const coverage = useMemo(() => computePolicyCoverage(policies), [policies]);
   const memberName = useMemo(() => new Map(members.map(m => [m.id, m.name])), [members]);
@@ -312,20 +335,16 @@ export function FamilyPoliciesPage({ embedded = false }: { embedded?: boolean })
                   size="small"
                   danger
                   onClick={() => {
-                    modal.confirm({
+                    // 消费 confirm 返回的 thenable：antd 据此切换为静默模式，
+                    // onOk 抛错保留弹窗可重试的同时不再冒泡 unhandledrejection
+                    void modal.confirm({
                       title: `删除保单「${row.name}」？`,
                       content: '该记录将从保单列表与保障摘要中移除。',
                       okText: '删除',
                       okButtonProps: { danger: true },
                       cancelText: '取消',
-                      onOk: async () => {
-                        // 状态变化：删除确认成功 → 该行先淡出（exit-small）再静默刷新数据
-                        await repo.deletePolicy(row.id);
-                        message.success('已删除保单');
-                        await fadeOutRow(row.id);
-                        await reload();
-                      },
-                    });
+                      onOk: () => removePolicy(row.id),
+                    }).then(() => undefined, () => undefined);
                   }}
                 >
                   删除

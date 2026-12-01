@@ -7,6 +7,7 @@ import type {
   GridStrategyTradeCreatePayload,
 } from '@/types/grid-strategy-trade';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useKeyedInFlight } from '@/hooks/use-keyed-in-flight';
 
 export interface UseGridStrategyTradesOptions {
   enabled: boolean;
@@ -24,6 +25,9 @@ export function useGridStrategyTrades(options: UseGridStrategyTradesOptions) {
     if (!options.enabled) return null;
     return new GridStrategyTradeRepository(createBrowserSupabaseClient());
   }, [options.enabled, options.repository]);
+
+  // 删除请求按 ID 在途去重。放在这一层而不是流水组件里：页签切走再切回组件会重建，请求还在路上
+  const runInFlight = useKeyedInFlight();
 
   const [trades, setTrades] = useState<GridStrategyTrade[]>([]);
   const [loading, setLoading] = useState(false);
@@ -103,12 +107,14 @@ export function useGridStrategyTrades(options: UseGridStrategyTradesOptions) {
       if (!repo) {
         throw new Error('未登录，无法删除流水');
       }
-      const userEpoch = userEpochRef.current;
-      await repo.delete(id);
-      if (userEpoch !== userEpochRef.current) return;
-      setTrades(prev => prev.filter(t => t.id !== id));
+      return runInFlight(id, async () => {
+        const userEpoch = userEpochRef.current;
+        await repo.delete(id);
+        if (userEpoch !== userEpochRef.current) return;
+        setTrades(prev => prev.filter(t => t.id !== id));
+      });
     },
-    [repo]
+    [repo, runInFlight]
   );
 
   return {

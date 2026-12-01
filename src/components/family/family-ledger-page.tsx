@@ -42,6 +42,7 @@ import {
 import { formatCny, formatDateTime } from '@/lib/family-finance/format';
 import { listTransferTargetOptions } from '@/lib/family-finance/ledger-transfer';
 import { describeError } from '@/lib/describe-error';
+import { useKeyedInFlight } from '@/hooks/use-keyed-in-flight';
 import { FamilyAmountVisibilityProvider } from '@/components/family/family-amount-visibility';
 import { FamilyAmountVisibilityButton } from '@/components/family/family-amount-visibility-toggle';
 import { FamilyAmountText } from '@/components/family/family-amount-text';
@@ -131,6 +132,28 @@ export function FamilyLedgerPage() {
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  const runInFlight = useKeyedInFlight();
+
+  /** 删除单条账目：按 ID 在途去重；成功后先本地移除再刷新，刷新失败不残留已删条目 */
+  const removeItem = useCallback(
+    (id: string) =>
+      runInFlight(id, async () => {
+        try {
+          await repo.deleteLedgerItem(id);
+        } catch (e) {
+          // 抛回确认框保持打开便于重试，避免"看着关了其实没删掉"；此时行未被标记淡出，不存在幽灵行
+          message.error(describeError(e, '删除失败，请重试'));
+          throw e;
+        }
+        message.success('已删除该条流水');
+        // 状态变化：删除确认成功 → 该行先淡出（exit-small）再静默刷新数据
+        await fadeOutRow(id);
+        setItems(prev => prev.filter(item => item.id !== id));
+        await reload();
+      }),
+    [repo, message, fadeOutRow, reload, runInFlight]
+  );
 
   const totals = useMemo(() => computeLedgerTotals(items), [items]);
   const fourPotShares = useMemo(() => computeFourPotShares(items), [items]);
@@ -371,27 +394,16 @@ export function FamilyLedgerPage() {
               size="small"
               danger
               onClick={() => {
-                modal.confirm({
+                // 消费 confirm 返回的 thenable：antd 据此切换为静默模式，
+                // onOk 抛错保留弹窗可重试的同时不再冒泡 unhandledrejection
+                void modal.confirm({
                   title: `删除条目「${row.name}」？`,
                   content: '该条目将从账本移除，资产或负债合计随之更新。',
                   okText: '删除',
                   okButtonProps: { danger: true },
                   cancelText: '取消',
-                  onOk: async () => {
-                    try {
-                      await repo.deleteLedgerItem(row.id);
-                    } catch (e) {
-                      // 删除失败：抛回确认框保持打开便于重试，避免"看着关了其实没删掉"；
-                      // 此时行未被标记淡出，不存在幽灵行
-                      message.error(describeError(e, '删除失败，请重试'));
-                      throw e;
-                    }
-                    // 状态变化：删除确认成功 → 该行先淡出（exit-small）再静默刷新数据
-                    message.success('已删除该条流水');
-                    await fadeOutRow(row.id);
-                    await reload();
-                  },
-                });
+                  onOk: () => removeItem(row.id),
+                }).then(() => undefined, () => undefined);
               }}
             >
               删除

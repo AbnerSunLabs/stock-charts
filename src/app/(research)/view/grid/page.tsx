@@ -22,6 +22,7 @@ import { useGridStrategyBoard } from '@/hooks/use-grid-strategy-board';
 import { useGridParams } from '@/hooks/use-grid-params';
 import { useGridStrategyPersistence } from '@/hooks/use-grid-strategy-persistence';
 import { useGridStrategyTrades } from '@/hooks/use-grid-strategy-trades';
+import { useKeyedInFlight } from '@/hooks/use-keyed-in-flight';
 import type { GridRunResult } from '@/lib/grid-run-calculation';
 import {
   getGridStrategySaveState,
@@ -441,7 +442,7 @@ function GridStrategyPageInner() {
       onConfirm();
       return;
     }
-    modal.confirm({
+    void modal.confirm({
       title: '放弃未保存的更改？',
       content:
         kind === 'create'
@@ -450,7 +451,7 @@ function GridStrategyPageInner() {
       okText: kind === 'create' ? '放弃并新建' : '放弃并打开',
       cancelText: '取消',
       onOk: onConfirm,
-    });
+    }).then(() => undefined, () => undefined);
   };
 
   const resetCalculatorDraft = () => {
@@ -633,13 +634,16 @@ function GridStrategyPageInner() {
     });
   };
 
+  const runInFlight = useKeyedInFlight();
+
   const handleDeleteStrategy = (strategy: GridStrategyMetadata) => {
     // 库表对 grid_strategy_trades.strategy_id 定义了 ON DELETE CASCADE（见
     // docs/superpowers/specs/2026-09-09-grid-portfolio-journal-design.md），删除必须说清连带后果
     const tradeCount = tradesApi.trades.filter(
       t => t.strategyId === strategy.id
     ).length;
-    modal.confirm({
+    // 消费 confirm 返回的 thenable：onOk 抛错保留弹窗可重试，且不冒泡 unhandledrejection
+    void modal.confirm({
       title: `删除策略「${strategy.name}」？`,
       content:
         tradeCount > 0
@@ -648,18 +652,20 @@ function GridStrategyPageInner() {
       okText: '删除',
       okButtonProps: { danger: true },
       cancelText: '取消',
-      onOk: async () => {
-        try {
-          await persistence.deleteStrategy(strategy.id);
-          await tradesApi.refresh();
-          await refreshBoardStrategies();
-          message.success('已删除');
-        } catch (error) {
-          message.error(describeError(error, '删除失败，请重试'));
-          throw error;
-        }
-      },
-    });
+      onOk: () =>
+        // 按策略 ID 在途去重：取消后再确认同一策略，不并发第二个删除请求
+        runInFlight(strategy.id, async () => {
+          try {
+            await persistence.deleteStrategy(strategy.id);
+            await tradesApi.refresh();
+            await refreshBoardStrategies();
+            message.success('已删除');
+          } catch (error) {
+            message.error(describeError(error, '删除失败，请重试'));
+            throw error;
+          }
+        }),
+    }).then(() => undefined, () => undefined);
   };
 
   const handleSignedOut = () => {
