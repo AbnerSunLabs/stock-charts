@@ -1,0 +1,51 @@
+docs/superpowers/specs/2026-09-09-grid-portfolio-journal-design.md
+  s_5d05bc0cf9b325::t_b7fcd8e5ac38d0 54
+src/app/(research)/view/grid/page.tsx
+  s_74ac4b669ebacf::t_002a8102bd43d1 20-21,51,171-174,187-197,202-203,211-212,215-250,430-434
+src/hooks/use-grid-strategy-board.ts
+  s_74ac4b669ebacf::t_46262d166c7a8c 1-72
+src/hooks/use-grid-strategy-trades.ts
+  s_74ac4b669ebacf::t_9c34e010e1fdaa 13-14,31,34-43,49,82,84-85,97,99
+__tests__/grid/use-grid-deep-link.test.ts
+  s_0d53de7600a59b::t_1a5ae4713a1a69 1-252
+__tests__/grid/use-grid-strategy-board.test.ts
+  s_0d53de7600a59b::t_f21e0517bf5aef 1-220
+__tests__/grid/use-grid-strategy-trades.test.ts
+  s_0d53de7600a59b::t_b8ccd0728dc5cc 1-182
+src/hooks/use-grid-deep-link.ts
+  s_0d53de7600a59b::t_dce3e252f1c172 1-180
+src/hooks/use-grid-strategy-persistence.ts
+  s_0d53de7600a59b::t_6b7a681ae5fa3a 44,46-47,107-108,212-214,218,224,230-233,239-246,358-360,385
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "98e127f86ed691e0c09a8cf89043a258b3b077ca",
+  "prompts": {},
+  "sessions": {
+    "s_0d53de7600a59b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "295d35e6-26c3-4dfb-8e04-0626c613ac59",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    },
+    "s_5d05bc0cf9b325": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a216aa-e453-7d90-939f-cdd6ac609e59",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    },
+    "s_74ac4b669ebacf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21670-f868-7c93-b6ee-8c90b4607425",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
