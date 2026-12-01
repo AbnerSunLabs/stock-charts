@@ -1,0 +1,43 @@
+.cursor/rules/destructive-confirm.mdc
+  s_74ac4b669ebacf::t_17170bba9aaeac 16-17,25-26,31-39
+src/components/family/family-ledger-page.tsx
+  s_74ac4b669ebacf::t_efc806a4bdc211 116-139,380-382,390,396
+__tests__/destructive-confirm-retry.test.ts
+  s_4b5cfbff73579e::t_6c5baa354a796c 1-603
+src/components/family/family-policies-page.tsx
+  s_4bbbaec60748ef::t_44f3366b3c6c36 69-92,295-297,305,311
+src/components/grid/grid-trade-journal.tsx
+  s_4bbbaec60748ef::t_ab409b3673a606 14,87-112,237-239,247,253
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "6d066d6bab6f27d85092725c2a48b38fe352afbe",
+  "prompts": {},
+  "sessions": {
+    "s_4b5cfbff73579e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a339209a2042e809a",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    },
+    "s_4bbbaec60748ef": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8c33cca8-6b28-4677-8aa6-c665a1001e99",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    },
+    "s_74ac4b669ebacf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21670-f868-7c93-b6ee-8c90b4607425",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
