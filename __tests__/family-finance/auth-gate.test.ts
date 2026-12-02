@@ -241,4 +241,80 @@ describe('AuthGate 路由切换与会话变更核验', () => {
     expect(mockSignOut).not.toHaveBeenCalled();
     expect(container.querySelector('[data-testid="page"]')).not.toBeNull();
   });
+
+  it('标签页切回时同账号重复 SIGNED_IN 不重置放行态，保留未保存表单内容', async () => {
+    mockCheckFamilyAccess.mockResolvedValue({
+      allowed: true,
+      session: { access_token: 't' },
+      user: FAKE_USER,
+    });
+
+    function DraftForm() {
+      return createElement('input', {
+        'data-testid': 'draft-input',
+        defaultValue: '',
+      });
+    }
+
+    await act(async () => {
+      root.render(
+        createElement(
+          App,
+          null,
+          createElement(AuthGate, {
+            redirectPath: '/view/family/ledger',
+            children: createElement(DraftForm),
+          })
+        )
+      );
+      await flushMicrotasks();
+    });
+
+    const input = container.querySelector<HTMLInputElement>('[data-testid="draft-input"]');
+    expect(input).not.toBeNull();
+    input!.value = '未保存账目';
+
+    // 模拟 auth-js 标签页恢复可见时对同一会话重复发出 SIGNED_IN
+    await act(async () => {
+      authStateListener?.('SIGNED_IN', { user: { id: FAKE_USER.id } });
+      await flushMicrotasks();
+    });
+
+    // 不得重新触发核验，也不得卸载表单丢失输入值
+    expect(mockCheckFamilyAccess).toHaveBeenCalledTimes(1);
+    const sameInput = container.querySelector<HTMLInputElement>('[data-testid="draft-input"]');
+    expect(sameInput).toBe(input);
+    expect(sameInput?.value).toBe('未保存账目');
+  });
+
+  it('白名单明确拒绝时内部 signOut 同步触发 SIGNED_OUT 不得覆盖 denied 态', async () => {
+    mockCheckFamilyAccess.mockResolvedValue({
+      allowed: false,
+      session: { access_token: 't' },
+      user: FAKE_USER,
+    });
+    // 模拟真实 Supabase SDK：signOut 完成前即通知订阅者 SIGNED_OUT
+    mockSignOut.mockImplementation(async () => {
+      authStateListener?.('SIGNED_OUT', null);
+    });
+
+    await act(async () => {
+      root.render(
+        createElement(
+          App,
+          null,
+          createElement(AuthGate, {
+            redirectPath: '/view/family',
+            children: createElement('div', { 'data-testid': 'secret' }, 'secret'),
+          })
+        )
+      );
+      await flushMicrotasks();
+    });
+
+    expect(mockSignOut).toHaveBeenCalledTimes(1);
+    expect(mockCheckFamilyAccess).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain('无访问权限');
+    expect(container.textContent).not.toContain('需要登录');
+  });
 });

@@ -60,7 +60,8 @@ export async function fetchCmbUsdQuotes(): Promise<CmbUsdQuotes> {
         startDate: '2009-01-01',
         endDate: SHANGHAI_DATE.format(new Date()),
       }),
-      next: { revalidate: 60 * 60 },
+      // 不在 Next Data Cache 缓存未校验原文，避免异常回包污染后续请求
+      cache: 'no-store',
     },
     async response => {
       if (!response.ok) throw new Error('cmb usd quotes failed');

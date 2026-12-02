@@ -76,19 +76,58 @@ describe('API 代理健壮性契约', () => {
     jest.resetModules();
   });
 
-  it('parseFundNavScript 遇到损坏 JSON 抛错，代理路由返回 502 且禁止缓存', async () => {
+  it('parseFundNavScript 遇到损坏 JSON 抛错，且缺失/截断/HTML 响应返回 502 禁缓存并支持立即恢复', async () => {
     expect(() =>
       parseFundNavScript('var Data_netWorthTrend = [{broken}];')
     ).toThrow(/malformed JSON/);
 
-    global.fetch = jest.fn(async () =>
-      new Response('var Data_netWorthTrend = [{broken}];', { status: 200 })
-    );
-    const res = await fundNavGet(
+    const observedInits: Array<RequestInit | undefined> = [];
+    const responses = [
+      new Response('var Data_netWorthTrend = [{broken}];', { status: 200 }),
+      new Response('<html>503 gateway</html>', { status: 200 }),
+      new Response('var Data_netWorthTrend = [{"x":1514822400000', { status: 200 }),
+      new Response(
+        'var Data_netWorthTrend = [{"x":1514822400000,"y":1.234}];',
+        { status: 200 }
+      ),
+    ];
+    let idx = 0;
+    global.fetch = jest.fn(async (_url, init) => {
+      observedInits.push(init);
+      return responses[idx++]!;
+    });
+
+    // 1) 损坏 JSON -> 502 + no-store
+    const r1 = await fundNavGet(
       new Request('http://localhost/api/index-levels/fund-nav?code=004752')
     );
-    expect(res.status).toBe(502);
-    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    expect(r1.status).toBe(502);
+    expect(r1.headers.get('Cache-Control')).toBe('no-store');
+
+    // 2) HTML 错误页 -> 502 + no-store
+    const r2 = await fundNavGet(
+      new Request('http://localhost/api/index-levels/fund-nav?code=004752')
+    );
+    expect(r2.status).toBe(502);
+    expect(r2.headers.get('Cache-Control')).toBe('no-store');
+
+    // 3) 截断脚本 -> 502 + no-store
+    const r3 = await fundNavGet(
+      new Request('http://localhost/api/index-levels/fund-nav?code=004752')
+    );
+    expect(r3.status).toBe(502);
+    expect(r3.headers.get('Cache-Control')).toBe('no-store');
+
+    // 4) 上游恢复后立即返回 200 + 正常缓存头，且上游请求均采用 cache: 'no-store' 防污染
+    const r4 = await fundNavGet(
+      new Request('http://localhost/api/index-levels/fund-nav?code=004752')
+    );
+    expect(r4.status).toBe(200);
+    expect(r4.headers.get('Cache-Control')).toBe('public, max-age=3600');
+    expect(await r4.json()).toEqual({
+      points: [{ tradeDate: '2018-01-02', close: 1.234 }],
+    });
+    expect(observedInits.every(init => init?.cache === 'no-store')).toBe(true);
   });
 
   it('fetchWithBodyTimeout 超时覆盖正文读取阶段，且支持组合调用方 AbortSignal', async () => {

@@ -22,9 +22,11 @@ const SHANGHAI_DATE = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
 });
 
+const NET_WORTH_TREND_RE = /Data_netWorthTrend\s*=\s*(\[[\s\S]*?\]);/;
+
 /** 从 pingzhongdata 脚本取出单位净值。时间戳按上海日期；历史数组 JSON 损坏时显式抛错。 */
 export function parseFundNavScript(script: string): IndexClosePoint[] {
-  const match = script.match(/Data_netWorthTrend\s*=\s*(\[[\s\S]*?\]);/);
+  const match = script.match(NET_WORTH_TREND_RE);
   if (!match?.[1]) return [];
   let parsed: unknown;
   try {
@@ -53,7 +55,7 @@ export function fundNavScriptUrl(code: string): string | null {
   return FUND_NAV_SCRIPTS[code] ?? null;
 }
 
-/** 拉取一只场外基金的全部单位净值。 */
+/** 拉取一只场外基金的全部单位净值；上游返回缺失/截断脚本时抛错，且不缓存原始未校验回包。 */
 export async function fetchFundNavSeries(code: string): Promise<IndexClosePoint[]> {
   const url = fundNavScriptUrl(code);
   if (!url) return [];
@@ -64,12 +66,16 @@ export async function fetchFundNavSeries(code: string): Promise<IndexClosePoint[
         Referer: 'https://fund.eastmoney.com/',
         'User-Agent': 'stock-charts',
       },
-      next: { revalidate: 60 * 60 },
+      // 不在 Next Data Cache 缓存未校验原文，防止损坏或截断的 200 页面污染后续请求
+      cache: 'no-store',
     },
     async response => {
       if (!response.ok) throw new Error(`fund nav ${code} failed`);
       return response.text();
     }
   );
+  if (!NET_WORTH_TREND_RE.test(script)) {
+    throw new Error(`fund nav ${code} script missing Data_netWorthTrend`);
+  }
   return parseFundNavScript(script);
 }

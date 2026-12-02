@@ -1,7 +1,7 @@
 import { fetchCmbUsdQuotes } from '@/lib/index-levels/cmb-fx';
 
-/** 牌价一天一更，页面按小时重取。 */
-export const revalidate = 60 * 60;
+/** 招行牌价由 CDN 按响应头缓存 1 小时；502 错误响应强制 no-store，不走构建期静态缓存。 */
+export const dynamic = 'force-dynamic';
 
 const CACHE_HEADERS = { 'Cache-Control': 'public, max-age=3600' };
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' };

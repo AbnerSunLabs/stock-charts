@@ -40,7 +40,8 @@ type AccessOutcome =
 /** 拉取并判定门禁结果；无权限时顺带登出，若请求已过期则不产生副作用 */
 async function resolveAccessOutcome(
   onWarn: (text: string) => void,
-  isStale: () => boolean
+  isStale: () => boolean,
+  runInternalSignOut: () => Promise<void>
 ): Promise<AccessOutcome | null> {
   const result = await checkFamilyAccess();
   if (isStale()) return null;
@@ -50,7 +51,7 @@ async function resolveAccessOutcome(
   if (!result.session) return { kind: 'need_login' };
   if (!result.allowed) {
     onWarn('当前 GitHub 账号无家庭财务访问权限');
-    await signOut();
+    await runInternalSignOut();
     return { kind: 'denied' };
   }
   return { kind: 'allowed', user: result.user! };
@@ -246,6 +247,10 @@ export function AuthGate({ children, redirectPath }: AuthGateProps) {
   const requestEpochRef = useRef(0);
   const redirectPathRef = useRef(redirectPath);
   redirectPathRef.current = redirectPath;
+  /** 当前已放行用户的 ID（用于区分标签页恢复焦点的同账号重复 SIGNED_IN 与真正切换账号） */
+  const allowedUserIdRef = useRef<string | null>(null);
+  /** 白名单拒绝触发内部 signOut 期间屏蔽 SDK 同步派发的 SIGNED_OUT，防止覆盖 denied 态 */
+  const internalSignOutDepthRef = useRef(0);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -255,10 +260,23 @@ export function AuthGate({ children, redirectPath }: AuthGateProps) {
     };
   }, []);
 
+  const runInternalSignOut = useCallback(async () => {
+    internalSignOutDepthRef.current += 1;
+    try {
+      await signOut();
+    } finally {
+      internalSignOutDepthRef.current = Math.max(
+        0,
+        internalSignOutDepthRef.current - 1
+      );
+    }
+  }, []);
+
   const refresh = useCallback(
     async (targetPath: string) => {
       const epoch = ++requestEpochRef.current;
       const isStale = () => !mountedRef.current || requestEpochRef.current !== epoch;
+      allowedUserIdRef.current = null;
       // 状态变化：复核先回到 loading 等高占位，结果态再交叉淡切进入
       setState({ status: 'loading' });
       try {
@@ -266,24 +284,32 @@ export function AuthGate({ children, redirectPath }: AuthGateProps) {
           text => {
             if (!isStale()) message.warning(text);
           },
-          isStale
+          isStale,
+          runInternalSignOut
         );
         if (!outcome || isStale()) return;
         setLoginOpen(outcome.kind === 'need_login');
-        setState(
-          outcome.kind === 'allowed'
-            ? { status: 'allowed', user: outcome.user, verifiedPath: targetPath }
-            : { status: outcome.kind }
-        );
+        if (outcome.kind === 'allowed') {
+          allowedUserIdRef.current = outcome.user.id;
+          setState({
+            status: 'allowed',
+            user: outcome.user,
+            verifiedPath: targetPath,
+          });
+        } else {
+          allowedUserIdRef.current = null;
+          setState({ status: outcome.kind });
+        }
       } catch {
         if (isStale()) return;
+        allowedUserIdRef.current = null;
         // checkFamilyAccess 已把可预期失败归一为 reason:'error'，到这里属兜底：
         // 同样保留会话进入可重试态并收起登录窗，避免把临时故障误导成未登录
         setState({ status: 'check_failed' });
         setLoginOpen(false);
       }
     },
-    [message]
+    [message, runInternalSignOut]
   );
 
   // 首次进入及每次子路由切换均重新核验，避免沿用已过期的放行状态
@@ -291,17 +317,25 @@ export function AuthGate({ children, redirectPath }: AuthGateProps) {
     void refresh(redirectPath);
   }, [refresh, redirectPath]);
 
-  // 监听跨标签页登出、换账号或用户信息变更，即时触发重新核验
+  // 监听跨标签页登出或切换账号：同账号重复 SIGNED_IN（如切回标签页）保留已挂载表单不丢未保存编辑
   useEffect(() => {
     let subscription: { unsubscribe: () => void } | null = null;
     try {
       const client = createBrowserSupabaseClient();
-      const { data } = client.auth.onAuthStateChange(event => {
-        if (
-          event === 'SIGNED_OUT' ||
-          event === 'SIGNED_IN' ||
-          event === 'USER_UPDATED'
-        ) {
+      const { data } = client.auth.onAuthStateChange((event, session) => {
+        if (event === 'SIGNED_OUT') {
+          if (internalSignOutDepthRef.current > 0) return;
+          void refresh(redirectPathRef.current);
+          return;
+        }
+        if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
+          const nextUserId = session?.user?.id ?? null;
+          if (
+            allowedUserIdRef.current !== null &&
+            nextUserId === allowedUserIdRef.current
+          ) {
+            return;
+          }
           void refresh(redirectPathRef.current);
         }
       });
