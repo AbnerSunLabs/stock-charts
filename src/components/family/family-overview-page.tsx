@@ -17,6 +17,8 @@ import {
   Table,
 } from 'antd';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
+import { describeError } from '@/lib/describe-error';
+import { useKeyedInFlight } from '@/hooks/use-keyed-in-flight';
 import { FamilyFinanceRepository } from '@/lib/supabase/family-finance-repository';
 import {
   MEMBER_ROLE_LABELS,
@@ -78,7 +80,7 @@ export function FamilyOverviewPage() {
       setMentalAccounts(mental);
       setBalanceSnapshots(snapshots);
     } catch (e) {
-      const reason = e instanceof Error ? e.message : '加载失败';
+      const reason = describeError(e, '加载失败，请重试');
       // 静默刷新失败：保留旧数据（回滚提示），明确告知当前展示的是最近一次数据
       message.error(silent ? `数据刷新失败，当前展示的是最近一次数据（${reason}）` : reason);
     } finally {
@@ -92,6 +94,39 @@ export function FamilyOverviewPage() {
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  const runInFlight = useKeyedInFlight();
+
+  /** 删除成员：按 ID 在途去重；成功后先本地移除该行再刷新，刷新失败不残留已删成员 */
+  const removeMember = useCallback(
+    (id: string) =>
+      runInFlight(id, async () => {
+        try {
+          await repo.deleteMember(id);
+        } catch (e) {
+          // 抛回确认框保持打开便于重试，避免"看着关了其实没删掉"；此时行未被标记淡出，不存在幽灵行
+          message.error(describeError(e, '删除失败，请重试'));
+          throw e;
+        }
+        message.success('已删除成员');
+        // 状态变化：成员删除确认成功 → 该行先淡出（exit-small）再静默刷新数据
+        await fadeOutRow(id);
+        setMembers(prev => prev.filter(m => m.id !== id));
+        await reload();
+      }),
+    [repo, message, fadeOutRow, reload, runInFlight]
+  );
+
+  /** 心理账户增改后刷新；删除后先本地移除该账户，刷新失败时已删账户不残留 */
+  const handleMentalAccountsChanged = useCallback(
+    async (removedAccountId?: string) => {
+      if (removedAccountId) {
+        setMentalAccounts(prev => prev.filter(a => a.id !== removedAccountId));
+      }
+      await reload();
+    },
+    [reload]
+  );
 
   const totals = useMemo(() => computeLedgerTotals(items), [items]);
   const hasLedger = items.length > 0;
@@ -159,32 +194,46 @@ export function FamilyOverviewPage() {
                   type="link"
                   size="small"
                   onClick={() => {
-                    modal.confirm({
+                    // 改名提交：失败时提示并抛回，确认弹窗保持打开；回车与确认共用同一条路径
+                    const submitRename = async (name: string) => {
+                      if (!name.trim()) {
+                        message.error('名称不能为空');
+                        throw new Error('名称不能为空');
+                      }
+                      try {
+                        await repo.renameMember(row.id, name.trim());
+                        message.success('已更新姓名');
+                        await reload();
+                      } catch (e) {
+                        message.error(describeError(e, '改名失败，请重试'));
+                        throw e;
+                      }
+                    };
+                    // 消费 confirm 返回的 thenable：onOk 抛错保留弹窗的同时不冒泡 unhandledrejection
+                    void modal.confirm({
                       title: '改名',
+                      // 给确定按钮一个固定的 id，回车时触发它
+                      okButtonProps: { id: 'rename-member-submit' },
                       content: (
                         <Input
                           defaultValue={row.name}
                           id="rename-member-input"
                           onPressEnter={e => {
-                            const v = (e.target as HTMLInputElement).value;
-                            void (async () => {
-                              await repo.renameMember(row.id, v);
-                              message.success('已更新姓名');
-                              await reload();
-                            })();
+                            // 中文输入法里按回车是「上屏」，不是提交。
+                            // Safari 会先结束输入组合再派发这次按键（isComposing 为假），只能靠 keyCode 229 认出来
+                            if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                            // 回车等同点「确定」：成功关闭、失败保留并提示，走的是同一条路径
+                            document.getElementById('rename-member-submit')?.click();
                           }}
                         />
                       ),
-                      onOk: async () => {
+                      onOk: () => {
                         const el = document.getElementById(
                           'rename-member-input'
                         ) as HTMLInputElement | null;
-                        if (!el?.value.trim()) throw new Error('名称不能为空');
-                        await repo.renameMember(row.id, el.value);
-                        message.success('已更新姓名');
-                        await reload();
+                        return submitRename(el?.value ?? '');
                       },
-                    });
+                    }).then(() => undefined, () => undefined);
                   }}
                 >
                   改名
@@ -195,20 +244,15 @@ export function FamilyOverviewPage() {
                     size="small"
                     danger
                     onClick={() => {
-                      modal.confirm({
+                      // 消费 confirm 返回的 thenable：antd 据此切换为静默模式，
+                      // onOk 抛错保留弹窗可重试的同时不再冒泡 unhandledrejection
+                      void modal.confirm({
                         title: `删除成员「${row.name}」？`,
-                        onOk: async () => {
-                          try {
-                            await repo.deleteMember(row.id);
-                            message.success('已删除成员');
-                            await fadeOutRow(row.id);
-                            await reload();
-                          } catch (e) {
-                            message.error(e instanceof Error ? e.message : '删除失败');
-                            throw e;
-                          }
-                        },
-                      });
+                        okText: '删除',
+                        okButtonProps: { danger: true },
+                        cancelText: '取消',
+                        onOk: () => removeMember(row.id),
+                      }).then(() => undefined, () => undefined);
                     }}
                   >
                     删除
@@ -349,7 +393,7 @@ export function FamilyOverviewPage() {
                   items={items}
                   members={members}
                   accounts={mentalAccounts}
-                  onChanged={reload}
+                  onChanged={handleMentalAccountsChanged}
                 />
               </div>
             </Col>
