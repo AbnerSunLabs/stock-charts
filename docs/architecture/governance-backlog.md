@@ -99,7 +99,7 @@
 
 ## 5. 待确认事项（需产品决策 / 重大架构变更 / 破坏性迁移）
 
-> 以下事项涉及产品取舍、跨仓变更或已有持久化数据兼容，不在本次自动重构中擅自破坏，记录供人工决策：
+> 完整逐项决策表（含涉及文件、现状风险、备选方案与勾选栏）已独立归档至 [pending-decisions.md](./pending-decisions.md)。以下为精简索引：
 
 1. **[产品/数据兼容] 彻底移除 `GridRow` / `StressTest` legacy 结构与 `legacy-adapter.ts`**：
    - Supabase 表 `grid_strategies.result_snapshot` 存量 `schema_version = 1` 记录依赖 `gridData` 与 `stressTest` 字段。本次将保留读取兼容并统一运行时主路径，彻底移除需确认存量快照迁移策略或升级至 `schema_version = 2`。
