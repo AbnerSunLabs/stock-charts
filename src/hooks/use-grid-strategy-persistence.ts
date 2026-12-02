@@ -41,8 +41,10 @@ export interface UseGridStrategyPersistenceReturn {
   currentStrategy: GridStrategyMetadata | null;
   openLibrary: () => Promise<void>;
   closeLibrary: () => void;
-  /** resolve 值表示是否真正打开成功（防重入跳过 / 登录失效时为 false） */
+  /** resolve 值表示是否真正打开成功（防重入跳过 / 登录失效 / 被取消时为 false） */
   openStrategy: (id: string) => Promise<boolean>;
+  /** 作废在途打开：用户新建草稿/登出时调用，过期的成功/失败结果不再写入状态 */
+  cancelInFlightOpen: () => void;
   createStrategy: (name: string, payload: GridStrategySavePayload) => Promise<void>;
   updateCurrentStrategy: (payload: GridStrategySavePayload) => Promise<void>;
   renameStrategy: (id: string, name: string, symbol: string, note: string) => Promise<void>;
@@ -102,6 +104,13 @@ export function useGridStrategyPersistence(
   const [actionId, setActionId] = useState<string | null>(null);
   const [writeLoading, setWriteLoading] = useState(false);
   const openingRef = useRef(false);
+  // 在途打开的策略 id：取消时据此只清属于它的加载态
+  const openingIdRef = useRef<string | null>(null);
+  // 打开会话代际：cancelInFlightOpen 递增使所有更早的在途打开过期
+  const openSessionRef = useRef(0);
+  // 登出代际：登出时递增。在途的保存、更新、改名完成后据此丢弃结果，
+  // 不把旧账号的策略写回已清空的页面
+  const userSessionRef = useRef(0);
   const restoredRef = useRef(false);
 
   const handleAuthError = useCallback((error: unknown): boolean => {
@@ -129,6 +138,14 @@ export function useGridStrategyPersistence(
     }
   }, [handleAuthError, repo]);
 
+  // 恢复待保存草稿的回调走 ref 取最新值：鉴权 effect 的依赖里不含页面传入的函数。
+  // 否则页面写内联函数时 effect 每次渲染都重跑，每次写入新的用户对象又触发重渲染，
+  // 形成「鉴权 + 策略列表」请求风暴
+  const onRestorePendingSaveRef = useRef(onRestorePendingSave);
+  useEffect(() => {
+    onRestorePendingSaveRef.current = onRestorePendingSave;
+  }, [onRestorePendingSave]);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -146,7 +163,7 @@ export function useGridStrategyPersistence(
         if (nextUser) {
           const pendingSave = readPendingGridStrategySave(storage);
           if (pendingSave) {
-            onRestorePendingSave(pendingSave);
+            onRestorePendingSaveRef.current(pendingSave);
             clearAllGridStrategyPendingIntents(storage);
             return;
           }
@@ -181,7 +198,7 @@ export function useGridStrategyPersistence(
     return () => {
       cancelled = true;
     };
-  }, [handleAuthError, onRestorePendingSave, repo]);
+  }, [handleAuthError, repo]);
 
   const openLibrary = useCallback(async () => {
     const storage = getSessionStorage();
@@ -205,31 +222,57 @@ export function useGridStrategyPersistence(
     async (id: string): Promise<boolean> => {
       if (openingRef.current) return false;
       openingRef.current = true;
+      openingIdRef.current = id;
+      // 打开会话代际：取消（用户新建/登出）后，本次打开的任何状态写入与
+      // 错误上抛都被作废，防止过期的成功/失败结果覆盖用户的新上下文
+      const session = ++openSessionRef.current;
       setActionId(id);
       try {
         const strategy = await repo.get(id);
+        if (session !== openSessionRef.current) return false;
         setCurrentStrategy(toMeta(strategy));
         onOpenStrategy(strategy);
         setLibraryOpen(false);
         return true;
       } catch (error) {
+        if (session !== openSessionRef.current) return false;
         if (handleAuthError(error)) {
           return false;
         }
         throw error;
       } finally {
-        openingRef.current = false;
-        setActionId(null);
+        if (session === openSessionRef.current) {
+          openingRef.current = false;
+          // 只清属于这次打开的加载态：期间并发发起的改名/删除仍在进行，加载态归它们
+          setActionId(current => (current === id ? null : current));
+        }
       }
     },
     [handleAuthError, onOpenStrategy, repo]
   );
 
+  /** 作废在途打开（用户新建草稿、登出时调用）：绑定到具体打开会话（代际），旧请求
+   *  settle 后不写入任何状态、不触发错误上抛；同时释放防重入锁并复位加载态，
+   *  使后续手动打开立即可用。无在途打开时调用无副作用 */
+  const cancelInFlightOpen = useCallback(() => {
+    // 没有在途打开就什么都不动：actionId 由打开、改名、删除共用，
+    // 无条件清空会误清别的操作正在显示的加载态
+    if (!openingRef.current) return;
+    openSessionRef.current += 1;
+    openingRef.current = false;
+    // actionId 由打开、改名、删除共用：只清属于这次在途打开的那一个
+    const openingId = openingIdRef.current;
+    setActionId(current => (current === openingId ? null : current));
+  }, []);
+
   const createStrategy = useCallback(
     async (name: string, payload: GridStrategySavePayload) => {
       setWriteLoading(true);
+      const userSession = userSessionRef.current;
       try {
         const created = await repo.create(name, payload);
+        // 等待期间已登出：结果不写回已清空的页面
+        if (userSession !== userSessionRef.current) return;
         const meta = toMeta(created);
         setCurrentStrategy(meta);
         setStrategies(prev =>
@@ -256,8 +299,11 @@ export function useGridStrategyPersistence(
         throw new Error('策略不存在或无权访问');
       }
       setWriteLoading(true);
+      const userSession = userSessionRef.current;
       try {
         const updated = await repo.update(currentStrategy.id, payload);
+        // 等待期间已登出：结果不写回已清空的页面
+        if (userSession !== userSessionRef.current) return;
         const meta = toMeta(updated);
         setCurrentStrategy(meta);
         setStrategies(prev =>
@@ -280,8 +326,11 @@ export function useGridStrategyPersistence(
     async (id: string, name: string, symbol: string, note: string) => {
       setActionId(id);
       setWriteLoading(true);
+      const userSession = userSessionRef.current;
       try {
         const meta = await repo.rename(id, name, symbol, note);
+        // 等待期间已登出：结果不写回已清空的列表
+        if (userSession !== userSessionRef.current) return;
         setStrategies(prev =>
           sortByUpdatedAtDesc([meta, ...prev.filter(s => s.id !== meta.id)])
         );
@@ -336,6 +385,9 @@ export function useGridStrategyPersistence(
   }, []);
 
   const handleSignedOut = useCallback(() => {
+    // 登出作废在途的打开、保存、更新、改名：旧请求 settle 后不得再写入任何状态
+    userSessionRef.current += 1;
+    cancelInFlightOpen();
     setUser(null);
     setCurrentStrategy(null);
     setStrategies([]);
@@ -344,7 +396,7 @@ export function useGridStrategyPersistence(
     setLoginOpen(false);
     const storage = getSessionStorage();
     if (storage) clearAllGridStrategyPendingIntents(storage);
-  }, []);
+  }, [cancelInFlightOpen]);
 
   return {
     user,
@@ -360,6 +412,7 @@ export function useGridStrategyPersistence(
     openLibrary,
     closeLibrary,
     openStrategy,
+    cancelInFlightOpen,
     createStrategy,
     updateCurrentStrategy,
     renameStrategy,

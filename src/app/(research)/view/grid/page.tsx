@@ -17,6 +17,8 @@ import { GridTradeJournal } from '@/components/grid/grid-trade-journal';
 import { LazyStrategyComparisonChart } from '@/components/grid/lazy-strategy-comparison-chart';
 import { StatsCards } from '@/components/grid/stats-cards';
 import { useGridCalculator } from '@/hooks/use-grid-calculator';
+import { useGridDeepLink, type GridMainTab } from '@/hooks/use-grid-deep-link';
+import { useGridStrategyBoard } from '@/hooks/use-grid-strategy-board';
 import { useGridParams } from '@/hooks/use-grid-params';
 import { useGridStrategyPersistence } from '@/hooks/use-grid-strategy-persistence';
 import { useGridStrategyTrades } from '@/hooks/use-grid-strategy-trades';
@@ -26,7 +28,6 @@ import {
   hasDiscardableGridChanges,
   isDraftConfigDirty,
 } from '@/lib/grid/grid-strategy-workflow';
-import { normalizeJournalStrategyId } from '@/lib/grid/grid-journal-filter';
 import { describeError } from '@/lib/describe-error';
 import { formatGridAmount, formatGridPrice } from '@/lib/grid/format-grid-amount';
 import { extractEtfCode } from '@/lib/grid/grid-board-close-quote';
@@ -48,9 +49,9 @@ import type {
   SavedGridStrategyV1,
 } from '@/types/grid-strategy-storage';
 import { useGSAP } from '@gsap/react';
-import { App, Button, Card, Drawer, Empty, Grid, Tabs } from 'antd';
 import { gsap } from 'gsap';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { App, Button, Card, Drawer, Empty, Grid, Tabs } from 'antd';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 
 /**
@@ -86,25 +87,9 @@ function GridStrategyPageInner() {
     null
   );
   const [nameModalError, setNameModalError] = useState<string | null>(null);
-  const [mainTab, setMainTab] = useState<'calc' | 'board' | 'journal'>('calc');
-  // 跟踪最新 tab：异步打开完成后若用户已手动切走，则不再强行切回
-  const mainTabRef = useRef<'calc' | 'board' | 'journal'>('calc');
-  const switchMainTab = (tab: 'calc' | 'board' | 'journal') => {
-    mainTabRef.current = tab;
-    setMainTab(tab);
-  };
   const [openingStrategyId, setOpeningStrategyId] = useState<string | null>(
     null
   );
-  const [boardStrategies, setBoardStrategies] = useState<SavedGridStrategyV1[]>(
-    []
-  );
-  const [boardLoading, setBoardLoading] = useState(false);
-  // 首次拉取是否已结束：区分"还没加载"与"加载完确实为空"，深链筛选不被提前归一
-  const [boardFetched, setBoardFetched] = useState(false);
-  const [journalStrategyFilter, setJournalStrategyFilter] = useState<
-    string | 'all'
-  >('all');
   const [tradeDefaults, setTradeDefaults] =
     useState<GridTradeEntryDefaults | null>(null);
   /** 记账弹窗开合布尔，与 defaults 数据解耦：defaults 保留到 afterClose 再清，完整保留退场动画 */
@@ -182,6 +167,9 @@ function GridStrategyPageInner() {
   const persistence = useGridStrategyPersistence({
     onOpenStrategy: applyOpenedStrategy,
     onRestorePendingSave: (payload: GridStrategySavePayload) => {
+      // 恢复的是用户自己的草稿：网址里残留的深链策略就此作废。不清掉的话，
+      // 登录就绪后深链会接着打开，把刚恢复的草稿覆盖掉
+      clearStaleStrategyParam();
       replaceParams(payload.config.params);
       setDynamicGridEnabled(payload.config.dynamicGridEnabled);
       setDynamicGridMode(payload.config.dynamicGridMode);
@@ -201,6 +189,8 @@ function GridStrategyPageInner() {
 
   const tradesApi = useGridStrategyTrades({
     enabled: Boolean(persistence.user),
+    // 登出/换账号时作废在途流水请求并清空现役状态
+    userId: persistence.user?.id ?? null,
   });
 
   const strategyRepo = useMemo(
@@ -208,83 +198,52 @@ function GridStrategyPageInner() {
     []
   );
 
-  const refreshBoardStrategies = useCallback(async () => {
-    if (!persistence.user) {
-      setBoardStrategies([]);
-      return;
-    }
-    setBoardLoading(true);
-    try {
-      const list = await strategyRepo.listAll();
-      setBoardStrategies(list);
-    } catch (error) {
-      message.error(describeError(error, '加载看板失败，请重试'));
-      setBoardStrategies([]);
-    } finally {
-      setBoardLoading(false);
-      setBoardFetched(true);
-    }
-  }, [message, persistence.user, strategyRepo]);
+  const handleBoardListError = useCallback((error: unknown) => {
+    message.error(describeError(error, '加载看板失败，请重试'));
+  }, [message]);
 
-  useLayoutEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const tab = params.get('tab');
-    if (tab === 'board' || tab === 'journal' || tab === 'calc') switchMainTab(tab);
-    const strategyId = params.get('strategy');
-    if (tab === 'journal' && strategyId) setJournalStrategyFilter(strategyId);
-  }, []);
+  // 看板/流水共用列表加载：boardFetched 仅成功置位，失败保留最后成功列表，
+  // 乱序响应由代际守卫拦截（见 hook 内说明）
+  const {
+    boardStrategies,
+    boardLoading,
+    boardFetched,
+    refreshBoardStrategies,
+  } = useGridStrategyBoard({
+    userId: persistence.user?.id ?? null,
+    repository: strategyRepo,
+    onListError: handleBoardListError,
+  });
 
-  const openedStrategyQuery = useRef(false);
-  useEffect(() => {
-    if (!persistence.user || openedStrategyQuery.current) return;
-    const params = new URLSearchParams(window.location.search);
-    const id = params.get('strategy');
-    const tab = params.get('tab');
-    if (!id || tab === 'journal' || tab === 'board') return;
-    openedStrategyQuery.current = true;
-    void persistence.openStrategy(id).catch(error => {
-      message.error(describeError(error, '打开失败，请重试'));
-    });
-  }, [message, persistence.user, persistence.openStrategy]);
+  const handleOpenStrategyError = useCallback((error: unknown) => {
+    message.error(describeError(error, '打开失败，请重试'));
+  }, [message]);
+
+  // 深链（?tab=&strategy=）消费与 URL 同步：深链在异步消费完成前保留在 URL 中，
+  // 仅用户主动切页签/改筛选才写回（见 hook 内说明）。
+  // 打开的取消由 persistence 内部会话代际保证（cancelInFlightOpen），
+  // 过期的成功/失败结果不会写入任何状态、不会触发这里的错误提示
+  const {
+    mainTab,
+    switchMainTab,
+    mainTabRef,
+    journalStrategyFilter,
+    setJournalStrategyFilter,
+    clearStaleStrategyParam,
+  } = useGridDeepLink({
+    userId: persistence.user?.id ?? null,
+    openStrategy: persistence.openStrategy,
+    onOpenStrategyError: handleOpenStrategyError,
+    boardLoading,
+    boardFetched,
+    boardStrategies,
+  });
 
   useEffect(() => {
     if (mainTab === 'board' || mainTab === 'journal') {
       void refreshBoardStrategies();
     }
   }, [mainTab, refreshBoardStrategies, persistence.strategies]);
-
-  useEffect(() => {
-    const normalized = normalizeJournalStrategyId(
-      journalStrategyFilter,
-      boardStrategies.map(strategy => strategy.id),
-      boardLoading || !boardFetched
-    );
-    if (normalized !== journalStrategyFilter) {
-      setJournalStrategyFilter(normalized);
-    }
-  }, [boardLoading, boardFetched, boardStrategies, journalStrategyFilter]);
-
-  // 页签与流水筛选写回 URL：刷新/分享后停在当前位置，不用用户重找（能替人做的直接做）。
-  // 跳过首次运行：挂载首帧写回会抢在深链（?tab&strategy）被异步消费之前把它抹掉
-  const urlSyncInitRef = useRef(false);
-  useEffect(() => {
-    if (!urlSyncInitRef.current) {
-      urlSyncInitRef.current = true;
-      return;
-    }
-    const params = new URLSearchParams(window.location.search);
-    params.set('tab', mainTab);
-    if (mainTab === 'journal' && journalStrategyFilter !== 'all') {
-      params.set('strategy', journalStrategyFilter);
-    } else {
-      params.delete('strategy');
-    }
-    window.history.replaceState(
-      null,
-      '',
-      `${window.location.pathname}?${params.toString()}`
-    );
-  }, [mainTab, journalStrategyFilter]);
 
   const currentStrategyTrades = useMemo(() => {
     const id = persistence.currentStrategy?.id;
@@ -511,6 +470,13 @@ function GridStrategyPageInner() {
 
   const handleCreateGridStrategy = () => {
     confirmDiscardIfNeeded(() => {
+      // 同页签另起新建：作废在途深链打开（persistence 会话代际保证过期的
+      // 成功/失败结果不再写入状态、不误伤后续保存与手动打开），并清掉 URL
+      // 残留的 strategy——mainTab 未变化不会触发常规写回，需显式清理
+      persistence.cancelInFlightOpen();
+      // 看板卡片上「打开中」的转圈随之收掉，不等那个已被作废的请求回来
+      setOpeningStrategyId(null);
+      clearStaleStrategyParam();
       persistence.clearCurrentStrategy();
       resetCalculatorDraft();
       switchMainTab('calc');
@@ -646,17 +612,23 @@ function GridStrategyPageInner() {
 
   const handleOpenStrategy = (id: string, onOpened?: () => void) => {
     confirmDiscardIfNeeded(() => {
+      // 用户的手动打开优先于还在路上的深链打开：先作废它，否则会被防重入锁挡掉，
+      // 最后打开的反而是深链里的旧策略
+      persistence.cancelInFlightOpen();
       setOpeningStrategyId(id);
       void persistence.openStrategy(id)
         .then(opened => {
           // 仅在真正打开成功时回调（防重入跳过 / 登录失效会 resolve false）
-          if (opened) onOpened?.();
+          if (!opened) return;
+          // 手动打开成功后，网址里残留的深链策略已作废：
+          // 不清掉的话，刷新会让旧策略盖掉用户刚打开的这个
+          clearStaleStrategyParam();
+          onOpened?.();
         })
-        .catch(error => {
-          message.error(describeError(error, '打开失败，请重试'));
-        })
+        .catch(handleOpenStrategyError)
         .finally(() => {
-          setOpeningStrategyId(null);
+          // 只清自己这一次的加载态：期间若已被更新的一次打开取代，加载态归它管
+          setOpeningStrategyId(current => (current === id ? null : current));
         });
     });
   };
@@ -693,7 +665,9 @@ function GridStrategyPageInner() {
   const handleSignedOut = () => {
     const wasCloud = persistence.currentStrategy !== null;
     persistence.handleSignedOut();
-    setJournalStrategyFilter('all');
+    setOpeningStrategyId(null);
+    // 不在这里重置流水筛选：重置会触发网址写回，把还没确认失效的深链参数抹掉。
+    // 未登录时流水页签只显示登录入口，筛选值不外露；重新登录后页面会按网址恢复
     if (wasCloud) {
       resetCalculatorDraft();
     }
@@ -862,7 +836,7 @@ function GridStrategyPageInner() {
 
         <Tabs
           activeKey={mainTab}
-          onChange={key => switchMainTab(key as 'calc' | 'board' | 'journal')}
+          onChange={key => switchMainTab(key as GridMainTab)}
           className="mb-4"
           items={[
             { key: 'board', label: '组合看板' },

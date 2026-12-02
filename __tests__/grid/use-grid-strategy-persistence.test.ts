@@ -23,6 +23,7 @@ import type {
   GridStrategySavePayload,
   SavedGridStrategyV1,
 } from '@/types/grid-strategy-storage';
+import { deferred } from './deferred';
 
 const getUserMock = jest.fn();
 
@@ -312,5 +313,322 @@ describe('useGridStrategyPersistence', () => {
     expect(opened).toBe(false);
     expect(onOpenStrategy).not.toHaveBeenCalled();
     expect(latest!.loginOpen).toBe(true);
+  });
+
+  describe('在途请求的作废（用户新建草稿 / 登出）', () => {
+    let heldGet = deferred<SavedGridStrategyV1>();
+
+    function saved(id: string): SavedGridStrategyV1 {
+      const payload = buildPayload();
+      return {
+        ...meta({ id }),
+        config: payload.config,
+        resultSnapshot: payload.resultSnapshot,
+      };
+    }
+
+    /** 让 repo.get 挂起，由用例决定何时成功 / 失败 */
+    function holdGet(): void {
+      heldGet = deferred<SavedGridStrategyV1>();
+      repository.get.mockReturnValue(heldGet.promise);
+    }
+
+    /** 发起一次在途打开并返回它的 promise（之后由用例决定何时成功 / 失败）。
+     *  不在 act 里等它：它要等 repo.get 决议，而决议权在用例手里 */
+    function startOpen(id: string): Promise<boolean> {
+      let pending: Promise<boolean> = Promise.resolve(false);
+      act(() => {
+        pending = latest!.openStrategy(id);
+      });
+      return pending;
+    }
+
+    it('新建草稿取消在途打开：旧请求成功晚到不写入、不回调、返回 false', async () => {
+      holdGet();
+      await mount();
+      const pending = startOpen('strategy-old');
+      expect(latest!.actionId).toBe('strategy-old');
+
+      act(() => {
+        latest!.cancelInFlightOpen();
+      });
+      expect(latest!.actionId).toBeNull();
+
+      let opened: boolean | undefined;
+      await act(async () => {
+        heldGet.resolve(saved('strategy-old'));
+        opened = await pending;
+      });
+      expect(opened).toBe(false);
+      expect(onOpenStrategy).not.toHaveBeenCalled();
+      expect(latest!.currentStrategy).toBeNull();
+      expect(latest!.actionId).toBeNull();
+    });
+
+    it('取消后旧请求失败晚到：不上抛、不弹登录', async () => {
+      holdGet();
+      await mount();
+      const pending = startOpen('strategy-old');
+      act(() => {
+        latest!.cancelInFlightOpen();
+      });
+
+      let opened: boolean | undefined;
+      await act(async () => {
+        heldGet.reject(new Error('登录状态已失效，请重新登录'));
+        opened = await pending;
+      });
+      expect(opened).toBe(false);
+      expect(latest!.loginOpen).toBe(false);
+    });
+
+    it('取消后立即手动打开另一策略可成功，旧请求晚到不覆盖', async () => {
+      const staleRequest = deferred<SavedGridStrategyV1>();
+      const freshRequest = deferred<SavedGridStrategyV1>();
+      repository.get
+        .mockReturnValueOnce(staleRequest.promise)
+        .mockReturnValueOnce(freshRequest.promise);
+      await mount();
+      const staleOpen = startOpen('strategy-old');
+      act(() => {
+        latest!.cancelInFlightOpen();
+      });
+
+      // 取消释放了防重入锁：新的手动打开不必等旧请求结束
+      const freshOpen = startOpen('strategy-new');
+      expect(repository.get).toHaveBeenCalledTimes(2);
+
+      let freshOpened: boolean | undefined;
+      await act(async () => {
+        freshRequest.resolve(saved('strategy-new'));
+        freshOpened = await freshOpen;
+      });
+      expect(freshOpened).toBe(true);
+      expect(latest!.currentStrategy?.id).toBe('strategy-new');
+
+      let staleOpened: boolean | undefined;
+      await act(async () => {
+        staleRequest.resolve(saved('strategy-old'));
+        staleOpened = await staleOpen;
+      });
+      expect(staleOpened).toBe(false);
+      expect(latest!.currentStrategy?.id).toBe('strategy-new');
+      expect(onOpenStrategy).toHaveBeenCalledTimes(1);
+      expect(latest!.actionId).toBeNull();
+    });
+
+    it('登出作废在途打开：加载态复位、旧结果不写入', async () => {
+      holdGet();
+      await mount();
+      const pending = startOpen('strategy-old');
+      expect(latest!.actionId).toBe('strategy-old');
+
+      act(() => {
+        latest!.handleSignedOut();
+      });
+      expect(latest!.actionId).toBeNull();
+      expect(latest!.currentStrategy).toBeNull();
+
+      let opened: boolean | undefined;
+      await act(async () => {
+        heldGet.resolve(saved('strategy-old'));
+        opened = await pending;
+      });
+      expect(opened).toBe(false);
+      expect(latest!.currentStrategy).toBeNull();
+      expect(onOpenStrategy).not.toHaveBeenCalled();
+    });
+
+    it('改名在途时调用取消：不清改名正在显示的加载态', async () => {
+      const renameRequest = deferred<GridStrategyMetadata>();
+      repository.rename.mockReturnValue(renameRequest.promise);
+      await mount();
+      let renaming: Promise<void> | undefined;
+      act(() => {
+        renaming = latest!.renameStrategy('strategy-1', '新名字', '', '');
+      });
+      expect(latest!.actionId).toBe('strategy-1');
+
+      act(() => {
+        latest!.cancelInFlightOpen();
+      });
+      expect(latest!.actionId).toBe('strategy-1');
+
+      await act(async () => {
+        renameRequest.resolve(meta({ id: 'strategy-1', name: '新名字' }));
+        await renaming;
+      });
+      expect(latest!.actionId).toBeNull();
+    });
+
+    it('打开与改名同时在途时取消：只清打开的加载态，不清改名的', async () => {
+      const renameRequest = deferred<GridStrategyMetadata>();
+      repository.rename.mockReturnValue(renameRequest.promise);
+      holdGet();
+      await mount();
+      const pendingOpen = startOpen('strategy-a');
+
+      let renaming: Promise<void> | undefined;
+      act(() => {
+        renaming = latest!.renameStrategy('strategy-b', '新名字', '', '');
+      });
+      expect(latest!.actionId).toBe('strategy-b');
+
+      act(() => {
+        latest!.cancelInFlightOpen();
+      });
+      expect(latest!.actionId).toBe('strategy-b');
+
+      let opened: boolean | undefined;
+      await act(async () => {
+        renameRequest.resolve(meta({ id: 'strategy-b', name: '新名字' }));
+        await renaming;
+        heldGet.resolve(saved('strategy-a'));
+        opened = await pendingOpen;
+      });
+      expect(opened).toBe(false);
+      expect(latest!.actionId).toBeNull();
+      expect(latest!.currentStrategy).toBeNull();
+    });
+
+    it('打开与改名同时在途（不取消）：打开先完成，不清改名的加载态', async () => {
+      const renameRequest = deferred<GridStrategyMetadata>();
+      repository.rename.mockReturnValue(renameRequest.promise);
+      holdGet();
+      await mount();
+      const pendingOpen = startOpen('strategy-a');
+
+      let renaming: Promise<void> | undefined;
+      act(() => {
+        renaming = latest!.renameStrategy('strategy-b', '新名字', '', '');
+      });
+      expect(latest!.actionId).toBe('strategy-b');
+
+      let opened: boolean | undefined;
+      await act(async () => {
+        heldGet.resolve(saved('strategy-a'));
+        opened = await pendingOpen;
+      });
+      expect(opened).toBe(true);
+      // 改名还在路上：加载态归它
+      expect(latest!.actionId).toBe('strategy-b');
+
+      await act(async () => {
+        renameRequest.resolve(meta({ id: 'strategy-b', name: '新名字' }));
+        await renaming;
+      });
+      expect(latest!.actionId).toBeNull();
+    });
+
+    it('在途保存期间登出：结果不写回已清空的页面', async () => {
+      getUserMock.mockResolvedValue({
+        data: { user: { id: 'user-1' } as User },
+        error: null,
+      });
+      const createRequest = deferred<SavedGridStrategyV1>();
+      repository.create.mockReturnValue(createRequest.promise);
+      await mount();
+      let saving: Promise<void> | undefined;
+      act(() => {
+        saving = latest!.createStrategy('新策略', buildPayload());
+      });
+
+      act(() => {
+        latest!.handleSignedOut();
+      });
+      await act(async () => {
+        createRequest.resolve(saved('strategy-new'));
+        await saving;
+      });
+      expect(latest!.user).toBeNull();
+      expect(latest!.currentStrategy).toBeNull();
+      expect(latest!.strategies).toEqual([]);
+    });
+
+    it('在途改名期间登出：结果不写回已清空的列表', async () => {
+      const renameRequest = deferred<GridStrategyMetadata>();
+      repository.rename.mockReturnValue(renameRequest.promise);
+      await mount();
+      let renaming: Promise<void> | undefined;
+      act(() => {
+        renaming = latest!.renameStrategy('strategy-1', '新名字', '', '');
+      });
+
+      act(() => {
+        latest!.handleSignedOut();
+      });
+      await act(async () => {
+        renameRequest.resolve(meta({ id: 'strategy-1', name: '新名字' }));
+        await renaming;
+      });
+      expect(latest!.strategies).toEqual([]);
+    });
+
+    it('无在途打开时取消无副作用，之后的打开照常成功', async () => {
+      repository.get.mockResolvedValue(saved('strategy-1'));
+      await mount();
+      act(() => {
+        latest!.cancelInFlightOpen();
+      });
+      act(() => {
+        latest!.cancelInFlightOpen();
+      });
+
+      let opened: boolean | undefined;
+      await act(async () => {
+        opened = await latest!.openStrategy('strategy-1');
+      });
+      expect(opened).toBe(true);
+      expect(latest!.currentStrategy?.id).toBe('strategy-1');
+      expect(latest!.actionId).toBeNull();
+    });
+  });
+
+  describe('鉴权只在挂载时执行一次', () => {
+    it('页面每次渲染传入新的恢复回调：鉴权 effect 不重跑（不形成请求风暴）', async () => {
+      const authCalls = { count: 0 };
+      getUserMock.mockImplementation(async () => {
+        authCalls.count += 1;
+        // 风暴一旦发生就在这里截断：让用例失败，而不是挂死整套测试
+        if (authCalls.count > 5) {
+          throw new Error('鉴权请求风暴');
+        }
+        // 鉴权层每次返回新的用户对象（同一个 id）
+        return { data: { user: { id: 'user-1' } as User }, error: null };
+      });
+
+      function InlineCallbackHarness() {
+        const api = useGridStrategyPersistence({
+          onOpenStrategy,
+          // 页面写内联函数：每次渲染都是新引用
+          onRestorePendingSave: () => undefined,
+          onDeleteCurrentStrategy: () => undefined,
+          repository: repository as unknown as GridStrategyRepository,
+        });
+        useEffect(() => {
+          latest = api;
+        });
+        return null;
+      }
+      await act(async () => {
+        root.render(createElement(InlineCallbackHarness));
+      });
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(latest?.user?.id).toBe('user-1');
+
+      // 与登录态无关的重渲染不应再触发鉴权
+      act(() => {
+        latest!.setLoginOpen(true);
+      });
+      act(() => {
+        latest!.setLoginOpen(false);
+      });
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(authCalls.count).toBe(1);
+    });
   });
 });

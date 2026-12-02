@@ -10,6 +10,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 export interface UseGridStrategyTradesOptions {
   enabled: boolean;
+  /** 当前用户 id：登出/换账号时作废在途请求并清空现役状态 */
+  userId?: string | null;
   repository?: GridStrategyTradeRepository;
 }
 
@@ -26,14 +28,33 @@ export function useGridStrategyTrades(options: UseGridStrategyTradesOptions) {
   const [trades, setTrades] = useState<GridStrategyTrade[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // 请求代际：登出/禁用后作废在途请求，防止旧账号响应写回
+  // 请求代际：每次刷新递增，旧的刷新响应不覆盖新结果；登出/换账号后旧响应也不写回
   const epochRef = useRef(0);
+  // 用户代际：只在登出/换账号时递增。记账、删除的结果只认它——
+  // 等待期间如果刚好有一次刷新，不应让写操作的结果被当成过期而丢弃
+  const userEpochRef = useRef(0);
+
+  // 用户身份变化（登出→null / 换账号）：作废在途并把现役状态清干净，
+  // 旧 callback（refresh/create/delete）settle 后按代际丢弃
+  const userId = options.userId ?? null;
+
+  /** 清空现役流水状态；已经是清空状态就不换新引用，免得白白多渲染一轮 */
+  const clearTrades = useCallback(() => {
+    setTrades(prev => (prev.length > 0 ? [] : prev));
+    setError(prev => (prev === null ? prev : null));
+    setLoading(prev => (prev ? false : prev));
+  }, []);
+
+  useEffect(() => {
+    epochRef.current += 1;
+    userEpochRef.current += 1;
+    clearTrades();
+  }, [userId, clearTrades]);
 
   const refresh = useCallback(async () => {
     if (!options.enabled) {
       epochRef.current += 1;
-      setTrades([]);
-      setError(null);
+      clearTrades();
       return;
     }
     const epoch = ++epochRef.current;
@@ -55,18 +76,22 @@ export function useGridStrategyTrades(options: UseGridStrategyTradesOptions) {
     } finally {
       if (epoch === epochRef.current) setLoading(false);
     }
-  }, [options.enabled, repo]);
+  }, [options.enabled, repo, clearTrades]);
 
+  // 登录后自动加载；userId 入依赖：换账号（enabled 不变）时清空后立刻拉新账号的流水
   useEffect(() => {
     void refresh();
-  }, [refresh]);
+  }, [refresh, userId]);
 
   const createTrade = useCallback(
     async (payload: GridStrategyTradeCreatePayload) => {
       if (!repo) {
         throw new Error('未登录，无法记账');
       }
+      const userEpoch = userEpochRef.current;
       const created = await repo.create(payload);
+      // 等待期间登出/换账号：结果不写回已清空的现役状态
+      if (userEpoch !== userEpochRef.current) return created;
       setTrades(prev => [created, ...prev]);
       return created;
     },
@@ -78,7 +103,9 @@ export function useGridStrategyTrades(options: UseGridStrategyTradesOptions) {
       if (!repo) {
         throw new Error('未登录，无法删除流水');
       }
+      const userEpoch = userEpochRef.current;
       await repo.delete(id);
+      if (userEpoch !== userEpochRef.current) return;
       setTrades(prev => prev.filter(t => t.id !== id));
     },
     [repo]
