@@ -1,0 +1,79 @@
+src/lib/supabase/grid-strategy-repository.ts
+  s_e46d264967b9d5::t_82f132621be840 111-115,178-182,219-223,239-242
+  s_e46d264967b9d5::t_62ca137cc9c041 243
+  s_4b3b1b529d1b1d::t_1522daa6e60bd4 17-32
+src/hooks/use-grid-strategy-board.ts
+  s_4b3b1b529d1b1d::t_42fbb2daff8e74 1-79
+e2e/grid-strategy.spec.ts
+  s_4b3b1b529d1b1d::t_e9020dc075caf4 186-193
+src/hooks/use-grid-deep-link.ts
+  s_4b3b1b529d1b1d::t_20c3c6354b6e4d 1-261
+src/hooks/use-grid-strategy-trades.ts
+  s_4b3b1b529d1b1d::t_4432ffcf3b4ad4 13-14,31,37-52,81,91,93-94,106,108
+  s_6f7716a03c0700::t_16cd37b855731a 36,57,79,84
+  s_6f7716a03c0700::t_36a798f78dfb8a 33-35
+src/app/(research)/view/grid/page.tsx
+  s_e87d28495b4fbe::t_4fa4493eae30b4 624
+  s_e87d28495b4fbe::t_397c1c3c5b4095 621-623
+  s_4b3b1b529d1b1d::t_961baee10bdc94 20-21,53-54,170-172,192-193,201-203,205-240,473-477,615
+  s_4b3b1b529d1b1d::t_299dce8141321a 620,626
+  s_4b3b1b529d1b1d::t_e773880649d408 613-614
+  s_4b3b1b529d1b1d::t_590ced89f22837 628-629
+src/hooks/use-grid-strategy-persistence.ts
+  s_4b3b1b529d1b1d::t_a83231ae11c1fa 44,46-47,107-108,136,220-222,226,232,238-241,247-258,370-371,396
+  s_e46d264967b9d5::t_0331b7805f2d38 137-139
+  s_e46d264967b9d5::t_d424933fcbf9d9 196
+  s_e46d264967b9d5::t_18725ba8221b14 140-143,161,380
+__tests__/grid/use-grid-strategy-board.test.ts
+  s_4b3b1b529d1b1d::t_4b8c8f77fa9fd3 1-270
+__tests__/grid/use-grid-strategy-trades.test.ts
+  s_4b3b1b529d1b1d::t_9a076f5df16467 1-231
+__tests__/grid/use-grid-strategy-persistence.test.ts
+  s_4b3b1b529d1b1d::t_0848e6e15efdd0 316-546
+__tests__/grid/use-grid-deep-link.test.ts
+  s_4b3b1b529d1b1d::t_8907dd0542ec38 1-320
+docs/superpowers/specs/2026-09-09-grid-portfolio-journal-design.md
+  s_4b3b1b529d1b1d::t_3c361819a149f8 54
+__tests__/grid/deferred.ts
+  s_4b3b1b529d1b1d::t_f11685f786d642 1-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "d9b3bbb426ce049a326dd2939d6d36cbead433e6",
+  "prompts": {},
+  "sessions": {
+    "s_4b3b1b529d1b1d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_4b3b1b529d1b1d",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    },
+    "s_6f7716a03c0700": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "ee99de81-2f19-4fca-803f-204e4d12838c",
+        "model": "grok-4.5"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    },
+    "s_e46d264967b9d5": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "b395ce73-ae6e-43c9-bf8c-7d35e3b4ce03",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    },
+    "s_e87d28495b4fbe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a8e420a3e64f9d94d",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
