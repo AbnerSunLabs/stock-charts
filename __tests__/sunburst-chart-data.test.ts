@@ -2,10 +2,12 @@ import {
   filterChartNodesWithValue,
   isL1ChartNode,
   sunburstNodesToChartData,
-} from '@/utils/sunburst-chart-data';
-import { positionNodesToSunburst } from '@/utils/calculate-position-tree';
-import { calculatePositionTree } from '@/utils/calculate-position-tree';
-import { POSITION_CATEGORY_TREE } from '@/utils/position-category-tree';
+} from '@/lib/sunburst/sunburst-chart-data';
+import {
+  calculatePositionTree,
+  positionNodesToSunburst,
+} from '@/lib/sunburst/calculate-position-tree';
+import { POSITION_CATEGORY_TREE } from '@/lib/sunburst/position-category-tree';
 
 describe('sunburst-chart-data', () => {
   it('isL1ChartNode 通过 category === name 识别一级类目', () => {

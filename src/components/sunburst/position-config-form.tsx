@@ -4,18 +4,19 @@ import { Collapse, Input, InputNumber, Space } from 'antd';
 import { useMemo } from 'react';
 import {
   buildPositionPathMap,
+  formatPercentage,
   formatYuan,
   getUnallocatedAmount,
   roundAmount,
   sumAllocatedAmount,
   type PositionNodeResult,
-} from '@/utils/calculate-position-tree';
+} from '@/lib/sunburst/calculate-position-tree';
 import {
   collectAllPaths,
   POSITION_CATEGORY_TREE,
   POSITION_META,
   type CategoryNode,
-} from '@/utils/position-category-tree';
+} from '@/lib/sunburst/position-category-tree';
 
 /** 千分位展示；空值不格式化为 "0" 或 "undefined" */
 function formatAmountDisplay(value: number | string | undefined | null): string {
@@ -282,10 +283,10 @@ export function PositionConfigForm({
 
   // 总额留空时按持仓合计作图：百分比按已填金额自归一，显示提示交代口径
   const totalForDisplay = totalInvestment ?? allocated;
-  const allocatedPct = useMemo(() => {
-    if (totalForDisplay <= 0) return '0.00%';
-    return `${((allocated / totalForDisplay) * 100).toFixed(2)}%`;
-  }, [allocated, totalForDisplay]);
+  const allocatedPct = useMemo(
+    () => formatPercentage(allocated, totalForDisplay),
+    [allocated, totalForDisplay]
+  );
   const autoTotal =
     totalInvestment == null && allocated > 0;
 

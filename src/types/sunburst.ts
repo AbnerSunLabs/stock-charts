@@ -3,7 +3,6 @@
  */
 export interface SunburstNode {
   name: string;
-  shares?: number;
   percentage?: string;
   children?: SunburstNode[];
 }

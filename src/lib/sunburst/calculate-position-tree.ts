@@ -2,7 +2,7 @@ import {
   CASH_CATEGORY_NAME,
   CASH_LEAF_PATH,
   type CategoryNode,
-} from '@/utils/position-category-tree';
+} from '@/lib/sunburst/position-category-tree';
 import type { SunburstNode } from '@/types/sunburst';
 
 /** 用户输入：总投资额与各叶子持仓金额 */
@@ -34,7 +34,8 @@ export function formatYuan(amount: number): string {
   });
 }
 
-function formatPercentage(amount: number, total: number): string {
+/** 计算并格式化持仓占比字符串（保留两位小数） */
+export function formatPercentage(amount: number, total: number): string {
   if (total <= 0) return '0.00%';
   return `${((amount / total) * 100).toFixed(2)}%`;
 }
@@ -96,7 +97,9 @@ export function calculatePositionTree(
 }
 
 /** 将计算结果转为路径 → 节点映射，供表单展示 */
-export function buildPositionPathMap(nodes: PositionNodeResult[]): Map<string, PositionNodeResult> {
+export function buildPositionPathMap(
+  nodes: PositionNodeResult[]
+): Map<string, PositionNodeResult> {
   const map = new Map<string, PositionNodeResult>();
   const walk = (node: PositionNodeResult) => {
     map.set(node.path, node);
@@ -107,7 +110,9 @@ export function buildPositionPathMap(nodes: PositionNodeResult[]): Map<string, P
 }
 
 /** 转为旭日图 SunburstNode 结构 */
-export function positionNodesToSunburst(nodes: PositionNodeResult[]): SunburstNode[] {
+export function positionNodesToSunburst(
+  nodes: PositionNodeResult[]
+): SunburstNode[] {
   return nodes.map(node => ({
     name: node.name,
     percentage: node.percentage,
@@ -131,7 +136,9 @@ export function getUnallocatedAmount(
   totalInvestment: number,
   nodes: PositionNodeResult[]
 ): number {
-  return roundAmount(Math.max(0, roundAmount(totalInvestment) - sumAllocatedAmount(nodes)));
+  return roundAmount(
+    Math.max(0, roundAmount(totalInvestment) - sumAllocatedAmount(nodes))
+  );
 }
 
 /** 构建现金三级节点（一级/二级/三级均为「现金」） */

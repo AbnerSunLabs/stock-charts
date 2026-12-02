@@ -19,12 +19,12 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const SRC_DIR = path.join(ROOT, 'src');
 
-// 渐进收紧基线（Batch 1 后循环依赖、跨层违规与 process.env 散落均已清零）
+// 渐进收紧基线（已全部清零，禁止回流）
 const BASELINE_ALLOWLIST = {
   cycles: new Set(),
   layerViolations: new Set(),
   envAccessFiles: new Set(),
-  allowLegacyUtilsDir: true,
+  allowLegacyUtilsDir: false,
 };
 
 const ALLOWED_ENV_FILES = new Set(['src/lib/config/env.ts']);

@@ -3,8 +3,8 @@ import {
   buildSunburstChartDataFromNodes,
   canGenerateSunburstChart,
 } from '@/lib/sunburst/build-sunburst-chart-data';
-import { calculatePositionTree, positionNodesToSunburst } from '@/utils/calculate-position-tree';
-import { POSITION_CATEGORY_TREE } from '@/utils/position-category-tree';
+import { calculatePositionTree, positionNodesToSunburst } from '@/lib/sunburst/calculate-position-tree';
+import { POSITION_CATEGORY_TREE } from '@/lib/sunburst/position-category-tree';
 
 describe('sunburst generate pipeline', () => {
   it('canGenerateSunburstChart：总投资为 0 时不可生成', () => {

@@ -8,11 +8,19 @@ import {
   buildSunburstChartDataFromNodes,
   canGenerateSunburstChart,
 } from '@/lib/sunburst/build-sunburst-chart-data';
-import type { ChartNode } from '@/utils/sunburst-chart-data';
-import { calculatePositionTree, roundAmount } from '@/utils/calculate-position-tree';
+import type { ChartNode } from '@/lib/sunburst/sunburst-chart-data';
 import {
-  POSITION_CATEGORY_TREE,
-} from '@/utils/position-category-tree';
+  calculatePositionTree,
+  roundAmount,
+} from '@/lib/sunburst/calculate-position-tree';
+import {
+  buildSunburstExportUrl,
+  buildSunburstInputSnapshot,
+  formatDateYYYYMMDD,
+  SUNBURST_EXPORT_FILE_EXT,
+  SUNBURST_EXPORT_FILE_PREFIX,
+} from '@/lib/sunburst/export-sunburst-png';
+import { POSITION_CATEGORY_TREE } from '@/lib/sunburst/position-category-tree';
 import { isReducedMotion } from '@/lib/motion-tokens';
 
 /* 状态变化：按钮悬停/按压——只过渡颜色与 transform，按压走 press-scale token，
@@ -21,65 +29,6 @@ const SUNBURST_BTN_SHARED =
   'py-2 px-4 font-[var(--font-body)] text-sm font-medium rounded-lg cursor-pointer [transition:background-color,border-color,color,transform_var(--motion-duration-micro)_var(--motion-ease-out)] active:enabled:scale-[var(--motion-press-scale)] disabled:opacity-40 disabled:cursor-not-allowed';
 const SUNBURST_BTN_SECONDARY = `${SUNBURST_BTN_SHARED} text-[var(--text-primary)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:bg-[var(--bg-sidebar-hover)] hover:border-[var(--border-muted)]`;
 const SUNBURST_BTN_PRIMARY = `${SUNBURST_BTN_SHARED} text-white bg-[var(--accent)] border border-[var(--accent)] hover:bg-[var(--text-accent-soft)] hover:border-[var(--text-accent-soft)] hover:text-white`;
-
-const EXPORT_FILE_PREFIX = '资产配置-';
-const EXPORT_FILE_EXT = '.png';
-
-function formatDateYYYYMMDD(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}${m}${d}`;
-}
-
-/**
- * 导出 PNG：先铺白底再绘制 canvas。
- * canvas 中心孔与外圈留白为透明，直接导出会显示为黑底；白底与页面卡片预览一致。
- * 不再叠加额外中心圆，避免遮挡一级类目标签。
- */
-function buildSunburstExportUrl(canvas: HTMLCanvasElement): string {
-  const cropSize = Math.min(canvas.width, canvas.height);
-  const sourceX = Math.max(0, Math.floor((canvas.width - cropSize) / 2));
-  const sourceY = Math.max(0, Math.floor((canvas.height - cropSize) / 2));
-  const output = document.createElement('canvas');
-  output.width = cropSize;
-  output.height = cropSize;
-
-  const ctx = output.getContext('2d');
-  if (!ctx) {
-    throw new Error('无法创建图片导出上下文');
-  }
-
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, cropSize, cropSize);
-
-  ctx.drawImage(
-    canvas,
-    sourceX,
-    sourceY,
-    cropSize,
-    cropSize,
-    0,
-    0,
-    cropSize,
-    cropSize
-  );
-
-  return output.toDataURL('image/png');
-}
-
-/**
- * 生成快照键：下载只在图表与当前输入一致时可用，避免拿到旧图。
- * 键按路径排序，避免"清空再填回"因录入顺序不同被误判为已过期。
- */
-function snapshotOf(total: number, leaves: Record<string, number>): string {
-  return JSON.stringify({
-    total,
-    leaves: Object.keys(leaves)
-      .sort()
-      .map(k => [k, leaves[k]]),
-  });
-}
 
 interface SunburstStageProps {
   hasChart: boolean;
@@ -142,9 +91,9 @@ export default function SunburstPage() {
   const chartSectionRef = useRef<HTMLElement>(null);
   const [chartSize, setChartSize] = useState({ width: 800, height: 600 });
 
-  /** 已填持仓合计：总额留空时按它作图（系统能判断的不留给用户） */
+  /** 已填持仓合计：总额留空时按它作图（与 sumAllocatedAmount 同一按分归一精度） */
   const allocatedTotal = useMemo(
-    () => Object.values(leafAmounts).reduce((sum, v) => sum + v, 0),
+    () => roundAmount(Object.values(leafAmounts).reduce((sum, v) => sum + v, 0)),
     [leafAmounts]
   );
   const effectiveTotal = totalInvestment ?? allocatedTotal;
@@ -159,11 +108,12 @@ export default function SunburstPage() {
     [effectiveTotal, leafAmounts]
   );
 
-  // 生成快照（键见模块级 snapshotOf）：旧图 + 新输入判定为"已过期"，锁定下载
+  // 生成快照：旧图 + 新输入判定为"已过期"，锁定下载
   const chartSnapshotRef = useRef<string>('');
   const chartStale =
     chartData != null &&
-    chartSnapshotRef.current !== snapshotOf(effectiveTotal, leafAmounts);
+    chartSnapshotRef.current !==
+      buildSunburstInputSnapshot(effectiveTotal, leafAmounts);
 
   const handleLeafAmountChange = useCallback((path: string, value: number | null) => {
     setLeafAmounts(prev => {
@@ -207,7 +157,10 @@ export default function SunburstPage() {
       return;
     }
     // 快照在确认生成成功后才更新：失败时保持旧快照，旧图+新输入仍判定为"已过期"
-    chartSnapshotRef.current = snapshotOf(effectiveTotal, leafAmounts);
+    chartSnapshotRef.current = buildSunburstInputSnapshot(
+      effectiveTotal,
+      leafAmounts
+    );
     setChartData(data);
     message.success(
       totalInvestment == null ? '图表已生成（按持仓合计作图）' : '图表已生成'
@@ -250,7 +203,7 @@ export default function SunburstPage() {
       const dateStr = formatDateYYYYMMDD(new Date());
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${EXPORT_FILE_PREFIX}${dateStr}${EXPORT_FILE_EXT}`;
+      a.download = `${SUNBURST_EXPORT_FILE_PREFIX}${dateStr}${SUNBURST_EXPORT_FILE_EXT}`;
       a.click();
       message.success('已下载图片');
     } catch {

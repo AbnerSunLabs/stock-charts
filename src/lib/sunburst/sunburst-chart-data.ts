@@ -5,7 +5,6 @@ export interface ChartNode {
   value: number;
   depth: number;
   category?: string;
-  shares?: number;
   percentage?: string;
   children?: ChartNode[];
 }
@@ -23,15 +22,14 @@ export function toChartData(
   depth = 1
 ): ChartNode {
   const pctValue = parsePct(node.percentage);
-  const value = pctValue || node.shares || 0;
   const category = l1Category ?? node.name;
   const out: ChartNode = {
     name: node.name,
-    value,
+    value: pctValue,
     depth,
     category,
-    shares: node.shares,
-    percentage: node.percentage ?? (pctValue ? `${pctValue.toFixed(2)}%` : undefined),
+    percentage:
+      node.percentage ?? (pctValue ? `${pctValue.toFixed(2)}%` : undefined),
   };
   if (node.children?.length) {
     out.children = node.children.map(c => toChartData(c, category, depth + 1));

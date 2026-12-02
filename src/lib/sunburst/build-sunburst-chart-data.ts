@@ -4,13 +4,13 @@ import {
   positionNodesToSunburst,
   type PositionInput,
   type PositionNodeResult,
-} from '@/utils/calculate-position-tree';
-import type { CategoryNode } from '@/utils/position-category-tree';
+} from '@/lib/sunburst/calculate-position-tree';
+import type { CategoryNode } from '@/lib/sunburst/position-category-tree';
 import {
   filterChartNodesWithValue,
   sunburstNodesToChartData,
   type ChartNode,
-} from '@/utils/sunburst-chart-data';
+} from '@/lib/sunburst/sunburst-chart-data';
 
 /**
  * 是否满足生成旭日图的前置条件（总投资额 > 0）。

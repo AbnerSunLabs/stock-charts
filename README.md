@@ -54,7 +54,7 @@ cp .env.example .env.local
 
 ## 分类结构
 
-旭日图分类树固定为三级结构（A股 / 海外成熟 / 海外新兴及其子分类），定义在 `src/utils/position-category-tree.ts`。用户只需填写各叶子节点的持仓金额，系统按「节点金额 / 总投资额」计算占比。
+旭日图分类树固定为三级结构（A股 / 海外成熟 / 海外新兴及其子分类），定义在 `src/lib/sunburst/position-category-tree.ts`。用户只需填写各叶子节点的持仓金额，系统按「节点金额 / 总投资额」计算占比。
 
 ## 项目结构
 
@@ -68,8 +68,7 @@ cp .env.example .env.local
 | `src/components/sunburst/` | 旭日图持仓配置表单与图表组件 |
 | `src/components/shared/` | 跨页面共享 UI 组件 |
 | `src/hooks/` | 前端业务 Hook |
-| `src/lib/` | 纯业务逻辑与解析函数 |
-| `src/utils/` | 旭日图分类树与持仓占比计算 |
+| `src/lib/` | 纯业务逻辑、仓储、行情原语与解析函数（含旭日图、网格、指数点位、家庭财务） |
 | `src/types/` | TypeScript 类型声明 |
 | `__tests__/` | Jest 单元测试 |
 | `e2e/` | Playwright E2E 测试 |

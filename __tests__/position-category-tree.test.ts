@@ -2,7 +2,7 @@ import {
   CASH_LEAF_PATH,
   collectAllPaths,
   POSITION_CATEGORY_TREE,
-} from '@/utils/position-category-tree';
+} from '@/lib/sunburst/position-category-tree';
 
 /** 从全路径列表中筛出叶子路径（无更深层级） */
 function filterLeafPaths(paths: string[]): string[] {

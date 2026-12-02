@@ -15,7 +15,6 @@ const config = {
     'src/components/**/*.{ts,tsx}',
     'src/hooks/**/*.{ts,tsx}',
     'src/lib/**/*.{ts,tsx}',
-    'src/utils/**/*.ts',
     '!**/*.d.ts',
     '!**/node_modules/**',
     '!**/.next/**',

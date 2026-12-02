@@ -9,7 +9,6 @@ export interface CategoryNode {
 
 export const POSITION_META = {
   name: '资产配置',
-  date: '2026-03-09',
 } as const;
 
 /** 未分配金额在图表中的三级类目名称（一级/二级/三级均为「现金」） */
@@ -68,7 +67,10 @@ export const POSITION_CATEGORY_TREE: CategoryNode[] = [
 /**
  * 收集所有节点路径，供 Collapse 默认展开
  */
-export function collectAllPaths(nodes: CategoryNode[], parentPath = ''): string[] {
+export function collectAllPaths(
+  nodes: CategoryNode[],
+  parentPath = ''
+): string[] {
   const paths: string[] = [];
   for (const node of nodes) {
     const path = parentPath ? `${parentPath}/${node.name}` : node.name;

@@ -3,8 +3,10 @@
 import { useEffect, useMemo, useCallback } from 'react';
 import { Sunburst } from '@ant-design/charts';
 
-import { isL1ChartNode, type ChartNode } from '@/utils/sunburst-chart-data';
-import { SUNBURST_INNER_RADIUS } from '@/utils/sunburst-visual-config';
+import { isL1ChartNode, type ChartNode } from '@/lib/sunburst/sunburst-chart-data';
+
+/** 旭日图中心孔半径比例 */
+const SUNBURST_INNER_RADIUS = 0.115;
 
 interface ChartDatumPayload {
   data?: ChartDatumPayload | {
@@ -12,14 +14,12 @@ interface ChartDatumPayload {
     value?: number;
     depth?: number;
     category?: string;
-    shares?: number;
     percentage?: string;
   };
   name?: string;
   value?: number;
   depth?: number;
   category?: string;
-  shares?: number;
   percentage?: string;
 }
 
@@ -27,11 +27,10 @@ const L1_COLOR_MAP: Record<string, string> = {
   A股: '#7c9cb5',
   现金: '#2d8fb3',
   海外新兴: '#e89a7d',
-  债券: '#3db5dc',
   海外成熟: '#2ca89e',
 };
 const DEFAULT_SECTOR_COLOR = '#fff';
-const L1_ORDER = ['A股', '海外新兴', '现金', '海外成熟', '债券'] as const;
+const L1_ORDER = ['A股', '海外新兴', '现金', '海外成熟'] as const;
 
 const CHART_MIN_SIZE = 200;
 /* 与容器 max-w 分档（920/1024/1160/1280）对齐：图随视口放大但仍为正方形 */
@@ -95,28 +94,14 @@ export function SunburstChart({
 }: SunburstChartProps) {
   const formatTooltipLabel = useCallback((d: unknown): string => {
     if (!d || typeof d !== 'object') return '—';
-    const payload = d as ChartDatumPayload;
-    const raw = getPayloadRaw(payload);
-    const name =
-      (raw && typeof raw === 'object' && 'name' in raw
-        ? (raw as ChartDatumPayload).name
-        : payload?.name) ?? '—';
-    const value = Number(
-      (raw && typeof raw === 'object' && 'value' in raw
-        ? (raw as ChartDatumPayload).value
-        : payload?.value) ?? 0
-    );
-    const percentage =
-      (raw && typeof raw === 'object' && 'percentage' in raw
-        ? (raw as ChartDatumPayload).percentage
-        : payload?.percentage) ?? undefined;
+    const { name, value, percentage } = readNodeFields(d as ChartDatumPayload);
     const pctText =
       typeof percentage === 'string'
         ? percentage
         : Number.isFinite(value)
           ? `${value.toFixed(2)}%`
           : '';
-    return `${String(name)} ${pctText}`.trim() || '—';
+    return `${name || '—'} ${pctText}`.trim() || '—';
   }, []);
 
   const getLabelText = useCallback((d: unknown): string => {
