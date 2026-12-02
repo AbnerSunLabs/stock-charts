@@ -1,5 +1,5 @@
 import { extractEtfCode } from '@/lib/market/market-primitives';
-import type { EtfTradeMark } from '@/lib/index-levels/media-etf-trades';
+import type { EtfTradeMark } from '@/lib/index-levels/trade-marks';
 
 /** 点位页上跟网格流水走的场内代码。512170 不另存一份快照。 */
 export const JOURNAL_LINKED_ETFS = ['563360', '512170'] as const;

@@ -1,7 +1,11 @@
-import type { EtfTradeMark } from '@/lib/index-levels/media-etf-trades';
+import {
+  toTradeMarks,
+  type EtfTradeMark,
+  type TradeTupleRow,
+} from '@/lib/index-levels/trade-marks';
 
 /** 收益列有值记为卖出，否则记为买入。价格用实际交易价格。 */
-const SECURITIES_ETF_ROWS: Array<[string, number, 'buy' | 'sell']> = [
+const SECURITIES_ETF_ROWS: TradeTupleRow[] = [
   ['2021-03-15', 1.03, 'buy'],
   ['2021-05-25', 1.133, 'sell'],
   ['2021-07-30', 1.03, 'buy'],
@@ -25,8 +29,5 @@ const SECURITIES_ETF_ROWS: Array<[string, number, 'buy' | 'sell']> = [
 ];
 
 /** 512880 成交流水。来自已核对的历史成交表。 */
-export const SECURITIES_ETF_TRADES: EtfTradeMark[] = SECURITIES_ETF_ROWS.map(([tradeDate, price, side]) => ({
-  tradeDate,
-  price,
-  side,
-}));
+export const SECURITIES_ETF_TRADES: EtfTradeMark[] =
+  toTradeMarks(SECURITIES_ETF_ROWS);

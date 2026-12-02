@@ -1,20 +1,18 @@
-import type { IndexClosePoint } from '@/lib/index-levels/close-series';
+import {
+  buyPointNote,
+  toTradeMarks,
+  withTradeMarks,
+  type BuyPointNote,
+  type CloseWithTrade,
+  type EtfTradeMark,
+  type TradeTupleRow,
+} from '@/lib/index-levels/trade-marks';
 
-export interface EtfTradeMark {
-  tradeDate: string;
-  side: 'buy' | 'sell';
-  price: number;
-  /** 买入当日跟踪指数的滚动市盈率。卖出和未核对的买点没有。 */
-  peTtm?: number;
-}
-
-export interface BuyPointNote {
-  peTtm: number;
-  gapLabel: string;
-}
+export { buyPointNote, withTradeMarks };
+export type { BuyPointNote, CloseWithTrade, EtfTradeMark };
 
 /** 收益列有值记为卖出，否则记为买入。价格用实际交易价格。 */
-const MEDIA_ETF_ROWS: Array<[string, number, 'buy' | 'sell']> = [
+const MEDIA_ETF_ROWS: TradeTupleRow[] = [
   ['2020-12-16', 0.86, 'buy'],
   ['2021-03-15', 0.8, 'buy'],
   ['2021-07-26', 0.74, 'buy'],
@@ -90,69 +88,7 @@ const MEDIA_ETF_PE: Record<string, number> = {
 };
 
 /** 512980 成交流水。来自已核对的历史成交表。 */
-export const MEDIA_ETF_TRADES: EtfTradeMark[] = MEDIA_ETF_ROWS.map(([tradeDate, price, side]) => ({
-  tradeDate,
-  price,
-  side,
-  ...(side === 'buy' ? { peTtm: MEDIA_ETF_PE[tradeDate] } : {}),
-}));
-
-/** 买入色条。间隔只数上一笔买入，中间的卖出跳过。第一笔没有间隔。 */
-export function buyPointNote(marks: EtfTradeMark[], tradeDate: string): BuyPointNote | null {
-  const buys = marks.filter(mark => mark.side === 'buy');
-  const index = buys.findIndex(mark => mark.tradeDate === tradeDate);
-  const current = buys[index];
-  if (!current || current.peTtm == null) return null;
-  const prev = buys[index - 1];
-  return {
-    peTtm: current.peTtm,
-    gapLabel: prev ? `${daysBetween(prev.tradeDate, current.tradeDate)} 天` : '首笔',
-  };
-}
-
-function daysBetween(earlier: string, later: string): number {
-  const ms = Date.parse(`${later}T00:00:00Z`) - Date.parse(`${earlier}T00:00:00Z`);
-  return Math.round(ms / 86_400_000);
-}
-
-const MATCH_DAYS = 4;
-
-export interface CloseWithTrade extends IndexClosePoint {
-  tradeSide?: 'buy' | 'sell';
-  tradePrice?: number;
-}
-
-/** 成交日对到收盘日。休市日落到前后 4 天内最近的空位，不盖住已有成交。 */
-export function withTradeMarks<T extends IndexClosePoint>(points: T[], marks: EtfTradeMark[]): Array<T & CloseWithTrade> {
-  const dates = points.map(point => point.tradeDate);
-  const placed = new Map<string, EtfTradeMark>();
-  const pending: EtfTradeMark[] = [];
-  for (const mark of marks) {
-    if (dates.includes(mark.tradeDate)) placed.set(mark.tradeDate, mark);
-    else pending.push(mark);
-  }
-  for (const mark of pending) {
-    const date = nearestFreeDate(dates, mark.tradeDate, placed);
-    if (date) placed.set(date, mark);
-  }
-  return points.map(point => {
-    const mark = placed.get(point.tradeDate);
-    if (!mark) return point;
-    return { ...point, tradeSide: mark.side, tradePrice: mark.price };
-  });
-}
-
-function nearestFreeDate(dates: string[], target: string, taken: Map<string, EtfTradeMark>): string | null {
-  const targetMs = Date.parse(`${target}T00:00:00Z`);
-  let best: string | null = null;
-  let bestGap = MATCH_DAYS + 1;
-  for (const date of dates) {
-    if (taken.has(date)) continue;
-    const gap = Math.abs(Date.parse(`${date}T00:00:00Z`) - targetMs) / 86_400_000;
-    if (gap < bestGap) {
-      best = date;
-      bestGap = gap;
-    }
-  }
-  return bestGap <= MATCH_DAYS ? best : null;
-}
+export const MEDIA_ETF_TRADES: EtfTradeMark[] = toTradeMarks(
+  MEDIA_ETF_ROWS,
+  MEDIA_ETF_PE
+);

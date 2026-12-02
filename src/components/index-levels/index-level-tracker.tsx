@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { EssayRail } from "@/components/index-levels/index-essay-rail";
 import { CLOSE_SPANS, IndexLevelChart, SpanTabs } from "@/components/index-levels/index-level-chart";
+import { useAsyncSeries, type AsyncSeriesPhase } from "@/hooks/use-async-series";
 import { attachIndexPe, csindexSymbol, isValidPeTtm, type PePoint } from "@/lib/index-levels/pe-series";
 import { HelpTooltip } from "@/components/shared/help-tooltip";
 import { IndexLevelPicker } from "@/components/index-levels/index-level-picker";
@@ -26,10 +27,8 @@ import {
 } from "@/lib/index-levels/etf-journal-marks";
 import { MEDICAL_LINK_TRADES } from "@/lib/index-levels/medical-link-trades";
 import { useEtfJournalMarks } from "@/hooks/use-etf-journal-marks";
-import {
-  MEDIA_ETF_TRADES,
-  type EtfTradeMark,
-} from "@/lib/index-levels/media-etf-trades";
+import { MEDIA_ETF_TRADES } from "@/lib/index-levels/media-etf-trades";
+import type { EtfTradeMark } from "@/lib/index-levels/trade-marks";
 import { MEDIA_LINK_TRADES } from "@/lib/index-levels/media-link-trades";
 import { SECURITIES_ETF_TRADES } from "@/lib/index-levels/securities-etf-trades";
 import { SECURITIES_LINK_TRADES } from "@/lib/index-levels/securities-link-trades";
@@ -45,6 +44,14 @@ import {
   formatClose,
   formatMarkLabel,
 } from "@/lib/index-levels/position";
+import {
+  brackets,
+  defaultLevelId,
+  hasPeLine,
+  latestClose,
+  quotesForLevel,
+  sliceSpan,
+} from "@/lib/index-levels/tracker-logic";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { fetchEtfCloseSeries } from "@/lib/supabase/etf-daily-repository";
 import { loadChartFundNav } from "@/lib/index-levels/fund-nav-loader";
@@ -53,18 +60,12 @@ import {
   type IndexLatestClose,
 } from "@/lib/supabase/index-daily-repository";
 
-type Phase = "loading" | "ready" | "error";
+type Phase = AsyncSeriesPhase;
 
 const INDEX_QUERY = "index";
 
-/** 至少两根相邻交易日有有效 PE，图上才会出现一段市盈率折线。 */
-function hasPeLine(points: IndexClosePoint[]): boolean {
-  return points.some((point, index) =>
-    index > 0 &&
-    isValidPeTtm(point.peTtm) &&
-    isValidPeTtm(points[index - 1]?.peTtm),
-  );
-}
+const EMPTY_POINTS: IndexClosePoint[] = [];
+const EMPTY_CMB_QUOTES: CmbUsdQuotes = { bid: [], ask: [] };
 
 function useWatchedIndex(): [string, (next: string) => void] {
   const router = useRouter();
@@ -197,41 +198,13 @@ function useFundSeries(fundCode?: string): {
   fundPhase: Phase;
   reload: () => void;
 } {
-  const [fundPoints, setFundPoints] = useState<IndexClosePoint[]>([]);
-  const [fundPhase, setFundPhase] = useState<Phase>("ready");
-  // 出错态「重新加载」按钮：递增 token 重跑拉取。
-  const [retry, setRetry] = useState(0);
-
-  useResetOnChange(fundCode, () => {
-    setFundPoints([]);
-    setFundPhase(fundCode ? "loading" : "ready");
+  const { data, phase, reload } = useAsyncSeries<IndexClosePoint[]>({
+    key: fundCode ?? null,
+    enabled: Boolean(fundCode),
+    initialValue: EMPTY_POINTS,
+    load: () => (fundCode ? loadChartFundNav(fundCode) : Promise.resolve([])),
   });
-
-  useEffect(() => {
-    let cancelled = false;
-    setFundPoints([]);
-    if (!fundCode) {
-      setFundPhase("ready");
-      return undefined;
-    }
-    setFundPhase("loading");
-    loadChartFundNav(fundCode)
-      .then((points) => {
-        if (!cancelled) {
-          setFundPoints(points);
-          setFundPhase("ready");
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setFundPhase("error");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [fundCode, retry]);
-
-  const reload = useCallback(() => setRetry((count) => count + 1), []);
-  return { fundPoints, fundPhase, reload };
+  return { fundPoints: data, fundPhase: phase, reload };
 }
 
 /**
@@ -441,44 +414,18 @@ function useCmbFxSeries(enabled: boolean): {
   phase: Phase;
   reload: () => void;
 } {
-  const [points, setPoints] = useState<CmbUsdQuotes>({ bid: [], ask: [] });
-  const [phase, setPhase] = useState<Phase>(enabled ? "loading" : "ready");
-  // 出错态「重新加载」按钮：递增 token 重跑拉取。
-  const [retry, setRetry] = useState(0);
-
-  useResetOnChange(enabled, () => {
-    setPoints({ bid: [], ask: [] });
-    setPhase(enabled ? "loading" : "ready");
+  const { data, phase, reload } = useAsyncSeries<CmbUsdQuotes>({
+    key: enabled,
+    enabled,
+    initialValue: EMPTY_CMB_QUOTES,
+    load: async () => {
+      const response = await fetch("/api/index-levels/cmb-fx");
+      if (!response.ok) throw new Error("cmb fx failed");
+      const body = (await response.json()) as Partial<CmbUsdQuotes>;
+      return { bid: body.bid ?? [], ask: body.ask ?? [] };
+    },
   });
-
-  useEffect(() => {
-    let cancelled = false;
-    setPoints({ bid: [], ask: [] });
-    if (!enabled) {
-      setPhase("ready");
-      return undefined;
-    }
-    setPhase("loading");
-    fetch("/api/index-levels/cmb-fx")
-      .then((response) => {
-        if (!response.ok) throw new Error("cmb fx failed");
-        return response.json() as Promise<Partial<CmbUsdQuotes>>;
-      })
-      .then((body) => {
-        if (cancelled) return;
-        setPoints({ bid: body.bid ?? [], ask: body.ask ?? [] });
-        setPhase("ready");
-      })
-      .catch(() => {
-        if (!cancelled) setPhase("error");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [enabled, retry]);
-
-  const reload = useCallback(() => setRetry((count) => count + 1), []);
-  return { points, phase, reload };
+  return { points: data, phase, reload };
 }
 
 const CMB_ASK_HELP =
@@ -743,90 +690,4 @@ function GapText({
       <b>{`${above.name} ${formatMarkLabel(above.label)}`}</b>
     </span>
   );
-}
-
-function defaultLevelId(levels: IndexLevelMark[]): string | null {
-  const picked = levels.find((level) => level.name === "压力") ?? levels[0];
-  return picked ? String(picked.point) : null;
-}
-
-function brackets(
-  close: number,
-  levels: IndexLevelMark[],
-): { below: IndexLevelMark | null; above: IndexLevelMark | null } {
-  const sorted = [...levels].sort((a, b) => a.point - b.point);
-  return {
-    below: [...sorted].reverse().find((level) => level.point <= close) ?? null,
-    above: sorted.find((level) => level.point > close) ?? null,
-  };
-}
-
-/** 原文属于哪一档：点位数字对上，差 10 点以内的近邻（如 1403 → 1400）也算。 */
-function quotesForLevel(
-  quotes: IndexQuote[],
-  level: IndexLevelMark,
-  levels: IndexLevelMark[],
-): IndexQuote[] {
-  return quotes
-    .filter((quote) => quoteMentions(quote.level, level, levels))
-    .sort((a, b) => a.date.localeCompare(b.date) || a.postId - b.postId);
-}
-
-function quoteMentions(
-  text: string,
-  level: IndexLevelMark,
-  levels: IndexLevelMark[],
-): boolean {
-  if (levels.length === 0) return false;
-  const numbers = numbersIn(text);
-  if (numbers.some((value) => value === level.point)) return true;
-  const exact = levels.some((item) =>
-    numbers.some((value) => value === item.point),
-  );
-  if (exact) return false;
-  return numbers.some((value) => {
-    const nearest = levels.reduce((best, item) =>
-      Math.abs(item.point - value) < Math.abs(best.point - value) ? item : best,
-    );
-    return nearest.point === level.point && Math.abs(level.point - value) <= 10;
-  });
-}
-
-function numbersIn(text: string): number[] {
-  const found: number[] = [];
-  const pattern = /\d+(?:\.\d+)?/g;
-  let match = pattern.exec(text);
-  while (match) {
-    found.push(Number(match[0]));
-    match = pattern.exec(text);
-  }
-  return found;
-}
-
-function sliceSpan(
-  points: IndexClosePoint[],
-  span: CloseSpan,
-  endDate?: string,
-): IndexClosePoint[] {
-  if (span === "all" || points.length === 0) return points;
-  const end = endDate || points[points.length - 1].tradeDate;
-  const [year, month, day] = end.split("-");
-  const cut = `${Number(year) - Number(span)}-${month}-${day}`;
-  return points.filter(
-    (point) => point.tradeDate >= cut && point.tradeDate <= end,
-  );
-}
-
-function latestClose(
-  code: string,
-  points: IndexClosePoint[],
-): IndexLatestClose | null {
-  const latest = points[points.length - 1];
-  if (!latest) return null;
-  return {
-    indexCode: code,
-    tradeDate: latest.tradeDate,
-    close: latest.close,
-    previousClose: points[points.length - 2]?.close ?? null,
-  };
 }

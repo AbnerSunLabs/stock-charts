@@ -78,9 +78,14 @@ function parseCmbDate(raw: unknown): string | null {
   return null;
 }
 
-/** 100 外币牌价折成 1 美元。 */
-function perDollar(raw: unknown): number | null {
-  const value = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw) : Number.NaN;
+/** 100 外币牌价折成 1 美元（供招行行情与购汇成交标注共用）。 */
+export function perDollar(raw: unknown): number | null {
+  const value =
+    typeof raw === 'number'
+      ? raw
+      : typeof raw === 'string'
+        ? Number(raw)
+        : Number.NaN;
   if (!Number.isFinite(value) || value <= 0) return null;
   return Math.round((value / 100) * 100000) / 100000;
 }

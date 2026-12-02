@@ -18,15 +18,27 @@ import {
   type IndexClosePoint,
 } from "@/lib/index-levels/close-series";
 import {
-  buyPointNote,
-  type BuyPointNote,
-  type EtfTradeMark,
-} from "@/lib/index-levels/media-etf-trades";
+  buildChartGeom,
+  domainOf,
+  findSeriesPeak,
+  fmtClose,
+  labelOf,
+  nearestIndex,
+  slashDate,
+  type ChartGeom,
+  type SeriesPeak,
+} from "@/lib/index-levels/chart-geometry";
+import type {
+  BuyPointNote,
+  EtfTradeMark,
+} from "@/lib/index-levels/trade-marks";
 import {
   peHoverStats,
   type PeHoverStats,
   type PePoint,
 } from "@/lib/index-levels/pe-series";
+
+export { domainOf, labelOf };
 
 /** 区间档位表：tracker 的 localStorage 恢复校验也用它（单一事实来源） */
 export const CLOSE_SPANS: Array<{ id: CloseSpan; label: string }> = [
@@ -43,40 +55,9 @@ const PE_LINE = "#c4a15a";
 const BUY = "#05b169";
 const SELL = "#cf202f";
 const MIN_WINDOW = 15;
-const PLOT_TOP = 16;
-const PLOT_BOTTOM = 28;
-const PLOT_RIGHT = 24;
 const NO_LEVELS: number[] = [];
 
-type Geom = {
-  width: number;
-  height: number;
-  left: number;
-  top: number;
-  innerW: number;
-  innerH: number;
-  xs: number[];
-  ys: number[];
-  ticks: Array<{ value: number; y: number; label: string }>;
-  years: Array<{ x: number; year: string }>;
-  line: string;
-  area: string;
-  /** 右轴市盈率。没有估值时为空字符串。 */
-  peLine: string;
-  peTicks: Array<{ value: number; y: number; label: string }>;
-  levelY: number | null;
-  /** 最新收盘的琥珀线与右侧价格。窗口没落到最新一天时为空。 */
-  now: { x: number; y: number; tagY: number; label: string } | null;
-  marks: Array<{
-    x: number;
-    y: number;
-    side: "buy" | "sell";
-    price: number;
-    date: string;
-    index: number;
-    note: BuyPointNote | null;
-  }>;
-};
+type Geom = ChartGeom;
 
 const digitsOf = (priceDigits?: number): number => priceDigits ?? 2;
 
@@ -311,9 +292,10 @@ export function IndexLevelChart({
     axisFromZero &&
     span === "all" &&
     (view == null || (win[0] === 0 && win[1] === full.length));
+  const rangePeak = useMemo(() => findSeriesPeak(full), [full]);
   const geom = useMemo(
     () =>
-      buildGeom(rows, code, marks, size, {
+      buildChartGeom(rows, code, marks, size, {
         fromZero,
         extras: levels,
         digits,
@@ -506,6 +488,7 @@ export function IndexLevelChart({
                     digits={digits}
                     indexTip={indexTip}
                     rangePoints={full}
+                    rangePeak={rangePeak}
                     mark={geom.marks.find((item) => item.index === hover.index)}
                     pe={
                       seriesOn.pe
@@ -771,6 +754,7 @@ function TipBody({
   digits,
   indexTip,
   rangePoints,
+  rangePeak,
   mark,
   pe,
 }: {
@@ -781,19 +765,14 @@ function TipBody({
   digits: number;
   indexTip: boolean;
   rangePoints: IndexClosePoint[];
+  rangePeak: SeriesPeak | null;
   mark?: { side: "buy" | "sell"; price: number; note: BuyPointNote | null };
   pe: PeHoverStats | null;
 }) {
   const point = rows[index];
   if (!point) return null;
-  let peak = 0;
-  let peakDate = point.tradeDate;
-  for (const historical of rangePoints) {
-    if (historical.close > peak) {
-      peak = historical.close;
-      peakDate = historical.tradeDate;
-    }
-  }
+  const peak = rangePeak?.peak ?? 0;
+  const peakDate = rangePeak?.peakDate ?? point.tradeDate;
   // 缩放和平移只改变可见点，不改变所选时间范围的收益基准。
   const base = rangePoints[0]?.close ?? point.close;
   const cumulative = base === 0 ? 0 : (point.close / base - 1) * 100;
@@ -932,45 +911,6 @@ function PeNote({ stats }: { stats: PeHoverStats }) {
   );
 }
 
-/** 右轴市盈率。缺值的日子断开，避免把空档连成斜线。 */
-function peOverlay(
-  rows: IndexClosePoint[],
-  xAt: (index: number) => number,
-  top: number,
-  innerH: number,
-): { line: string; ticks: GeomTick[] } {
-  const values = rows.flatMap((row) => (row.peTtm == null ? [] : [row.peTtm]));
-  if (values.length === 0) return { line: "", ticks: [] };
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const pad = Math.max((max - min) * 0.08, 0.4);
-  const y0 = Math.max(0, min - pad);
-  const y1 = max + pad;
-  const yAt = (value: number) =>
-    top + (1 - (value - y0) / (y1 - y0 || 1)) * innerH;
-  let line = "";
-  let drawing = false;
-  rows.forEach((row, index) => {
-    if (row.peTtm == null) {
-      drawing = false;
-      return;
-    }
-    line += `${drawing ? "L" : "M"}${xAt(index).toFixed(2)} ${yAt(row.peTtm).toFixed(2)} `;
-    drawing = true;
-  });
-  const ticks = ticksOf(y0, y1).map((value) => ({
-    value,
-    y: yAt(value),
-    label: peTickLabel(value),
-  }));
-  return { line: line.trim(), ticks };
-}
-
-function peTickLabel(value: number): string {
-  const rounded = Math.round(value * 10) / 10;
-  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
-}
-
 function BuyNote({ note }: { note: BuyPointNote }) {
   return (
     <div className="tip-buy-note">
@@ -993,279 +933,4 @@ function Pct({ value }: { value: number }) {
       className={kind}
     >{`${value > 0 ? "+" : ""}${value.toFixed(2)}%`}</span>
   );
-}
-
-type GeomTick = { value: number; y: number; label: string };
-
-function buildGeom(
-  rows: IndexClosePoint[],
-  code: string,
-  marks: EtfTradeMark[],
-  size: { width: number; height: number },
-  options: {
-    fromZero: boolean;
-    extras: number[];
-    digits: number;
-    level: number | null;
-    showNow: boolean;
-  },
-): Geom {
-  const empty: Geom = {
-    width: size.width,
-    height: size.height,
-    left: 0,
-    top: 0,
-    innerW: 0,
-    innerH: 0,
-    xs: [],
-    ys: [],
-    ticks: [] as GeomTick[],
-    years: [],
-    line: "",
-    area: "",
-    peLine: "",
-    peTicks: [] as GeomTick[],
-    levelY: null,
-    now: null,
-    marks: [],
-  };
-  if (size.width < 40 || size.height < 40 || rows.length === 0) return empty;
-
-  const hasPe = rows.some((row) => row.peTtm != null);
-  const left = options.digits > 2 ? 48 : 52;
-  // 右轴留白只看数据有没有市盈率：开关图例不改变绘图区宽度，杜绝整图横向跳位。
-  const right = hasPe ? 56 : PLOT_RIGHT;
-  const top = PLOT_TOP;
-  const bottom = PLOT_BOTTOM;
-  const innerW = size.width - left - right;
-  const innerH = size.height - top - bottom;
-  const [y0, y1] = plotDomain(rows, code, options.fromZero, options.extras);
-  const t0 = Date.parse(rows[0].tradeDate);
-  const t1 = Date.parse(rows[rows.length - 1].tradeDate);
-  const xAt = (index: number) =>
-    left + ((Date.parse(rows[index].tradeDate) - t0) / (t1 - t0 || 1)) * innerW;
-  const yAt = (value: number) =>
-    top + (1 - (value - y0) / (y1 - y0 || 1)) * innerH;
-
-  const ticks = ticksOf(y0, y1).map((value) => ({
-    value,
-    y: yAt(value),
-    label: axisLabel(value, code, rows, options.digits, options.fromZero, y1),
-  }));
-  const years: Array<{ x: number; year: string }> = [];
-  let lastX = -999;
-  let lastYear = "";
-  rows.forEach((row, index) => {
-    const year = row.tradeDate.slice(0, 4);
-    if (year === lastYear) return;
-    const x = xAt(index);
-    // 年初挤在上一年旁边时，继续往后找，直到留出 46px 再落字。
-    if (index !== 0 && x - lastX < 46 && index !== rows.length - 1) return;
-    lastYear = year;
-    lastX = x;
-    years.push({ x, year });
-  });
-
-  const xs: number[] = [];
-  const ys: number[] = [];
-  let line = "";
-  rows.forEach((row, index) => {
-    const x = xAt(index);
-    const y = yAt(row.close);
-    xs.push(x);
-    ys.push(y);
-    line += `${index === 0 ? "M" : "L"}${x.toFixed(2)} ${y.toFixed(2)} `;
-  });
-  const baseY = (top + innerH).toFixed(2);
-  const area = `${line.trim()} L${(xs[xs.length - 1] ?? left).toFixed(2)} ${baseY} L${(xs[0] ?? left).toFixed(2)} ${baseY} Z`;
-
-  const placed = snapTrades(rows, marks);
-  const places: Geom["marks"] = [];
-  placed.forEach((mark, date) => {
-    const index = rows.findIndex((row) => row.tradeDate === date);
-    if (index < 0) return;
-    places.push({
-      x: xAt(index),
-      y: yAt(rows[index].close),
-      side: mark.side,
-      price: mark.price,
-      date,
-      index,
-      note: buyPointNote(marks, mark.tradeDate),
-    });
-  });
-
-  const levelY = options.level == null ? null : yAt(options.level);
-  // 市盈率几何始终计算（有数据时），图例开关只影响渲染层 opacity。
-  const pe = peOverlay(rows, xAt, top, innerH);
-  const lastRow = rows[rows.length - 1];
-  const nowY = yAt(lastRow.close);
-  const now = options.showNow
-    ? {
-        x: xAt(rows.length - 1),
-        y: nowY,
-        tagY: Math.max(top + 10, Math.min(top + innerH - 10, nowY)),
-        label: lastRow.close.toLocaleString("zh-CN", {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        }),
-      }
-    : null;
-  return {
-    width: size.width,
-    height: size.height,
-    left,
-    top,
-    innerW,
-    innerH,
-    xs,
-    ys,
-    ticks,
-    years,
-    line,
-    area,
-    peLine: pe.line,
-    peTicks: pe.ticks,
-    levelY,
-    now,
-    marks: places,
-  };
-}
-
-/** 纵轴。有记录以来从 0 起；其余时间贴着可见价格。美元兑人民币仍从 6 起。 */
-function plotDomain(
-  rows: IndexClosePoint[],
-  code: string,
-  fromZero: boolean,
-  extras: number[],
-): [number, number] {
-  if (code === "USDCNH.OTH") return domainOf(rows, code);
-  const values = [...rows.map((row) => row.close), ...extras];
-  const max = Math.max(...values);
-  const min = Math.min(...values);
-  if (fromZero) return [0, axisTop(max)];
-  const pad = Math.max((max - min) * 0.1, max * 0.02);
-  return [Math.max(0, min - pad), max + pad];
-}
-
-/** 刻度文字。指数用整数，价格用两位小数；从 0 起且上沿过 3000 时用 K。 */
-function axisLabel(
-  value: number,
-  code: string,
-  rows: IndexClosePoint[],
-  digits: number,
-  fromZero: boolean,
-  max: number,
-): string {
-  if (code === "USDCNH.OTH") return labelOf(value, code, rows);
-  if (digits > 2) return value.toFixed(2);
-  if (fromZero && max >= 3000) return labelOf(value, code, rows);
-  return Math.round(value).toLocaleString("zh-CN");
-}
-
-function isIndexLike(code: string, rows: IndexClosePoint[]): boolean {
-  if (code.includes(".OTH")) return true;
-  const peak = rows.reduce((max, row) => Math.max(max, row.close), 0);
-  return peak >= 100;
-}
-
-/** 纵轴范围。美元兑人民币从 6 起，避免汇率被压在从 0 起的指数轴顶端。 */
-export function domainOf(
-  rows: IndexClosePoint[],
-  code: string,
-): [number, number] {
-  const max = rows.reduce((peak, row) => Math.max(peak, row.close), 0);
-  if (code === "USDCNH.OTH") return [6, Math.max(axisTop(max), 7)];
-  if (isIndexLike(code, rows)) return [0, axisTop(max)];
-  const min = rows.reduce((floor, row) => Math.min(floor, row.close), max);
-  const pad = Math.max((max - min) * 0.08, max * 0.01);
-  return [Math.max(0, min - pad), max + pad];
-}
-
-function axisTop(max: number): number {
-  const rough = Math.max(max / 4, 1);
-  const mag = 10 ** Math.floor(Math.log10(rough));
-  const err = rough / mag;
-  const step =
-    (err <= 1 ? 1 : err <= 2 ? 2 : err <= 2.5 ? 2.5 : err <= 5 ? 5 : 10) * mag;
-  return Math.max(step, Math.ceil(max / step) * step);
-}
-
-function ticksOf(min: number, max: number): number[] {
-  const rough = (max - min) / 4;
-  const mag = 10 ** Math.floor(Math.log10(Math.max(rough, 1e-6)));
-  const err = rough / mag;
-  const step =
-    (err <= 1 ? 1 : err <= 2 ? 2 : err <= 2.5 ? 2.5 : err <= 5 ? 5 : 10) * mag;
-  const start = Math.ceil((min - 1e-9) / step) * step;
-  const ticks: number[] = [];
-  for (let value = start; value <= max + step * 0.001; value += step)
-    ticks.push(Number(value.toFixed(6)));
-  return ticks;
-}
-
-/** 纵轴刻度文字。汇率保留两位小数，指数仍取整。 */
-export function labelOf(
-  value: number,
-  code: string,
-  rows: IndexClosePoint[],
-): string {
-  if (code === "USDCNH.OTH" || !isIndexLike(code, rows))
-    return value.toFixed(2);
-  if (value === 0) return "0";
-  if (value >= 1000 && value % 1000 === 0) return `${value / 1000}K`;
-  if (value >= 1000) return `${(value / 1000).toFixed(1).replace(/\.0$/, "")}K`;
-  return String(Math.round(value));
-}
-
-function snapTrades(
-  rows: IndexClosePoint[],
-  marks: EtfTradeMark[],
-): Map<string, EtfTradeMark> {
-  const dates = rows.map((row) => row.tradeDate);
-  const placed = new Map<string, EtfTradeMark>();
-  const pending: EtfTradeMark[] = [];
-  marks.forEach((mark) => {
-    if (dates.includes(mark.tradeDate)) placed.set(mark.tradeDate, mark);
-    else pending.push(mark);
-  });
-  pending.forEach((mark) => {
-    const target = Date.parse(`${mark.tradeDate}T00:00:00Z`);
-    let best: string | null = null;
-    let gap = 5;
-    dates.forEach((date) => {
-      if (placed.has(date)) return;
-      const days =
-        Math.abs(Date.parse(`${date}T00:00:00Z`) - target) / 86400000;
-      if (days < gap) {
-        best = date;
-        gap = days;
-      }
-    });
-    if (best) placed.set(best, mark);
-  });
-  return placed;
-}
-
-function nearestIndex(xs: number[], x: number): number {
-  let lo = 0;
-  let hi = xs.length - 1;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (xs[mid] < x) lo = mid + 1;
-    else hi = mid;
-  }
-  if (lo > 0 && Math.abs(xs[lo - 1] - x) < Math.abs(xs[lo] - x)) return lo - 1;
-  return lo;
-}
-
-function fmtClose(value: number, digits: number): string {
-  return value.toLocaleString("en-US", {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  });
-}
-
-function slashDate(value: string): string {
-  return value.replaceAll("-", "/");
 }

@@ -1,7 +1,11 @@
-import type { EtfTradeMark } from '@/lib/index-levels/media-etf-trades';
+import {
+  toTradeMarks,
+  type EtfTradeMark,
+  type TradeTupleRow,
+} from '@/lib/index-levels/trade-marks';
 
 /** 长赢发车记录。图上写明买入或卖出，价格是交易时净值。 */
-const MEDIA_LINK_ROWS: Array<[string, number, 'buy' | 'sell']> = [
+const MEDIA_LINK_ROWS: TradeTupleRow[] = [
   ['2018-01-19', 0.9959, 'buy'],
   ['2018-05-15', 0.9344, 'buy'],
   ['2018-07-16', 0.8029, 'buy'],
@@ -19,8 +23,4 @@ const MEDIA_LINK_ROWS: Array<[string, number, 'buy' | 'sell']> = [
 ];
 
 /** 004752 广发中证传媒 ETF 联接 A 的发车买卖点。 */
-export const MEDIA_LINK_TRADES: EtfTradeMark[] = MEDIA_LINK_ROWS.map(([tradeDate, price, side]) => ({
-  tradeDate,
-  price,
-  side,
-}));
+export const MEDIA_LINK_TRADES: EtfTradeMark[] = toTradeMarks(MEDIA_LINK_ROWS);
