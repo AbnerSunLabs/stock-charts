@@ -1,0 +1,23 @@
+.cursor/rules/dual-repo-branch-sync.mdc
+  s_9353f15f7ea30b::t_354bbebb23be05 28
+AGENTS.md
+  s_9353f15f7ea30b::t_8957a05883c7c0 141
+CLAUDE.md
+  s_9353f15f7ea30b::t_c347d95b86a061 58,62,64,66-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "73d241c213820a571bddc196b08ceab8b034de92",
+  "prompts": {},
+  "sessions": {
+    "s_9353f15f7ea30b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_9353f15f7ea30b",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
