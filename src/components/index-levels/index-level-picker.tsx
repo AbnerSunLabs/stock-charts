@@ -47,6 +47,7 @@ export function IndexLevelPicker({
     // 菜单还不存在，querySelector 落空会让方向键失灵）
     if (!open || !menuMounted) return undefined;
     const root = rootRef.current;
+    const trigger = triggerRef.current;
     const onPointer = (event: MouseEvent) => {
       if (!root?.contains(event.target as Node)) setOpen(false);
     };
@@ -54,7 +55,7 @@ export function IndexLevelPicker({
       if (event.key !== 'Escape') return;
       setOpen(false);
       // 键盘收起时把焦点还给触发按钮，避免焦点落在即将卸载的菜单上。
-      triggerRef.current?.focus();
+      trigger?.focus();
     };
     document.addEventListener('mousedown', onPointer);
     document.addEventListener('keydown', onKey);
@@ -65,7 +66,7 @@ export function IndexLevelPicker({
       // 关闭即把焦点移出退场中的菜单：Safari 点按不可聚焦区域不移动焦点，
       // 外点关闭时焦点会一直残留在即将卸载的选项上
       if (root?.contains(document.activeElement)) {
-        triggerRef.current?.focus();
+        trigger?.focus();
       }
     };
   }, [open, menuMounted]);

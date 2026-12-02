@@ -7,7 +7,9 @@ import { DEFAULT_GRID_PARAMS } from '@/types/grid';
 type QueryResult = { data: unknown; error: { code?: string; message: string } | null };
 
 function createQueryBuilder(result: QueryResult) {
-  const builder: Record<string, jest.Mock> = {};
+  const builder: Record<string, jest.Mock> & {
+    then?: typeof Promise.prototype.then;
+  } = {};
   const methods = [
     'select',
     'eq',
@@ -24,10 +26,8 @@ function createQueryBuilder(result: QueryResult) {
   }
 
   // thenable：await 链式调用时落到结果
-  (builder as { then: typeof Promise.prototype.then }).then = (
-    onfulfilled,
-    onrejected
-  ) => Promise.resolve(result).then(onfulfilled, onrejected);
+  builder.then = (onfulfilled, onrejected) =>
+    Promise.resolve(result).then(onfulfilled, onrejected);
 
   return builder;
 }

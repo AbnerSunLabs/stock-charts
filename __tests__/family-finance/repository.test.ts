@@ -21,8 +21,8 @@ function createPolicyClient() {
   const single = jest.fn().mockResolvedValue({ data: row, error: null });
   const select = jest.fn(() => ({ single }));
   const eq = jest.fn(() => ({ select }));
-  const update = jest.fn(() => ({ eq }));
-  const insert = jest.fn(() => ({ select }));
+  const update = jest.fn((_payload: Record<string, unknown>) => ({ eq }));
+  const insert = jest.fn((_payload: Record<string, unknown>) => ({ select }));
   const client = {
     auth: {
       getUser: jest.fn().mockResolvedValue({
