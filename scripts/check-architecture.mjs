@@ -181,6 +181,15 @@ export function runArchitectureAudit() {
           );
         }
       }
+      // 仓储层不得反向依赖业务域编排模块（仅可依赖 market/types/通用解析与自身）
+      if (
+        from.startsWith('src/lib/supabase/') &&
+        to.startsWith('src/lib/index-levels/')
+      ) {
+        errors.push(
+          `[domain-boundary] 禁止 supabase 仓储反向依赖 index-levels: ${from} -> ${to}`
+        );
+      }
     }
   }
 

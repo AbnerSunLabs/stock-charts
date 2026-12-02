@@ -13,6 +13,11 @@ import {
   parseSavedGridStrategy,
 } from '@/lib/grid/grid-strategy-storage';
 import { normalizeGridStrategySymbol } from '@/lib/grid/grid-strategy-trade-parse';
+import {
+  mapPostgrestError as mapSharedPostgrestError,
+  requireAuthenticatedUserId,
+  type PostgrestLikeError,
+} from '@/lib/supabase/repository-helpers';
 
 /** 「策略不存在或无权访问」的错误标记：调用方据此区分「确定已失效」和临时失败 */
 export const GRID_STRATEGY_NOT_FOUND_CODE = 'GRID_STRATEGY_NOT_FOUND';
@@ -38,31 +43,12 @@ function createNotFoundError(): GridStrategyNotFoundError {
   return error;
 }
 
-function mapPostgrestError(error: {
-  code?: string;
-  message: string;
-  details?: string;
-  hint?: string;
-}): Error {
-  // 保留原始错误便于本地排查（不展示给用户）
-  console.error('[grid_strategies]', error.code, error.message, error.details, error.hint);
-
-  if (error.code === '23505') {
-    return new Error('已有同名策略，请更换名称');
-  }
-  if (error.code === '42501') {
-    return new Error('没有权限访问该策略');
-  }
-  // 表未创建 / schema cache 未刷新
-  if (
-    error.code === '42P01' ||
-    error.code === 'PGRST205' ||
-    /relation .* does not exist/i.test(error.message) ||
-    /could not find the table/i.test(error.message)
-  ) {
-    return new Error('策略保存表尚未就绪，请先应用数据库 migration 后重试');
-  }
-  return new Error('操作失败，请稍后重试');
+function mapPostgrestError(error: PostgrestLikeError): Error {
+  return mapSharedPostgrestError('grid_strategies', error, {
+    duplicate: '已有同名策略，请更换名称',
+    forbidden: '没有权限访问该策略',
+    missingTable: '策略保存表尚未就绪，请先应用数据库 migration 后重试',
+  });
 }
 
 /**
@@ -71,12 +57,8 @@ function mapPostgrestError(error: {
 export class GridStrategyRepository {
   constructor(private readonly client: SupabaseClient) {}
 
-  private async requireUserId(): Promise<string> {
-    const { data, error } = await this.client.auth.getUser();
-    if (error || !data.user) {
-      throw new Error('登录状态已失效，请重新登录');
-    }
-    return data.user.id;
+  private requireUserId(): Promise<string> {
+    return requireAuthenticatedUserId(this.client);
   }
 
   /** 列出当前用户完整策略（看板用，含 JSONB） */

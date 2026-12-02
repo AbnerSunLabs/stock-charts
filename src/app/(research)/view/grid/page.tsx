@@ -31,7 +31,7 @@ import {
 } from '@/lib/grid/grid-strategy-workflow';
 import { describeError } from '@/lib/describe-error';
 import { formatGridAmount, formatGridPrice } from '@/lib/grid/format-grid-amount';
-import { extractEtfCode } from '@/lib/grid/grid-board-close-quote';
+import { extractEtfCode } from '@/lib/market/market-primitives';
 import {
   computeOpenPositionQuote,
   computeStrategyTradeStats,

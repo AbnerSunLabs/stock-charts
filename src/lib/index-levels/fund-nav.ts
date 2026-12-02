@@ -1,12 +1,18 @@
 import type { IndexClosePoint } from '@/lib/index-levels/close-series';
 
-/** 天天基金单位净值脚本。只读，不写入共享行情表。 */
-const FUND_NAV_SCRIPTS: Record<string, string> = {
-  '004752': 'https://fund.eastmoney.com/pingzhongdata/004752.js',
-  '502010': 'https://fund.eastmoney.com/pingzhongdata/502010.js',
-  '022424': 'https://fund.eastmoney.com/pingzhongdata/022424.js',
-  '162412': 'https://fund.eastmoney.com/pingzhongdata/162412.js',
-};
+/** 站内跟踪并由定时任务落库的场外基金代码唯一权威清单。 */
+export const TRACKED_FUND_CODES = ['004752', '502010', '022424', '162412'] as const;
+
+/** 已由定时任务落库的场外基金集合。 */
+export const STORED_FUND_CODES: ReadonlySet<string> = new Set(TRACKED_FUND_CODES);
+
+/** 天天基金单位净值脚本（由权威代码清单派生，只读，不写入共享行情表）。 */
+const FUND_NAV_SCRIPTS: Readonly<Record<string, string>> = Object.fromEntries(
+  TRACKED_FUND_CODES.map(code => [
+    code,
+    `https://fund.eastmoney.com/pingzhongdata/${code}.js`,
+  ])
+);
 
 const SHANGHAI_DATE = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Shanghai',

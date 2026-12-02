@@ -1,11 +1,7 @@
-/** 点位跟踪折线用的已收盘序列。 */
+import type { MarketClosePoint } from "@/lib/market/market-primitives";
 
-export interface IndexClosePoint {
-  tradeDate: string;
-  close: number;
-  /** 当日滚动市盈率。没有估值的日子不带这个字段。 */
-  peTtm?: number;
-}
+/** 点位跟踪折线用的已收盘序列（与跨仓共享行情点位同源）。 */
+export type IndexClosePoint = MarketClosePoint;
 
 export type CloseSpan = "all" | "10" | "5";
 

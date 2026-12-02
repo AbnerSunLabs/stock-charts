@@ -47,7 +47,7 @@ import {
 } from "@/lib/index-levels/position";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { fetchEtfCloseSeries } from "@/lib/supabase/etf-daily-repository";
-import { loadChartFundNav } from "@/lib/supabase/fund-nav-repository";
+import { loadChartFundNav } from "@/lib/index-levels/fund-nav-loader";
 import {
   fetchIndexCloseSeries,
   type IndexLatestClose,

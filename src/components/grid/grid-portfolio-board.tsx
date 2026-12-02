@@ -2,7 +2,7 @@
 
 import { GridPortfolioCard, toPortfolioCardView } from '@/components/grid/grid-portfolio-card';
 import { formatGridAmount, formatSignedGridAmount } from '@/lib/grid/format-grid-amount';
-import { extractEtfCode } from '@/lib/grid/grid-board-close-quote';
+import { extractEtfCode } from '@/lib/market/market-primitives';
 import { MOTION, isReducedMotion } from '@/lib/motion';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { fetchLatestEtfCloses, type EtfLatestClose } from '@/lib/supabase/etf-daily-repository';

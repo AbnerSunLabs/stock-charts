@@ -13,7 +13,6 @@ import {
 import {
   buildBoardQuoteLevels,
   describeBoardDistance,
-  extractEtfCode,
   formatCloseMonthDay,
   pickLatestAwaitingSellPrice,
   pickNearestUnboughtBuyPrice,

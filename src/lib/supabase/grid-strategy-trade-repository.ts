@@ -8,36 +8,18 @@ import {
   parseGridStrategyTrade,
 } from '@/lib/grid/grid-strategy-trade-parse';
 import { assertSellWithinOpenQty } from '@/lib/grid/grid-strategy-trade-stats';
+import {
+  mapPostgrestError as mapSharedPostgrestError,
+  requireAuthenticatedUserId,
+  type PostgrestLikeError,
+} from '@/lib/supabase/repository-helpers';
 
-function mapPostgrestError(error: {
-  code?: string;
-  message: string;
-  details?: string;
-  hint?: string;
-}): Error {
-  console.error(
-    '[grid_strategy_trades]',
-    error.code,
-    error.message,
-    error.details,
-    error.hint
-  );
-
-  if (error.code === '42501') {
-    return new Error('没有权限访问该流水');
-  }
-  if (
-    error.code === '42P01' ||
-    error.code === 'PGRST205' ||
-    /relation .* does not exist/i.test(error.message) ||
-    /could not find the table/i.test(error.message)
-  ) {
-    return new Error('成交流水表尚未就绪，请先应用数据库 migration 后重试');
-  }
-  if (error.code === '23503') {
-    return new Error('策略不存在或无权访问');
-  }
-  return new Error('操作失败，请稍后重试');
+function mapPostgrestError(error: PostgrestLikeError): Error {
+  return mapSharedPostgrestError('grid_strategy_trades', error, {
+    forbidden: '没有权限访问该流水',
+    missingTable: '成交流水表尚未就绪，请先应用数据库 migration 后重试',
+    foreignKey: '策略不存在或无权访问',
+  });
 }
 
 /**
@@ -46,12 +28,8 @@ function mapPostgrestError(error: {
 export class GridStrategyTradeRepository {
   constructor(private readonly client: SupabaseClient) {}
 
-  private async requireUserId(): Promise<string> {
-    const { data, error } = await this.client.auth.getUser();
-    if (error || !data.user) {
-      throw new Error('登录状态已失效，请重新登录');
-    }
-    return data.user.id;
+  private requireUserId(): Promise<string> {
+    return requireAuthenticatedUserId(this.client);
   }
 
   /** 列出当前用户全部流水（可选按策略过滤） */

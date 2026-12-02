@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { GridPortfolioCard, toPortfolioCardView, type PortfolioCardView } from '@/components/grid/grid-portfolio-card';
-import { extractEtfCode } from '@/lib/grid/grid-board-close-quote';
+import { extractEtfCode } from '@/lib/market/market-primitives';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { fetchLatestEtfCloses } from '@/lib/supabase/etf-daily-repository';
 import type { TrackingEtf } from '@/lib/supabase/etf-pool-repository';

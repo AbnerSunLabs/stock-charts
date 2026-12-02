@@ -1,6 +1,9 @@
 import { formatGridPrice } from '@/lib/grid/format-grid-amount';
 import { getLevelExecuteState } from '@/lib/grid/grid-strategy-trade-stats';
+import { extractEtfCode } from '@/lib/market/market-primitives';
 import type { GridStrategyTrade } from '@/types/grid-strategy-trade';
+
+export { extractEtfCode };
 
 /** 看板对比用的一档计划价与持仓态 */
 export interface BoardQuoteLevel {
@@ -11,14 +14,6 @@ export interface BoardQuoteLevel {
 }
 
 export type CloseDistanceKind = 'down' | 'up' | 'flat';
-
-/**
- * 策略标的转 etf_daily 代码：开头 6 位数字。
- */
-export function extractEtfCode(symbol: string): string | null {
-  const match = symbol.trim().match(/^(\d{6})/);
-  return match ? match[1] : null;
-}
 
 /**
  * 交易日 YYYY-MM-DD → 卡片用 MM-DD。

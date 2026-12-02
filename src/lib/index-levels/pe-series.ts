@@ -1,14 +1,12 @@
 import type { IndexClosePoint } from "@/lib/index-levels/close-series";
+import { isValidPeTtm } from "@/lib/market/market-primitives";
+
+export { isValidPeTtm };
 
 /** 某一天的滚动市盈率（PE-TTM）。 */
 export interface PePoint {
   tradeDate: string;
   peTtm: number;
-}
-
-/** 官网的非正数占位不能参与估值曲线和统计，库内数据也遵守同一规则。 */
-export function isValidPeTtm(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value) && value > 0;
 }
 
 /** 悬停日相对当时已有序列的分位、均值和偏离。 */

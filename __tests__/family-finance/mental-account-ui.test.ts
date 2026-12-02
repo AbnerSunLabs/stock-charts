@@ -9,10 +9,15 @@ describe('mental account priority UI contracts', () => {
       join(root, 'src/components/family/family-mental-accounts-panel.tsx'),
       'utf8'
     );
-    const repo = readFileSync(
-      join(root, 'src/lib/supabase/family-finance-repository.ts'),
-      'utf8'
-    );
+    const repo =
+      readFileSync(
+        join(root, 'src/lib/supabase/family-finance/mental-accounts.ts'),
+        'utf8'
+      ) +
+      readFileSync(
+        join(root, 'src/lib/supabase/family-finance/mappers.ts'),
+        'utf8'
+      );
     const chart = readFileSync(
       join(root, 'src/components/family/family-mental-goals-bar-chart.tsx'),
       'utf8'
