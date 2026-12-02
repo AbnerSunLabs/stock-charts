@@ -1,6 +1,7 @@
 'use client';
 
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
+import { describeError } from '@/lib/describe-error';
 import { GridStrategyTradeRepository } from '@/lib/supabase/grid-strategy-trade-repository';
 import type {
   GridStrategyTrade,
@@ -76,7 +77,7 @@ export function useGridStrategyTrades(options: UseGridStrategyTradesOptions) {
     } catch (e) {
       if (epoch !== epochRef.current) return;
       // 刷新失败保留上次数据：把"读失败"误当"无流水"会让人误判持仓与收益
-      setError(e instanceof Error ? e.message : '加载流水失败');
+      setError(describeError(e, '加载流水失败'));
     } finally {
       if (epoch === epochRef.current) setLoading(false);
     }

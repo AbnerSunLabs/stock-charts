@@ -1,4 +1,12 @@
-import type { IndexEssay } from '@/lib/index-levels/index-essays';
+/** 没有判断点位时，贴在指数图右侧的原文。按时间从新到旧。 */
+export interface IndexEssay {
+  id: string;
+  date: string;
+  postId: number;
+  paragraphs: string[];
+  /** 摘录范围说明，不是原文。 */
+  note?: string;
+}
 
 /** 中证A500：且慢里和估值、仓位、买卖节奏有关的原文。对照性的一句不单列。 */
 export const A500_ESSAYS: IndexEssay[] = [

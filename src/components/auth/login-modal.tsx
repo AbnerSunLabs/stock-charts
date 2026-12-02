@@ -50,7 +50,7 @@ export function LoginModal({
       // 成功时会整页跳转，无需关 Modal
     } catch (e) {
       // 文案规范：出错给下一步动作
-      message.error(e instanceof Error ? e.message : '登录失败，请重试');
+      message.error(describeError(e, '登录失败，请重试'));
       setLoading(false);
     }
   };

@@ -1,11 +1,9 @@
 import type { Metadata, Viewport } from 'next';
 import { AntdProvider } from '@/components/app-shell/antd-provider';
+import { getAppBaseUrl } from '@/lib/config/env';
 import './globals.css';
 
-const baseUrl =
-  process.env.NEXT_PUBLIC_APP_URL ||
-  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null) ||
-  'http://localhost:3000';
+const baseUrl = getAppBaseUrl();
 
 export const viewport: Viewport = {
   width: 'device-width',

@@ -1,5 +1,4 @@
-import type { GridParams } from '@/types/grid';
-import type { GridRunResult } from '@/lib/grid-run-calculation';
+import type { GridParams, GridRunResult } from '@/types/grid';
 
 /** 当前持久化 schema 版本（与 DB CHECK 对齐） */
 export const GRID_STRATEGY_SCHEMA_VERSION = 1 as const;

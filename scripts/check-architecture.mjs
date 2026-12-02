@@ -19,22 +19,11 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const SRC_DIR = path.join(ROOT, 'src');
 
-// 渐进收紧基线（随各批次迁移归零，禁止新增条目）
+// 渐进收紧基线（Batch 1 后循环依赖、跨层违规与 process.env 散落均已清零）
 const BASELINE_ALLOWLIST = {
-  cycles: new Set([
-    'src/lib/index-levels/index-essays.ts -> src/lib/index-levels/a500-essays.ts -> src/lib/index-levels/index-essays.ts',
-  ]),
-  layerViolations: new Set([
-    'src/components/index-levels/index-strategy-cards.tsx -> src/app/(research)/view/grid/grid.css',
-    'src/types/grid-strategy-storage.ts -> src/lib/grid-run-calculation.ts',
-  ]),
-  envAccessFiles: new Set([
-    'src/app/api/index-levels/pe/route.ts',
-    'src/app/auth/callback/route.ts',
-    'src/app/layout.tsx',
-    'src/lib/supabase/client.ts',
-    'src/lib/supabase/server.ts',
-  ]),
+  cycles: new Set(),
+  layerViolations: new Set(),
+  envAccessFiles: new Set(),
   allowLegacyUtilsDir: true,
 };
 

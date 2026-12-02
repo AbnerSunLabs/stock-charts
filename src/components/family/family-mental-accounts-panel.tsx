@@ -19,6 +19,7 @@ import {
   Tooltip,
 } from 'antd';
 import dayjs, { type Dayjs } from '@/lib/antd-dayjs';
+import { describeError } from '@/lib/describe-error';
 import type { FamilyFinanceRepository } from '@/lib/supabase/family-finance-repository';
 import {
   aggregateMentalGoalsByPriority,
@@ -192,7 +193,7 @@ export function FamilyMentalAccountsPanel({
       setOpen(false);
       await onChanged();
     } catch (e) {
-      message.error(e instanceof Error ? e.message : '保存失败');
+      message.error(describeError(e, '保存失败，请稍后重试'));
       throw e;
     } finally {
       savingRef.current = false;

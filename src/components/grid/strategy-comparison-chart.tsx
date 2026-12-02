@@ -6,7 +6,7 @@
 
 import { TOOLTIP_Z_INDEX } from '@/components/shared/help-tooltip';
 import { formatGridAmount } from '@/lib/grid/format-grid-amount';
-import { MOTION } from '@/lib/motion';
+import { MOTION } from '@/lib/motion-tokens';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import {
   buildStrategyComparisonData,

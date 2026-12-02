@@ -4,6 +4,7 @@ import '@/lib/antd-dayjs';
 import { App, ConfigProvider } from 'antd';
 
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
+import { getAntdMotionTokens } from '@/lib/motion-tokens';
 
 interface GridAntdProviderProps {
   children: React.ReactNode;
@@ -20,12 +21,7 @@ export function GridAntdProvider({ children }: GridAntdProviderProps) {
     <ConfigProvider
       theme={{
         token: {
-          // 与 globals.css 的 --motion-duration-micro/small/medium（120/180/240ms）严格同值
-          motionDurationFast: reducedMotion ? '0s' : '0.12s',
-          motionDurationMid: reducedMotion ? '0s' : '0.18s',
-          motionDurationSlow: reducedMotion ? '0s' : '0.24s',
-          motionEaseOut: 'cubic-bezier(0.22, 1, 0.36, 1)',
-          motionEaseInOut: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
+          ...getAntdMotionTokens(reducedMotion),
           borderRadius: 12,
           colorPrimary: '#0052ff',
           colorPrimaryHover: '#003ecc',
@@ -36,7 +32,7 @@ export function GridAntdProvider({ children }: GridAntdProviderProps) {
           colorBgContainer: '#ffffff',
           zIndexPopupBase: 10000,
           colorBgSpotlight: '#ffffff',
-          colorTextLightSolid: '#ffffff',
+          colorTextLightSolid: '#0a0b0d',
           fontFamily:
             '-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif',
         },

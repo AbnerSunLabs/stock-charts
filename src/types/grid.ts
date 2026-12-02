@@ -1,4 +1,29 @@
-import type { GridBudgetMode, StressTestV2 } from '@/types/grid-v2';
+import type {
+  AggregatedGridRow,
+  GridBudgetMode,
+  GridLeg,
+  GridStrategyState,
+  StrategyWarning,
+  StressTestV2,
+} from '@/types/grid-v2';
+
+export interface GridRunOptions {
+  dynamicGridEnabled: boolean;
+  dynamicGridMode: 'stable' | 'aggressive';
+  currentPrice?: number;
+}
+
+export interface GridRunResult {
+  gridData: GridRow[];
+  stressTest: StressTest | null;
+  legs: GridLeg[];
+  aggregatedRows: AggregatedGridRow[];
+  amountPerGrid: number;
+  warnings: StrategyWarning[];
+  state: GridStrategyState | null;
+  /** 计算后硬错误（如 E13 无有效档位） */
+  calculationErrors: string[];
+}
 
 export type GridType = '小网' | '中网' | '大网';
 

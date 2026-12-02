@@ -1,14 +1,7 @@
-import { A500_ESSAYS } from '@/lib/index-levels/a500-essays';
+import { A500_ESSAYS, type IndexEssay } from '@/lib/index-levels/a500-essays';
+import { quoteUrl } from '@/lib/index-levels/catalog';
 
-/** 没有判断点位时，贴在指数图右侧的原文。按时间从新到旧。 */
-export interface IndexEssay {
-  id: string;
-  date: string;
-  postId: number;
-  paragraphs: string[];
-  /** 摘录范围说明，不是原文。 */
-  note?: string;
-}
+export type { IndexEssay };
 
 const INDEX_ESSAYS: Record<string, IndexEssay[]> = {
   '000510.SH': A500_ESSAYS,
@@ -19,6 +12,7 @@ export function essaysForIndex(code: string): IndexEssay[] {
   return INDEX_ESSAYS[code] ?? [];
 }
 
+/** 随笔原文链接，复用且慢帖统一构造器。 */
 export function essayHref(postId: number): string {
-  return `https://qieman.com/content/content-detail?postId=${postId}`;
+  return quoteUrl(postId);
 }

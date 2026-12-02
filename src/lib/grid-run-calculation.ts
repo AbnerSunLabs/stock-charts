@@ -1,30 +1,16 @@
-import type { GridParams } from '@/types/grid';
+import type {
+  GridParams,
+  GridRunOptions,
+  GridRunResult,
+} from '@/types/grid';
 import { calculateGridStrategyV2 } from '@/lib/grid/grid-strategy';
 import { adaptV2Result } from '@/lib/grid/legacy-adapter';
-import type { AggregatedGridRow, GridLeg, GridStrategyState, StrategyWarning } from '@/types/grid-v2';
 import {
   validateGeneratedLegs,
   type GridParamsValidation,
 } from '@/lib/grid-validate-params';
-import type { GridRow, StressTest } from '@/types/grid';
 
-export interface GridRunOptions {
-  dynamicGridEnabled: boolean;
-  dynamicGridMode: 'stable' | 'aggressive';
-  currentPrice?: number;
-}
-
-export interface GridRunResult {
-  gridData: GridRow[];
-  stressTest: StressTest | null;
-  legs: GridLeg[];
-  aggregatedRows: AggregatedGridRow[];
-  amountPerGrid: number;
-  warnings: StrategyWarning[];
-  state: GridStrategyState | null;
-  /** 计算后硬错误（如 E13 无有效档位） */
-  calculationErrors: string[];
-}
+export type { GridRunOptions, GridRunResult };
 
 /**
  * 执行网格计算：参数校验或计算后校验失败时返回空结果与明确错误。

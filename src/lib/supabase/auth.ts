@@ -61,13 +61,6 @@ export async function signOut(): Promise<void> {
   await supabase.auth.signOut();
 }
 
-/** 获取当前浏览器 session。 */
-export async function getBrowserSession(): Promise<Session | null> {
-  const supabase = createBrowserSupabaseClient();
-  const { data } = await supabase.auth.getSession();
-  return data.session;
-}
-
 /**
  * 调用白名单 RPC；fail-closed（错误/空 → false）。
  */

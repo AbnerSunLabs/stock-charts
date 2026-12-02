@@ -26,9 +26,9 @@
 
 | 批次 | 主题 | 状态 | Commit | 验证结果 |
 |---|---|---|---|---|
-| **Batch 0** | 治理文档、工具链卫生（幽灵依赖/ESLint/TS）与架构守卫脚手架 | `done` | committed | lint/typecheck/arch/test(384)/build 全绿 |
-| **Batch 1** | 消除循环依赖与跨层违规、收敛 Env/Auth/Error/Motion 基础设施 | `in_progress` | — | — |
-| **Batch 2** | Supabase 仓储层与行情数据层归一（深模块 + 拆分家庭财务仓储） | `pending` | — | — |
+| **Batch 0** | 治理文档、工具链卫生（幽灵依赖/ESLint/TS）与架构守卫脚手架 | `done` | `7555d35` | lint/typecheck/arch/test(384)/build 全绿 |
+| **Batch 1** | 消除循环依赖与跨层违规、收敛 Env/Auth/Error/Motion 基础设施 | `done` | committed | 环/跨层/env 全部清零；Family/Sunburst 首屏 JS -36kB；71 suites/388 tests 全绿 |
+| **Batch 2** | Supabase 仓储层与行情数据层归一（深模块 + 拆分家庭财务仓储） | `in_progress` | — | — |
 | **Batch 3** | Sunburst 域收口至 `src/lib/sunburst/` 并删除 `src/utils/` 平行目录 | `pending` | — | — |
 | **Batch 4** | Grid 领域模型归一、清理 legacy 冗余与迁移组件内纯逻辑 | `pending` | — | — |
 | **Batch 5** | Grid 页面与 Hook 状态所有权治理（拆分 1165 行 god page） | `pending` | — | — |

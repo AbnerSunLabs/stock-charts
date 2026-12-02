@@ -249,7 +249,8 @@ describe('useGridStrategyTrades 用户身份与在途请求', () => {
       await latest!.refresh();
     });
     expect(latest!.trades.map(t => t.id)).toEqual(['t1']);
-    expect(latest!.error).toBe('flaky');
+    // 纯英文底层报错走 describeError 收口为中文兜底，不直接透出给用户
+    expect(latest!.error).toBe('加载流水失败');
     expect(latest!.loading).toBe(false);
   });
 });

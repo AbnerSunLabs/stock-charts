@@ -13,7 +13,7 @@ import { calculatePositionTree, roundAmount } from '@/utils/calculate-position-t
 import {
   POSITION_CATEGORY_TREE,
 } from '@/utils/position-category-tree';
-import { isReducedMotion } from '@/lib/motion';
+import { isReducedMotion } from '@/lib/motion-tokens';
 
 /* 状态变化：按钮悬停/按压——只过渡颜色与 transform，按压走 press-scale token，
    时长曲线统一 micro 档，禁止 transition: all */

@@ -1,3 +1,4 @@
+import { isDevelopmentEnv } from "@/lib/config/env";
 import { INDEX_WATCHES } from "@/lib/index-levels/catalog";
 import { fetchCsindexPe } from "@/lib/index-levels/csindex-pe";
 import { asPePoints, csindexSymbol, type PePoint } from "@/lib/index-levels/pe-series";
@@ -29,7 +30,7 @@ export async function GET(request: Request): Promise<Response> {
     try {
       points = await fetchCsindexPe(code);
     } catch (error) {
-      if (process.env.NODE_ENV !== "development") throw error;
+      if (!isDevelopmentEnv()) throw error;
       points = await fetchDevelopmentFallback(code);
     }
     return Response.json(

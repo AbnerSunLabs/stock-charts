@@ -9,7 +9,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { MOTION, isReducedMotion } from '@/lib/motion';
+import { MOTION, isReducedMotion } from '@/lib/motion-tokens';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 
 /** G2 图表统一动画配置：入场 large（≤320ms）、更新 medium、退场比进场短。 */

@@ -20,6 +20,7 @@ import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { describeError } from '@/lib/describe-error';
 import { useKeyedInFlight } from '@/hooks/use-keyed-in-flight';
 import { FamilyFinanceRepository } from '@/lib/supabase/family-finance-repository';
+import { describeError } from '@/lib/describe-error';
 import {
   MEMBER_ROLE_LABELS,
   type FamilyBalanceSnapshot,
@@ -279,7 +280,7 @@ export function FamilyOverviewPage() {
             message.success('已添加成员');
             await reload();
           } catch (e) {
-            message.error(e instanceof Error ? e.message : '添加成员失败，请稍后重试');
+            message.error(describeError(e, '添加成员失败，请稍后重试'));
           } finally {
             setMemberSaving(false);
           }

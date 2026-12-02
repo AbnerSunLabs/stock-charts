@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
+import { describeError } from '@/lib/describe-error';
 import { GridStrategyRepository } from '@/lib/supabase/grid-strategy-repository';
 import type {
   GridStrategyMetadata,
@@ -131,7 +132,7 @@ export function useGridStrategyPersistence(
       setStrategies(rows);
     } catch (error) {
       if (!handleAuthError(error)) {
-        setListError(error instanceof Error ? error.message : '加载策略列表失败');
+        setListError(describeError(error, '加载策略列表失败'));
       }
     } finally {
       setListLoading(false);
@@ -178,11 +179,7 @@ export function useGridStrategyPersistence(
             } catch (listError) {
               if (!cancelled) {
                 if (!handleAuthError(listError)) {
-                  setListError(
-                    listError instanceof Error
-                      ? listError.message
-                      : '加载策略列表失败'
-                  );
+                  setListError(describeError(listError, '加载策略列表失败'));
                 }
               }
             }

@@ -1,5 +1,6 @@
 import { createBrowserClient } from '@supabase/ssr';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { requireSupabasePublicConfig } from '@/lib/config/env';
 
 let browserClient: SupabaseClient | null = null;
 
@@ -23,12 +24,7 @@ export function createBrowserSupabaseClient(): SupabaseClient {
 
   if (browserClient) return browserClient;
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) {
-    throw new Error('缺少 NEXT_PUBLIC_SUPABASE_URL 或 NEXT_PUBLIC_SUPABASE_ANON_KEY');
-  }
-
+  const { url, anonKey } = requireSupabasePublicConfig();
   browserClient = createBrowserClient(url, anonKey);
   return browserClient;
 }

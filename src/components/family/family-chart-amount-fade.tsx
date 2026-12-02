@@ -5,7 +5,7 @@ import {
   FamilyAmountVisibilityProvider,
   useFamilyAmountVisibility,
 } from '@/components/family/family-amount-visibility';
-import { MOTION, isReducedMotion } from '@/lib/motion';
+import { MOTION, isReducedMotion } from '@/lib/motion-tokens';
 
 /**
  * 金额显隐切换时四类图表（趋势折线 / 桑基 / 结构环图 / 历史折线）的统一淡切容器。
