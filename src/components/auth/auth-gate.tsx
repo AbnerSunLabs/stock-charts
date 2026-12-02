@@ -181,22 +181,26 @@ function GateCrossFade({ layerKey, children }: { layerKey: GateStatus; children:
   }, []);
 
   // 兜底卸载：animationend 在动画被取消 / 祖先隐藏等场景可能缺席，
-  // 退场层超时后强制移除，杜绝「透明但仍在 DOM、可被 Tab 聚焦」的幽灵层。
-  // 定时器故意不随 layers 变化清理（dropLayer 按 id 过滤，幂等且安全）。
-  const pendingDropsRef = useRef<Set<number>>(new Set());
+  // 退场层超时后强制移除，并在组件卸载时统一清理所有待执行定时器。
+  const pendingTimersRef = useRef<Map<number, number>>(new Map());
   useEffect(() => {
     for (const layer of layers) {
-      if (!layer.leaving || pendingDropsRef.current.has(layer.id)) continue;
-      pendingDropsRef.current.add(layer.id);
-      window.setTimeout(
-        () => {
-          pendingDropsRef.current.delete(layer.id);
-          dropLayer(layer.id);
-        },
-        GATE_EXIT_FALLBACK_MS
-      );
+      if (!layer.leaving || pendingTimersRef.current.has(layer.id)) continue;
+      const timerId = window.setTimeout(() => {
+        pendingTimersRef.current.delete(layer.id);
+        dropLayer(layer.id);
+      }, GATE_EXIT_FALLBACK_MS);
+      pendingTimersRef.current.set(layer.id, timerId);
     }
   }, [layers, dropLayer]);
+
+  useEffect(() => {
+    const timers = pendingTimersRef.current;
+    return () => {
+      timers.forEach(timerId => window.clearTimeout(timerId));
+      timers.clear();
+    };
+  }, []);
 
   return (
     <div className="grid">

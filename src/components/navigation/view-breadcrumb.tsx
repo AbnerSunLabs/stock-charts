@@ -23,11 +23,15 @@ export function ViewBreadcrumb() {
   const items: Array<{ title: ReactNode }> = [{ title: <Link href="/">长流</Link> }];
 
   if (pathname?.startsWith('/view/family')) {
-    items.push({ title: <Link href="/view/family">家庭财务总览</Link> });
-    if (pathname === '/view/family/ledger') {
-      items.push({ title: '资产记账' });
-    } else if (pathname === '/view/family/policies') {
-      items.push({ title: '保单管理' });
+    if (pathname === '/view/family') {
+      items.push({ title: '家庭财务总览' });
+    } else {
+      items.push({ title: <Link href="/view/family">家庭财务总览</Link> });
+      if (pathname === '/view/family/ledger') {
+        items.push({ title: '资产记账' });
+      } else if (pathname === '/view/family/policies') {
+        items.push({ title: '保单管理' });
+      }
     }
   } else if (pathname && pathname !== '/') {
     items.push({ title: ROUTES[pathname] ?? '详情' });

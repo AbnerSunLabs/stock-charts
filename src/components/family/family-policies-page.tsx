@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { EyeFilled, EyeInvisibleFilled } from '@ant-design/icons';
 import {
   App,
   Button,
@@ -22,6 +21,7 @@ import {
   FamilyAmountVisibilityProvider,
   useFamilyAmountVisibility,
 } from '@/components/family/family-amount-visibility';
+import { FamilyAmountVisibilityButton } from '@/components/family/family-amount-visibility-toggle';
 import {
   POLICY_TYPE_LABELS,
   COVERAGE_POLICY_TYPES,
@@ -50,13 +50,21 @@ const TAG_TRANSITION_CLASS =
 
 /**
  * 保单管理页面；可作为家庭财务总览内嵌面板复用。
+ * 内嵌时可透传父页已拉取的 members，避免重复调用 ensureSelfMember / listMembers 并实时同步成员变更。
  */
-export function FamilyPoliciesPage({ embedded = false }: { embedded?: boolean }) {
+export function FamilyPoliciesPage({
+  embedded = false,
+  sharedMembers,
+}: {
+  embedded?: boolean;
+  sharedMembers?: FamilyMember[];
+}) {
   const { message, modal } = App.useApp();
   const repo = useMemo(() => new FamilyFinanceRepository(createBrowserSupabaseClient()), []);
 
   const [loading, setLoading] = useState(true);
-  const [members, setMembers] = useState<FamilyMember[]>([]);
+  const [ownMembers, setOwnMembers] = useState<FamilyMember[]>([]);
+  const members = sharedMembers ?? ownMembers;
   const [policies, setPolicies] = useState<InsurancePolicy[]>([]);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<InsurancePolicy | null>(null);
@@ -66,16 +74,22 @@ export function FamilyPoliciesPage({ embedded = false }: { embedded?: boolean })
   const loadedOnceRef = useRef(false);
   const { removingIds, fadeOutRow, settleRemovals } = useFamilyRowFadeRemoval();
   const [form] = Form.useForm();
+  const usesSharedMembers = sharedMembers !== undefined;
 
   const reload = useCallback(async () => {
     // 状态变化：首屏加载 → 表格骨架；保单增删改 → 静默刷新（弹窗按钮自有 confirmLoading）
     const silent = loadedOnceRef.current;
     if (!silent) setLoading(true);
     try {
-      await repo.ensureSelfMember();
-      const [m, p] = await Promise.all([repo.listMembers(), repo.listPolicies()]);
-      setMembers(m);
-      setPolicies(p);
+      if (usesSharedMembers) {
+        const p = await repo.listPolicies();
+        setPolicies(p);
+      } else {
+        await repo.ensureSelfMember();
+        const [m, p] = await Promise.all([repo.listMembers(), repo.listPolicies()]);
+        setOwnMembers(m);
+        setPolicies(p);
+      }
     } catch (e) {
       const reason = describeError(e, '保单加载失败，请重试');
       // 静默刷新失败：保留旧数据（回滚提示），明确告知当前展示的是最近一次数据
@@ -86,7 +100,7 @@ export function FamilyPoliciesPage({ embedded = false }: { embedded?: boolean })
       // 刷新落定后清算删除淡出标记：失败时旧数据仍在的行恢复可见，杜绝幽灵行
       settleRemovals();
     }
-  }, [repo, message, settleRemovals]);
+  }, [repo, message, settleRemovals, usesSharedMembers]);
 
   useEffect(() => {
     void reload();
@@ -190,8 +204,8 @@ export function FamilyPoliciesPage({ embedded = false }: { embedded?: boolean })
     /* 内嵌总览时继承上级金额显隐，独立路由自治（origin/main 0d43b57 语义）；
        独立页面首次进入 —— 根容器统一 motion-enter，内嵌总览时不重复入场 */
     <FamilyAmountVisibilityProvider value={effectiveVisible}>
-      <div className={`space-y-4 ${embedded ? '' : 'motion-enter'}`}>
-      <FamilyMotionStyles />
+      <div className={`space-y-4 ${embedded ? '' : 'family-finance-page motion-enter'}`}>
+      {!embedded ? <FamilyMotionStyles /> : null}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           {embedded ? (
@@ -220,20 +234,9 @@ export function FamilyPoliciesPage({ embedded = false }: { embedded?: boolean })
         </div>
         <Space>
           {!embedded ? (
-            <button
-              type="button"
-              className="family-amount-visibility-toggle"
-              aria-label={standaloneVisible ? '隐藏金额' : '显示金额'}
-              aria-pressed={standaloneVisible}
-              onClick={() => setStandaloneVisible(v => !v)}
-            >
-              <span
-                key={standaloneVisible ? 'visible' : 'masked'}
-                className="family-amount-visibility-toggle__icon"
-              >
-                {standaloneVisible ? <EyeFilled /> : <EyeInvisibleFilled />}
-              </span>
-            </button>
+            <FamilyAmountVisibilityButton
+              onToggle={() => setStandaloneVisible(v => !v)}
+            />
           ) : null}
           <Button type="primary" onClick={openCreate}>
             + 添加保单

@@ -40,7 +40,7 @@
   font-variant-numeric: lining-nums tabular-nums;
   /* 页面根只做纯透明度入场：带位移的动画会保留 transform，
      令内部 position:fixed 的 E大侧栏失去视口定位（跟随内容滚动） */
-  animation: fade-in var(--duration-normal) var(--ease-out-expo) both;
+  animation: opacityFadeIn var(--motion-duration-medium) var(--motion-ease-out) both;
 }
 
 .index-levels *,
@@ -171,11 +171,8 @@
 }
 .index-levels .essay-rail[data-open='true'] {
   visibility: visible;
-  transition: visibility 0s;
-}
-
-.index-levels .essay-rail[data-open='true'] {
   pointer-events: auto;
+  transition: visibility 0s;
 }
 
 .index-levels .essay-backdrop {
@@ -193,10 +190,6 @@
 .index-levels .essay-rail[data-open='false'] .essay-backdrop {
   transition-duration: var(--motion-duration-exit-medium);
   transition-timing-function: var(--motion-ease-in);
-}
-
-.index-levels .essay-rail[data-open='true'] .essay-backdrop {
-  opacity: 1;
 }
 
 .index-levels .essay-panel {
@@ -220,10 +213,6 @@
 .index-levels .essay-rail[data-open='false'] .essay-panel {
   transition-duration: var(--motion-duration-exit-large);
   transition-timing-function: var(--motion-ease-in);
-}
-
-.index-levels .essay-rail[data-open='true'] .essay-panel {
-  transform: translateX(0);
 }
 
 .index-levels .essay-close {
@@ -599,12 +588,12 @@
 
 /* 加载/错误 → 就绪：整幅图轻淡入交代"数据到了"；同相位内换数据不重播 */
 .index-levels .chart-host .chart {
-  animation: viewFadeIn var(--duration-normal) var(--ease-out-expo) both;
+  animation: viewFadeIn var(--motion-duration-medium) var(--motion-ease-out) both;
 }
 
 /* 悬停卡只做出现淡入（keyframes 见 globals.css）；移动完全跟手（不加位移过渡） */
 .index-levels .tip.show {
-  animation: fade-in var(--duration-fast) var(--ease-out-expo) both;
+  animation: opacityFadeIn var(--motion-duration-micro) var(--motion-ease-out) both;
 }
 .index-levels .panel .chart {
   display: block;
@@ -1222,20 +1211,11 @@
   z-index: var(--z-tooltip) !important;
   --antd-arrow-background-color: #ffffff;
 }
-.index-levels .ant-tooltip .ant-tooltip-container,
-.index-levels .ds-help-tooltip .ant-tooltip-inner {
+.index-levels .ant-tooltip .ant-tooltip-container {
   color: var(--text) !important;
   background: #ffffff !important;
   border: 1px solid var(--line);
   box-shadow: var(--ds-shadow-lg);
-}
-.index-levels .ds-help-tooltip .ant-tooltip-container,
-.index-levels .ds-help-tooltip .ant-tooltip-inner {
-  min-width: 0;
-  padding: 0.5rem 0.75rem;
-  font-size: 12px;
-  line-height: 1.55;
-  border-radius: 0.5rem;
 }
 
 .index-levels button:focus-visible,

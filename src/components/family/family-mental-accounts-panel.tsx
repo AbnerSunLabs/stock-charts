@@ -20,6 +20,7 @@ import {
 } from 'antd';
 import dayjs, { type Dayjs } from '@/lib/antd-dayjs';
 import { describeError } from '@/lib/describe-error';
+import { HelpTooltip } from '@/components/shared/help-tooltip';
 import type { FamilyFinanceRepository } from '@/lib/supabase/family-finance-repository';
 import {
   aggregateMentalGoalsByPriority,
@@ -44,7 +45,7 @@ import { FamilyMentalAccountLiquid } from '@/components/family/family-mental-acc
 import { FamilyMentalGoalsBarChart } from '@/components/family/family-mental-goals-bar-chart';
 import { FamilyChartAmountFade } from '@/components/family/family-chart-amount-fade';
 import Link from 'next/link';
-import { CloseOutlined, EditOutlined, QuestionCircleOutlined } from '@ant-design/icons';
+import { CloseOutlined, EditOutlined } from '@ant-design/icons';
 
 interface FamilyMentalAccountsPanelProps {
   repo: FamilyFinanceRepository;
@@ -312,12 +313,7 @@ export function FamilyMentalAccountsPanel({
                                 >
                                   {pace.message}
                                 </span>
-                                <Tooltip title={PACE_LOGIC_HELP}>
-                                  <QuestionCircleOutlined
-                                    className="shrink-0 cursor-help text-[var(--text-muted)]"
-                                    aria-label="进度对比说明"
-                                  />
-                                </Tooltip>
+                                <HelpTooltip title={PACE_LOGIC_HELP} />
                               </div>
                             </div>
                             {!hasValidLink ? (

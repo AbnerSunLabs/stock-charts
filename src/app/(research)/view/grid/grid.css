@@ -617,14 +617,6 @@
   box-shadow: var(--ds-shadow-lg);
 }
 
-.grid-shell .ds-help-tooltip .ant-tooltip-container {
-  min-width: 0;
-  padding: 0.5rem 0.75rem;
-  font-size: 0.75rem;
-  line-height: 1.55;
-  border-radius: 0.5rem;
-}
-
 .grid-shell .grid-header-actions {
   display: flex;
   flex-wrap: wrap;
@@ -720,7 +712,7 @@
 }
 
 .grid-shell .grid-save-island__label {
-  animation: fade-in var(--duration-fast) var(--ease-out-expo) both;
+  animation: opacityFadeIn var(--motion-duration-micro) var(--motion-ease-out) both;
 }
 
 .grid-shell .grid-strategy-library-drawer.ant-drawer .ant-drawer-header {

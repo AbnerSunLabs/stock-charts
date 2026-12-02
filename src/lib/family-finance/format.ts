@@ -50,3 +50,26 @@ export function formatDateTime(iso: string): string {
   const pad = (n: number): string => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
+
+const MONTH_DAY_FORMATTER = new Intl.DateTimeFormat('zh-CN', {
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** 将 YYYY-MM-DD 日期串格式化为图表 X 轴用 MM/DD（固定东八区避免跨时区偏移）。 */
+export function formatMonthDay(isoDate: string): string {
+  const date = new Date(`${isoDate}T00:00:00+08:00`);
+  if (Number.isNaN(date.getTime())) return isoDate;
+  return MONTH_DAY_FORMATTER.format(date);
+}
+
+const SHARE_PERCENT_FORMATTER = new Intl.NumberFormat('zh-CN', {
+  style: 'percent',
+  maximumFractionDigits: 1,
+});
+
+/** 将 [0, 1] 占比格式化为中文百分比（如 32.5%），空值返回占位符。 */
+export function formatSharePercent(ratio: number | null): string {
+  if (ratio === null || !Number.isFinite(ratio)) return '—';
+  return SHARE_PERCENT_FORMATTER.format(ratio);
+}

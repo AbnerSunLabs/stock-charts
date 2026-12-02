@@ -64,7 +64,9 @@ export function DsTooltip({
       onOpenChange={onOpenChange}
       color="#ffffff"
       getPopupContainer={() =>
-        (document.querySelector('.grid-shell, .index-levels') as HTMLElement) ?? document.body
+        (document.querySelector(
+          '.grid-shell, .index-levels, .family-finance-page'
+        ) as HTMLElement) ?? document.body
       }
       classNames={{ root: rootClassName }}
       styles={{
@@ -72,7 +74,7 @@ export function DsTooltip({
         body: {
           maxWidth,
           backgroundColor: '#ffffff',
-          color: 'var(--foreground)',
+          color: 'var(--foreground, var(--text-primary, #0a0b0d))',
           ...(wrapBody
             ? { whiteSpace: 'pre-wrap' as const, wordBreak: 'break-word' as const }
             : {}),
@@ -107,7 +109,7 @@ export function HelpTooltip({
       >
         {/* 状态变化：悬停/聚焦问号图标时颜色与透明度同步升高——color 与 opacity 一起过渡（micro token），避免颜色瞬跳闪变 */}
         <QuestionCircleOutlined
-          className={`text-[var(--muted-foreground)] opacity-60 [transition:color,opacity_var(--motion-duration-micro)_var(--motion-ease-out)] hover:text-[var(--accent)] hover:opacity-100 ${className}`}
+          className={`text-[var(--muted-foreground,var(--text-muted))] opacity-60 transition-[color,opacity] duration-[var(--motion-duration-micro)] ease-[var(--motion-ease-out)] hover:text-[var(--accent)] hover:opacity-100 ${className}`}
           style={{ fontSize: SIZE_PX[size] }}
         />
       </span>

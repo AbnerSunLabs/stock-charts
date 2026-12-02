@@ -8,7 +8,11 @@ import {
   shanghaiTodayIso,
   toBalanceTrendSeries,
 } from '@/lib/family-finance/balance-trend';
-import { formatCompactCny, formatCny } from '@/lib/family-finance/format';
+import {
+  formatCompactCny,
+  formatCny,
+  formatMonthDay,
+} from '@/lib/family-finance/format';
 import { useFamilyAmountVisibility } from '@/components/family/family-amount-visibility';
 import { FamilyChartAmountFade } from '@/components/family/family-chart-amount-fade';
 import { useFamilyChartAnimate } from '@/components/family/family-motion';
@@ -36,13 +40,8 @@ const TREND_COLORS = ['#0052ff', '#7c828a', '#05b169'] as const;
 /** 容器高度变化的重绘防抖（审计建议 ~150ms），窗口 resize 时合并为一次重绘 */
 const CONTAINER_HEIGHT_DEBOUNCE_MS = 150;
 
-const dateFormatter = new Intl.DateTimeFormat('zh-CN', {
-  month: '2-digit',
-  day: '2-digit',
-});
-
 function formatTrendDate(value: string): string {
-  return dateFormatter.format(new Date(`${value}T00:00:00+08:00`));
+  return formatMonthDay(value);
 }
 
 /** 跟踪容器高度，使折线填满 KPI 行拉伸后的卡片。 */

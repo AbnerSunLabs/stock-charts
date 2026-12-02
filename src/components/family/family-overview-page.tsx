@@ -403,7 +403,7 @@ export function FamilyOverviewPage() {
                 className="family-finance-section-card family-overview-policies-card"
                 loading={loading}
               >
-                <FamilyPoliciesPage embedded />
+                <FamilyPoliciesPage embedded sharedMembers={members} />
               </Card>
             </Col>
           </Row>

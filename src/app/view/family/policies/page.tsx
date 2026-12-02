@@ -1,15 +1,10 @@
 'use client';
 
-import { AuthGate } from '@/components/auth/auth-gate';
 import { FamilyPoliciesPage } from '@/components/family/family-policies-page';
 
 /**
- * 保单管理路由页。
+ * 保单管理路由页（门禁由 src/app/view/family/layout.tsx 统一挂载）。
  */
 export default function FamilyPoliciesRoutePage() {
-  return (
-    <AuthGate redirectPath="/view/family/policies">
-      <FamilyPoliciesPage />
-    </AuthGate>
-  );
+  return <FamilyPoliciesPage />;
 }

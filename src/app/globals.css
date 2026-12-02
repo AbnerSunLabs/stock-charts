@@ -77,19 +77,6 @@
   }
 }
 
-/* 全局兜底：keyframes 动画（入场、扫光、漂移、脉冲）与遗留硬编码过渡一并静止。
-   0.01ms 保证动画立即完成到终态而非停在起始帧。 */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-
 /* 大屏自适应：视口越宽，容器上限越高（内容页保留适度留白，数据密集页更充分利用空间） */
 @media (min-width: 1280px) {
   :root {
@@ -288,6 +275,34 @@ body::after {
   }
 }
 
+@keyframes opacityFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 全站统一说明 Tooltip 皮肤（白底深色字、最高层级），供网格/点位/家庭财务等所有页面共用 */
+.ds-help-tooltip.ant-tooltip {
+  z-index: var(--z-tooltip, 99999) !important;
+  --antd-arrow-background-color: #ffffff;
+}
+
+.ds-help-tooltip.ant-tooltip .ant-tooltip-container,
+.ds-help-tooltip.ant-tooltip .ant-tooltip-inner {
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.75rem;
+  line-height: 1.55;
+  color: var(--foreground, var(--text-primary, #0a0b0d)) !important;
+  background: #ffffff !important;
+  border: 1px solid var(--border, #dee1e6);
+  border-radius: 0.5rem;
+  box-shadow: var(--ds-shadow-lg, 0 12px 32px rgba(10, 11, 13, 0.1));
+}
+
 /* 统一入场工具类：页面/视图容器与大块内容（时长曲线走 token，勿在业务处另设值） */
 .motion-enter {
   animation: viewFadeIn var(--motion-duration-large) var(--motion-ease-out) both;
@@ -326,6 +341,7 @@ body::after {
   --family-primary: #0052ff;
   --family-primary-active: #003ecc;
   --family-ink: #0a0b0d;
+  --text: var(--family-ink);
   --family-body: #5b616e;
   --family-muted: #7c828a;
   --family-hairline: #dee1e6;
@@ -337,9 +353,8 @@ body::after {
   margin-inline: auto;
   padding: 40px 24px 64px;
   color: var(--family-ink);
-  /* 页面根只做纯透明度入场（原因见 index-levels.css 同款注释：避免 transform
-     令内部 fixed 层失去视口定位） */
-  animation: fade-in var(--duration-normal) var(--ease-out-expo) both;
+  /* 页面根只做纯透明度入场（避免 transform 令内部 fixed 层失去视口定位） */
+  animation: opacityFadeIn var(--motion-duration-medium) var(--motion-ease-out) both;
 }
 
 .family-finance-page .family-finance-page__header,
@@ -622,7 +637,7 @@ body::after {
 /* 显隐换挡：图标换节点时做一次轻淡入交代状态翻转；金额本身立即生效 */
 .family-finance-page .family-amount-visibility-toggle__icon {
   display: inline-flex;
-  animation: icon-swap var(--duration-normal) var(--ease-out-expo) both;
+  animation: opacityFadeIn var(--motion-duration-micro) var(--motion-ease-out) both;
 }
 
 .family-finance-page.family-overview-page .family-finance-header p {

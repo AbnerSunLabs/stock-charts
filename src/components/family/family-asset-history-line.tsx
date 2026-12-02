@@ -7,7 +7,12 @@ import {
   STRUCTURE_FOUR_POTS,
   type AssetHistoryPoint,
 } from '@/types/family-finance';
-import { formatCny, formatCompactCny } from '@/lib/family-finance/format';
+import {
+  formatCompactCny,
+  formatCny,
+  formatMonthDay,
+  formatSharePercent,
+} from '@/lib/family-finance/format';
 import { useFamilyAmountVisibility } from '@/components/family/family-amount-visibility';
 import { FamilyAmountText } from '@/components/family/family-amount-text';
 import { FamilyChartAmountFade } from '@/components/family/family-chart-amount-fade';
@@ -27,21 +32,8 @@ interface FamilyAssetHistoryLineProps {
 const HISTORY_COLORS = ['#2563eb', '#10b981', '#f59e0b'] as const;
 const HISTORY_LABELS = STRUCTURE_FOUR_POTS.map(pot => FOUR_POT_LABELS[pot]);
 
-const dateFormatter = new Intl.DateTimeFormat('zh-CN', {
-  month: '2-digit',
-  day: '2-digit',
-});
-
 function formatHistoryDate(value: string): string {
-  return dateFormatter.format(new Date(`${value}T00:00:00+08:00`));
-}
-
-function formatShareRatio(value: number | null): string {
-  if (value === null) return '—';
-  return new Intl.NumberFormat('zh-CN', {
-    style: 'percent',
-    maximumFractionDigits: 1,
-  }).format(value);
+  return formatMonthDay(value);
 }
 
 function formatTooltipValue(
@@ -50,7 +42,7 @@ function formatTooltipValue(
 ): string {
   const amountText = formatCny(point.amount, { visible: amountsVisible });
   if (point.latestShareRatio === undefined) return amountText;
-  return `${amountText} · 当前占比 ${formatShareRatio(point.latestShareRatio)}`;
+  return `${amountText} · 当前占比 ${formatSharePercent(point.latestShareRatio)}`;
 }
 
 /**
