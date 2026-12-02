@@ -1,0 +1,21 @@
+PRODUCT.md
+  s_21875ef1c96eb9::t_0d3f4012b5774d 1-61
+output/site-ui-redesign-demo.html
+  s_21875ef1c96eb9::t_de4f796b8e5422 1-730
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "a23100bb037f5afcb450f3d288fb982a88d21017",
+  "prompts": {},
+  "sessions": {
+    "s_21875ef1c96eb9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_21875ef1c96eb9",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
