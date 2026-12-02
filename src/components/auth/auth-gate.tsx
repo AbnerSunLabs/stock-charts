@@ -174,9 +174,12 @@ function GateCrossFade({ layerKey, children }: { layerKey: GateStatus; children:
           ? prev
           : prev.map(layer => (layer === active ? { ...layer, node: children } : layer));
       }
-      // 状态切换：旧层全部转入退场（淡出后由 onAnimationEnd 卸载），新层淡入
+      // 状态切换：离开 allowed 时立即卸载受保护子树（不留在退场层，避免 Next LayoutRouter 提前挂载新路由或残留敏感 DOM）；
+      // 其余状态（loading/need_login/denied/check_failed）走退场淡出与新层交叉淡切
       return [
-        ...prev.map(layer => ({ ...layer, leaving: true })),
+        ...prev
+          .filter(layer => layer.key !== 'allowed')
+          .map(layer => ({ ...layer, leaving: true })),
         { id: nextId.current++, key: layerKey, node: children, leaving: false },
       ];
     });
@@ -208,9 +211,16 @@ function GateCrossFade({ layerKey, children }: { layerKey: GateStatus; children:
     };
   }, []);
 
+  // 同步防御：一旦切离 allowed（如路径变更或登出），在首帧渲染即移除旧 allowed 层，
+  // 不等 useEffect，防止 Next.js LayoutRouter 在同一次提交中挂载新子页并触发仓储请求。
+  const visibleLayers =
+    layerKey === 'allowed'
+      ? layers
+      : layers.filter(layer => layer.key !== 'allowed');
+
   return (
     <div className="grid">
-      {layers.map(layer => (
+      {visibleLayers.map(layer => (
         <div
           key={layer.id}
           aria-hidden={layer.leaving || undefined}

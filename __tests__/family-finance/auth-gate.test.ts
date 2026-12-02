@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import { act, createElement } from 'react';
+import { act, createContext, createElement, useContext, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { App } from 'antd';
 import { AuthGate } from '@/components/auth/auth-gate';
@@ -174,11 +174,7 @@ describe('AuthGate 路由切换与会话变更核验', () => {
       await flushMicrotasks();
     });
     expect(container.textContent).toContain('需要登录');
-    // 退场层立即标记 aria-hidden 且不可交互，320ms 兜底定时器后彻底卸载
-    expect(container.querySelector('[aria-hidden="true"] [data-testid="secret"]')).not.toBeNull();
-    await act(async () => {
-      await new Promise(resolve => setTimeout(resolve, 360));
-    });
+    // 离开 allowed 时立即同步卸载受保护子树，不再留存在退场层中
     expect(container.querySelector('[data-testid="secret"]')).toBeNull();
   });
 
@@ -316,5 +312,108 @@ describe('AuthGate 路由切换与会话变更核验', () => {
     expect(mockCheckFamilyAccess).toHaveBeenCalledTimes(1);
     expect(container.textContent).toContain('无访问权限');
     expect(container.textContent).not.toContain('需要登录');
+  });
+
+  it('受路由上下文驱动的稳定出口在路径切换且二次核验 pending 时，不提前挂载新页或触发仓储 effect', async () => {
+    const firstCheck = deferred<{
+      allowed: boolean;
+      session: unknown;
+      user: unknown;
+    }>();
+    const secondCheck = deferred<{
+      allowed: boolean;
+      session: unknown;
+      user: unknown;
+    }>();
+    mockCheckFamilyAccess
+      .mockReturnValueOnce(firstCheck.promise)
+      .mockReturnValueOnce(secondCheck.promise);
+
+    const RouterContext = createContext('/view/family');
+    let ledgerEffectRuns = 0;
+
+    function LedgerView() {
+      useEffect(() => {
+        ledgerEffectRuns += 1;
+      }, []);
+      return createElement('div', { 'data-testid': 'ctx-ledger' }, 'ledger');
+    }
+
+    function OverviewView() {
+      return createElement('div', { 'data-testid': 'ctx-overview' }, 'overview');
+    }
+
+    // 模拟 Next.js LayoutRouter：同一组件实例读取更新后的路由 Context 并切换子页面
+    function ContextRouterOutlet() {
+      const pathname = useContext(RouterContext);
+      return pathname === '/view/family/ledger'
+        ? createElement(LedgerView)
+        : createElement(OverviewView);
+    }
+
+    const stableOutlet = createElement(ContextRouterOutlet);
+
+    await act(async () => {
+      root.render(
+        createElement(
+          App,
+          null,
+          createElement(
+            RouterContext.Provider,
+            { value: '/view/family' },
+            createElement(AuthGate, {
+              redirectPath: '/view/family',
+              children: stableOutlet,
+            })
+          )
+        )
+      );
+      await flushMicrotasks();
+    });
+
+    await act(async () => {
+      firstCheck.resolve({
+        allowed: true,
+        session: { access_token: 't' },
+        user: FAKE_USER,
+      });
+      await flushMicrotasks();
+    });
+    expect(container.querySelector('[data-testid="ctx-overview"]')).not.toBeNull();
+
+    // 路由 Context 与 redirectPath 同时切到 ledger（二次核验仍在 pending）
+    await act(async () => {
+      root.render(
+        createElement(
+          App,
+          null,
+          createElement(
+            RouterContext.Provider,
+            { value: '/view/family/ledger' },
+            createElement(AuthGate, {
+              redirectPath: '/view/family/ledger',
+              children: stableOutlet,
+            })
+          )
+        )
+      );
+      await flushMicrotasks();
+    });
+
+    // 即使不靠外层 key 重建，AuthGate 离开 allowed 时也会立即卸载旧层，新页 effect 不得执行
+    expect(ledgerEffectRuns).toBe(0);
+    expect(container.querySelector('[data-testid="ctx-ledger"]')).toBeNull();
+
+    // 二次核验放行后才挂载新页面并触发 effect
+    await act(async () => {
+      secondCheck.resolve({
+        allowed: true,
+        session: { access_token: 't' },
+        user: FAKE_USER,
+      });
+      await flushMicrotasks();
+    });
+    expect(ledgerEffectRuns).toBe(1);
+    expect(container.querySelector('[data-testid="ctx-ledger"]')).not.toBeNull();
   });
 });

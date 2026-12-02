@@ -14,5 +14,10 @@ export default function FamilyLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname() || '/view/family';
-  return <AuthGate redirectPath={pathname}>{children}</AuthGate>;
+  // key 绑定 pathname：路由切换时同步卸载旧门禁与旧路由出口，避免退场层里的 LayoutRouter 提前挂载新页面
+  return (
+    <AuthGate key={pathname} redirectPath={pathname}>
+      {children}
+    </AuthGate>
+  );
 }
