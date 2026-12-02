@@ -1,0 +1,19 @@
+.vscode/settings.json
+  s_8c1ec83766ed7d::t_eed60df6556350 13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "21c006e782d52448318f37af9115487bc7aeb9c9",
+  "prompts": {},
+  "sessions": {
+    "s_8c1ec83766ed7d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_8c1ec83766ed7d",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
