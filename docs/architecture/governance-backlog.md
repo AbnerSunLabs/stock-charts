@@ -33,8 +33,8 @@
 | **Batch 4** | Grid 领域模型归一、清理 legacy 冗余与迁移组件内纯逻辑 | `done` | `f7ec041` | 类型/工具/纯逻辑全部归拢 `lib/grid/`；O(N²) 优化为 O(N log N)；72 suites/393 tests 全绿 |
 | **Batch 5** | Grid 页面与 Hook 状态所有权治理（拆分 1165 行 god page） | `done` | `b593713` | `grid/page.tsx` 缩减 >50%，拆出 3 个状态 Hook 与 `GridCalculatorView`；72 suites/393 tests 全绿 |
 | **Batch 6** | Index-Levels 域归一与 Chart/Tracker 大组件拆分 | `done` | `93e9fa8` | 抽离 `trade-marks` / `chart-geometry` / `tracker-logic` / `useAsyncSeries`；73 suites/397 tests 全绿 |
-| **Batch 7** | Family Finance UI 归一、共享 AuthGate、Shell 与 CSS Token 治理 | `done` | committed | 共享 `family/layout.tsx` 门禁、修复全部坏 CSS Token/动画与弹窗规范；Family 首屏 JS 再降 25kB（累计 -60kB）；73 suites/397 tests 全绿 |
-| **Batch 8** | API 路由可靠性加固（超时/缓存/去重）、架构契约测试与全量 E2E 验收 | `in_progress` | — | — |
+| **Batch 7** | Family Finance UI 归一、共享 AuthGate、Shell 与 CSS Token 治理 | `done` | `5e3d100` | 共享 `family/layout.tsx` 门禁、修复全部坏 CSS Token/动画与弹窗规范；Family 首屏 JS 再降 25kB（累计 -60kB）；73 suites/397 tests 全绿 |
+| **Batch 8** | API 路由可靠性加固（超时/缓存/去重）、架构契约测试与全量 E2E 验收 | `done` | committed | 超时保护+singleflight去重+缓存头+架构守卫进Jest；74 suites/400 tests + build 全绿 |
 
 ---
 

@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '@/lib/api/fetch-with-timeout';
 import type { IndexClosePoint } from '@/lib/index-levels/close-series';
 
 /** 招行外汇历史牌价。公开接口，只读，不写入共享行情表。 */
@@ -45,7 +46,7 @@ export function parseCmbUsdQuotes(rows: unknown): CmbUsdQuotes {
 
 /** 拉取招行美元全部历史汇买、汇卖。当天按上海日期封顶。 */
 export async function fetchCmbUsdQuotes(): Promise<CmbUsdQuotes> {
-  const response = await fetch(HISTORY_URL, {
+  const response = await fetchWithTimeout(HISTORY_URL, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

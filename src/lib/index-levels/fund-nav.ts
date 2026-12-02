@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '@/lib/api/fetch-with-timeout';
 import type { IndexClosePoint } from '@/lib/index-levels/close-series';
 
 /** 站内跟踪并由定时任务落库的场外基金代码唯一权威清单。 */
@@ -25,8 +26,14 @@ const SHANGHAI_DATE = new Intl.DateTimeFormat('en-CA', {
 export function parseFundNavScript(script: string): IndexClosePoint[] {
   const match = script.match(/Data_netWorthTrend\s*=\s*(\[[\s\S]*?\]);/);
   if (!match?.[1]) return [];
-  const rows = JSON.parse(match[1]) as Array<{ x?: unknown; y?: unknown }>;
-  if (!Array.isArray(rows)) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(match[1]);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(parsed)) return [];
+  const rows = parsed as Array<{ x?: unknown; y?: unknown }>;
   const points: IndexClosePoint[] = [];
   for (const row of rows) {
     const close = typeof row.y === 'number' ? row.y : Number(row.y);
@@ -46,7 +53,7 @@ export function fundNavScriptUrl(code: string): string | null {
 export async function fetchFundNavSeries(code: string): Promise<IndexClosePoint[]> {
   const url = fundNavScriptUrl(code);
   if (!url) return [];
-  const response = await fetch(url, {
+  const response = await fetchWithTimeout(url, {
     headers: {
       Referer: 'https://fund.eastmoney.com/',
       'User-Agent': 'stock-charts',
