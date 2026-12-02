@@ -2,65 +2,48 @@
 
 import { LoginModal } from '@/components/auth/login-modal';
 import { UserMenu } from '@/components/auth/user-menu';
-import { ErrorAlert } from '@/components/grid/error-alert';
 import { GridAntdProvider } from '@/components/grid/grid-antd-provider';
-import { GridParamsPanel } from '@/components/grid/grid-params-panel';
-import { GridParamsSummaryBar } from '@/components/grid/grid-params-summary-bar';
-import { GridPrimaryKpiRow } from '@/components/grid/grid-primary-kpi-row';
+import { GridCalculatorView } from '@/components/grid/grid-calculator-view';
 import { GridPortfolioBoard } from '@/components/grid/grid-portfolio-board';
-import { GridResultTable } from '@/components/grid/grid-result-table';
 import { GridStrategyLibraryDrawer } from '@/components/grid/grid-strategy-library-drawer';
 import { GridStrategyNameOverlay } from '@/components/grid/grid-strategy-name-overlay';
 import { GridTradeEntryModal } from '@/components/grid/grid-trade-entry-modal';
-import type { GridTradeEntryDefaults } from '@/components/grid/grid-trade-entry-modal';
 import { GridTradeJournal } from '@/components/grid/grid-trade-journal';
-import { LazyStrategyComparisonChart } from '@/components/grid/lazy-strategy-comparison-chart';
-import { StatsCards } from '@/components/grid/stats-cards';
 import { useGridCalculator } from '@/hooks/use-grid-calculator';
 import { useGridDeepLink, type GridMainTab } from '@/hooks/use-grid-deep-link';
-import { useGridStrategyBoard } from '@/hooks/use-grid-strategy-board';
+import { useGridLatestClose } from '@/hooks/use-grid-latest-close';
+import { useGridNameModal } from '@/hooks/use-grid-name-modal';
 import { useGridParams } from '@/hooks/use-grid-params';
+import { useGridStrategyBoard } from '@/hooks/use-grid-strategy-board';
 import { useGridStrategyPersistence } from '@/hooks/use-grid-strategy-persistence';
 import { useGridStrategyTrades } from '@/hooks/use-grid-strategy-trades';
+import { useGridTradeEntry } from '@/hooks/use-grid-trade-entry';
 import { useKeyedInFlight } from '@/hooks/use-keyed-in-flight';
-import type { GridRunResult } from '@/types/grid';
+import { describeError } from '@/lib/describe-error';
 import {
   getGridStrategySaveState,
   hasDiscardableGridChanges,
   isDraftConfigDirty,
 } from '@/lib/grid/grid-strategy-workflow';
-import { describeError } from '@/lib/describe-error';
-import { formatGridAmount, formatGridPrice } from '@/lib/grid/format-grid-amount';
-import { extractEtfCode } from '@/lib/market/market-primitives';
-import {
-  computeOpenPositionQuote,
-  computeStrategyTradeStats,
-  defaultSellQty,
-  getLevelExecuteState,
-} from '@/lib/grid/grid-strategy-trade-stats';
+import { isReducedMotion } from '@/lib/motion-tokens';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
-import { fetchLatestEtfCloses } from '@/lib/supabase/etf-daily-repository';
 import { GridStrategyRepository } from '@/lib/supabase/grid-strategy-repository';
-import { MOTION, isReducedMotion } from '@/lib/motion';
-import { DEFAULT_GRID_PARAMS } from '@/types/grid';
+import { DEFAULT_GRID_PARAMS, type GridRunResult } from '@/types/grid';
 import type {
   GridStrategyConfigV1,
   GridStrategyMetadata,
   GridStrategySavePayload,
   SavedGridStrategyV1,
 } from '@/types/grid-strategy-storage';
-import { useGSAP } from '@gsap/react';
-import { gsap } from 'gsap';
-import { App, Button, Card, Drawer, Empty, Grid, Tabs } from 'antd';
+import { App, Button, Card, Empty, Grid, Tabs } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-
 
 /**
  * 网格交易策略页（Coinbase 双态布局 + 云端保存）。
  */
 export default function GridStrategyPage() {
   return (
-    <div className="relative overflow-x-hidden text-[var(--foreground)] animate-[fade-in_0.24s_var(--ease-out-expo)_both]">
+    <div className="relative overflow-x-hidden text-[var(--foreground)] animate-[viewFadeIn_var(--motion-duration-medium)_var(--motion-ease-out)_both]">
       <GridAntdProvider>
         <GridStrategyPageInner />
       </GridAntdProvider>
@@ -79,38 +62,20 @@ function GridStrategyPageInner() {
     'stable' | 'aggressive'
   >('stable');
   const [paramsDrawerOpen, setParamsDrawerOpen] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
-  const [nameModalOpen, setNameModalOpen] = useState(false);
-  const [nameModalMode, setNameModalMode] = useState<'create' | 'rename'>(
-    'create'
-  );
-  const [renameTarget, setRenameTarget] = useState<GridStrategyMetadata | null>(
-    null
-  );
-  const [nameModalError, setNameModalError] = useState<string | null>(null);
   const [openingStrategyId, setOpeningStrategyId] = useState<string | null>(
     null
   );
-  const [tradeDefaults, setTradeDefaults] =
-    useState<GridTradeEntryDefaults | null>(null);
-  /** 记账弹窗开合布尔，与 defaults 数据解耦：defaults 保留到 afterClose 再清，完整保留退场动画 */
-  const [tradeModalOpen, setTradeModalOpen] = useState(false);
-  const [tradeSubmitting, setTradeSubmitting] = useState(false);
-  const [latestClose, setLatestClose] = useState<number | null>(null);
   const shellRef = useRef<HTMLElement | null>(null);
-  const resultRegionRef = useRef<HTMLDivElement | null>(null);
-  /** 结果区整组卡片入场只在「首次生成」播放，后续替换降级为纯淡切 */
-  const resultEntrancePlayedRef = useRef(false);
+  const clearStaleStrategyParamRef = useRef<() => void>(() => {});
 
   const screens = Grid.useBreakpoint();
-
-  useEffect(() => {
-    setIsMobile(!(screens.md ?? false));
-  }, [screens.md]);
+  const isMobile = screens.md === false;
 
   useEffect(() => {
     shellRef.current = document.querySelector('.grid-shell');
   }, []);
+
+  const nameModal = useGridNameModal();
 
   const {
     params,
@@ -165,22 +130,25 @@ function GridStrategyPageInner() {
     [replaceParams]
   );
 
+  // 单一策略仓储实例，供 persistence 与 board 共享
+  const strategyRepo = useMemo(
+    () => new GridStrategyRepository(createBrowserSupabaseClient()),
+    []
+  );
+
   const persistence = useGridStrategyPersistence({
+    repository: strategyRepo,
     onOpenStrategy: applyOpenedStrategy,
     onRestorePendingSave: (payload: GridStrategySavePayload) => {
-      // 恢复的是用户自己的草稿：网址里残留的深链策略就此作废。不清掉的话，
-      // 登录就绪后深链会接着打开，把刚恢复的草稿覆盖掉
-      clearStaleStrategyParam();
+      // 恢复的是用户自己的草稿：网址里残留的深链策略就此作废
+      clearStaleStrategyParamRef.current();
       replaceParams(payload.config.params);
       setDynamicGridEnabled(payload.config.dynamicGridEnabled);
       setDynamicGridMode(payload.config.dynamicGridMode);
       setGeneratedConfig(payload.config);
       setResult(payload.resultSnapshot);
       setGeneratedDirty(true);
-      setNameModalMode('create');
-      setRenameTarget(null);
-      setNameModalError(null);
-      setNameModalOpen(true);
+      nameModal.openCreate();
       message.success('已恢复待保存策略，请命名后保存');
     },
     onDeleteCurrentStrategy: () => {
@@ -194,17 +162,13 @@ function GridStrategyPageInner() {
     userId: persistence.user?.id ?? null,
   });
 
-  const strategyRepo = useMemo(
-    () => new GridStrategyRepository(createBrowserSupabaseClient()),
-    []
+  const handleBoardListError = useCallback(
+    (error: unknown) => {
+      message.error(describeError(error, '加载看板失败，请重试'));
+    },
+    [message]
   );
 
-  const handleBoardListError = useCallback((error: unknown) => {
-    message.error(describeError(error, '加载看板失败，请重试'));
-  }, [message]);
-
-  // 看板/流水共用列表加载：boardFetched 仅成功置位，失败保留最后成功列表，
-  // 乱序响应由代际守卫拦截（见 hook 内说明）
   const {
     boardStrategies,
     boardLoading,
@@ -216,14 +180,13 @@ function GridStrategyPageInner() {
     onListError: handleBoardListError,
   });
 
-  const handleOpenStrategyError = useCallback((error: unknown) => {
-    message.error(describeError(error, '打开失败，请重试'));
-  }, [message]);
+  const handleOpenStrategyError = useCallback(
+    (error: unknown) => {
+      message.error(describeError(error, '打开失败，请重试'));
+    },
+    [message]
+  );
 
-  // 深链（?tab=&strategy=）消费与 URL 同步：深链在异步消费完成前保留在 URL 中，
-  // 仅用户主动切页签/改筛选才写回（见 hook 内说明）。
-  // 打开的取消由 persistence 内部会话代际保证（cancelInFlightOpen），
-  // 过期的成功/失败结果不会写入任何状态、不会触发这里的错误提示
   const {
     mainTab,
     switchMainTab,
@@ -241,171 +204,34 @@ function GridStrategyPageInner() {
   });
 
   useEffect(() => {
+    clearStaleStrategyParamRef.current = clearStaleStrategyParam;
+  }, [clearStaleStrategyParam]);
+
+  useEffect(() => {
     if (mainTab === 'board' || mainTab === 'journal') {
       void refreshBoardStrategies();
     }
   }, [mainTab, refreshBoardStrategies, persistence.strategies]);
 
-  const currentStrategyTrades = useMemo(() => {
-    const id = persistence.currentStrategy?.id;
-    if (!id) return [];
-    return tradesApi.trades.filter(t => t.strategyId === id);
-  }, [persistence.currentStrategy?.id, tradesApi.trades]);
+  const latestClose = useGridLatestClose(
+    persistence.currentStrategy?.symbol ?? ''
+  );
 
-  const quoteSymbol = persistence.currentStrategy?.symbol ?? '';
-
-  useEffect(() => {
-    const code = extractEtfCode(quoteSymbol);
-    if (!code) {
-      setLatestClose(null);
-      return;
-    }
-    let cancelled = false;
-    void fetchLatestEtfCloses(createBrowserSupabaseClient(), [code])
-      .then(map => {
-        if (!cancelled) setLatestClose(map.get(code)?.close ?? null);
-      })
-      .catch(() => {
-        if (!cancelled) setLatestClose(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [quoteSymbol]);
-
-  const positionQuote = useMemo(() => {
-    const levelKeys = result?.legs.map(leg => leg.id) ?? [];
-    const stats = computeStrategyTradeStats(currentStrategyTrades, levelKeys);
-    const quote = computeOpenPositionQuote(stats, latestClose, currentStrategyTrades, {
-      buyCommissionRate: params.buyCommissionRate,
-      sellCommissionRate: params.sellCommissionRate,
-      minCommission: params.minCommission,
-      stampDutyRate: params.stampDutyRate,
-      transferFeeRate: params.transferFeeRate,
-    });
-    if (quote.openShares <= 0 || quote.costPrice == null) {
-      return { marketValue: '—', openShares: '—', costPrice: '—' };
-    }
-    return {
-      marketValue:
-        quote.marketValue == null ? '—' : formatGridAmount(quote.marketValue),
-      openShares: quote.openShares.toLocaleString('zh-CN'),
-      costPrice: formatGridPrice(quote.costPrice, params.priceUnit),
-    };
-  }, [
-    currentStrategyTrades,
-    latestClose,
-    params.buyCommissionRate,
-    params.minCommission,
-    params.priceUnit,
-    params.sellCommissionRate,
-    params.stampDutyRate,
-    params.transferFeeRate,
+  const tradeEntry = useGridTradeEntry({
+    currentStrategyId: persistence.currentStrategy?.id ?? null,
     result,
-  ]);
-
-  const getLevelQty = useCallback(
-    (levelKey: string) => {
-      const list = currentStrategyTrades.filter(t => t.levelKey === levelKey);
-      const q = getLevelExecuteState(list);
-      return {
-        openQty: q.openQty,
-        rounds: q.rounds,
-        awaitingSell: q.awaitingSell,
-      };
-    },
-    [currentStrategyTrades]
-  );
-
-  const openTrade = useCallback(
-    (side: 'buy' | 'sell', levelKey: string) => {
-      if (!persistence.currentStrategy || !result) {
-        message.warning('请先保存策略后再记账');
-        return;
-      }
-      const leg = result.legs.find(l => l.id === levelKey);
-      if (!leg) {
-        message.error('档位不存在或已失效');
-        return;
-      }
-      const q = getLevelQty(levelKey);
-      if (side === 'sell' && q.openQty <= 0) {
-        message.warning('该档无持仓可卖');
-        return;
-      }
-      setTradeDefaults({
-        side,
-        levelKey,
-        price: side === 'buy' ? leg.buyPrice : leg.sellPrice,
-        qty:
-          side === 'buy'
-            ? leg.buyShares
-            : defaultSellQty(q.openQty, leg.sellShares),
-        maxSellQty: side === 'sell' ? q.openQty : undefined,
-        priceDecimals,
-      });
-      setTradeModalOpen(true);
-    },
-    [getLevelQty, message, persistence.currentStrategy, priceDecimals, result]
-  );
+    params,
+    priceDecimals,
+    latestClose,
+    allTrades: tradesApi.trades,
+    createTrade: tradesApi.createTrade,
+  });
 
   const hasResult =
     result !== null &&
     result.gridData.length > 0 &&
     result.stressTest !== null &&
     result.calculationErrors.length === 0;
-
-  /**
-   * 结果区入场语言：首次生成时 KPI 行/图卡/明细卡/表格卡 fade+translateY stagger 进场；
-   * 重新生成、打开云端策略、恢复草稿共用「内容替换」语言——整区纯淡切并让摘要条
-   * 策略名/参数摘要微闪一次，交代「内容换了」而不重播整列。
-   */
-  useGSAP(
-    () => {
-      const region = resultRegionRef.current;
-      if (!region || isReducedMotion()) return;
-      if (!resultEntrancePlayedRef.current) {
-        resultEntrancePlayedRef.current = true;
-        const cards = region.querySelectorAll('.grid-result-card');
-        gsap.fromTo(
-          cards,
-          { autoAlpha: 0, y: 12 },
-          {
-            autoAlpha: 1,
-            y: 0,
-            duration: MOTION.duration.medium,
-            ease: MOTION.ease.out,
-            stagger: MOTION.stagger.card,
-          }
-        );
-        return;
-      }
-      gsap.fromTo(
-        region,
-        { autoAlpha: 0.35 },
-        {
-          autoAlpha: 1,
-          duration: MOTION.duration.small,
-          ease: MOTION.ease.out,
-        }
-      );
-      const summaryBits = document.querySelectorAll(
-        '.grid-summary-bar__strategy-name, .grid-summary-bar__meta'
-      );
-      if (summaryBits.length > 0) {
-        gsap.fromTo(
-          summaryBits,
-          { autoAlpha: 0.35 },
-          {
-            autoAlpha: 1,
-            duration: MOTION.duration.small,
-            ease: MOTION.ease.out,
-          }
-        );
-      }
-    },
-    { dependencies: [result] }
-  );
 
   const saveState = getGridStrategySaveState({
     hasResult,
@@ -420,9 +246,7 @@ function GridStrategyPageInner() {
       config: {
         ...generatedConfig,
         note:
-          generatedConfig.note ||
-          persistence.currentStrategy?.note ||
-          '',
+          generatedConfig.note || persistence.currentStrategy?.note || '',
       },
       resultSnapshot: result,
     };
@@ -471,11 +295,7 @@ function GridStrategyPageInner() {
 
   const handleCreateGridStrategy = () => {
     confirmDiscardIfNeeded(() => {
-      // 同页签另起新建：作废在途深链打开（persistence 会话代际保证过期的
-      // 成功/失败结果不再写入状态、不误伤后续保存与手动打开），并清掉 URL
-      // 残留的 strategy——mainTab 未变化不会触发常规写回，需显式清理
       persistence.cancelInFlightOpen();
-      // 看板卡片上「打开中」的转圈随之收掉，不等那个已被作废的请求回来
       setOpeningStrategyId(null);
       clearStaleStrategyParam();
       persistence.clearCurrentStrategy();
@@ -492,7 +312,6 @@ function GridStrategyPageInner() {
     }
 
     const next = calculateGrid();
-
     if (next.calculationErrors.length > 0) {
       setResult(next);
       message.error(next.calculationErrors[0]);
@@ -504,20 +323,13 @@ function GridStrategyPageInner() {
       params: { ...params },
       dynamicGridEnabled,
       dynamicGridMode,
-      note:
-        generatedConfig?.note ||
-        persistence.currentStrategy?.note ||
-        '',
+      note: generatedConfig?.note || persistence.currentStrategy?.note || '',
     });
     setGeneratedDirty(true);
     message.success('策略已生成');
     return true;
   };
 
-  /**
-   * 生成成功后滚动到 KPI 行：reduced-motion 退化为瞬时定位；
-   * 延迟 120ms 与结果入场错峰，避免滚动与新内容落位同帧双重运动。
-   */
   const scrollToPrimaryKpis = useCallback(() => {
     window.setTimeout(() => {
       document.getElementById('grid-primary-kpis')?.scrollIntoView({
@@ -528,15 +340,11 @@ function GridStrategyPageInner() {
   }, []);
 
   const handleGenerateStrategy = () => {
-    const ok = applyCalculationResult();
-    if (ok) {
-      scrollToPrimaryKpis();
-    }
+    if (applyCalculationResult()) scrollToPrimaryKpis();
   };
 
   const handleRegenerate = () => {
-    const ok = applyCalculationResult();
-    if (ok) {
+    if (applyCalculationResult()) {
       setParamsDrawerOpen(false);
       scrollToPrimaryKpis();
     }
@@ -560,11 +368,7 @@ function GridStrategyPageInner() {
     }
 
     if (persistence.requireLoginForSave(payload)) return;
-
-    setNameModalMode('create');
-    setRenameTarget(null);
-    setNameModalError(null);
-    setNameModalOpen(true);
+    nameModal.openCreate();
   };
 
   const handleNameSubmit = async (
@@ -572,25 +376,24 @@ function GridStrategyPageInner() {
     symbol: string,
     note: string
   ) => {
-    setNameModalError(null);
+    nameModal.setError(null);
     try {
-      if (nameModalMode === 'rename' && renameTarget) {
+      if (nameModal.mode === 'rename' && nameModal.renameTarget) {
         await persistence.renameStrategy(
-          renameTarget.id,
+          nameModal.renameTarget.id,
           name,
           symbol,
           note
         );
-        if (persistence.currentStrategy?.id === renameTarget.id) {
+        if (persistence.currentStrategy?.id === nameModal.renameTarget.id) {
           setGeneratedConfig(prev => (prev ? { ...prev, note } : prev));
         }
-        void refreshBoardStrategies();
         return;
       }
       const payload = buildSavePayload();
       if (!payload) {
         const err = new Error('当前没有可保存的结果');
-        setNameModalError(err.message);
+        nameModal.setError(err.message);
         throw err;
       }
       await persistence.createStrategy(name, {
@@ -604,31 +407,25 @@ function GridStrategyPageInner() {
       }
       setGeneratedDirty(false);
       void tradesApi.refresh();
-      void refreshBoardStrategies();
     } catch (error) {
-      setNameModalError(describeError(error, '保存失败，请重试'));
+      nameModal.setError(describeError(error, '保存失败，请重试'));
       throw error;
     }
   };
 
   const handleOpenStrategy = (id: string, onOpened?: () => void) => {
     confirmDiscardIfNeeded(() => {
-      // 用户的手动打开优先于还在路上的深链打开：先作废它，否则会被防重入锁挡掉，
-      // 最后打开的反而是深链里的旧策略
       persistence.cancelInFlightOpen();
       setOpeningStrategyId(id);
-      void persistence.openStrategy(id)
+      void persistence
+        .openStrategy(id)
         .then(opened => {
-          // 仅在真正打开成功时回调（防重入跳过 / 登录失效会 resolve false）
           if (!opened) return;
-          // 手动打开成功后，网址里残留的深链策略已作废：
-          // 不清掉的话，刷新会让旧策略盖掉用户刚打开的这个
           clearStaleStrategyParam();
           onOpened?.();
         })
         .catch(handleOpenStrategyError)
         .finally(() => {
-          // 只清自己这一次的加载态：期间若已被更新的一次打开取代，加载态归它管
           setOpeningStrategyId(current => (current === id ? null : current));
         });
     });
@@ -637,8 +434,7 @@ function GridStrategyPageInner() {
   const runInFlight = useKeyedInFlight();
 
   const handleDeleteStrategy = (strategy: GridStrategyMetadata) => {
-    // 库表对 grid_strategy_trades.strategy_id 定义了 ON DELETE CASCADE（见
-    // docs/superpowers/specs/2026-09-09-grid-portfolio-journal-design.md），删除必须说清连带后果
+    // 库表对 grid_strategy_trades.strategy_id 定义了 ON DELETE CASCADE
     const tradeCount = tradesApi.trades.filter(
       t => t.strategyId === strategy.id
     ).length;
@@ -658,7 +454,6 @@ function GridStrategyPageInner() {
           try {
             await persistence.deleteStrategy(strategy.id);
             await tradesApi.refresh();
-            await refreshBoardStrategies();
             message.success('已删除');
           } catch (error) {
             message.error(describeError(error, '删除失败，请重试'));
@@ -672,8 +467,6 @@ function GridStrategyPageInner() {
     const wasCloud = persistence.currentStrategy !== null;
     persistence.handleSignedOut();
     setOpeningStrategyId(null);
-    // 不在这里重置流水筛选：重置会触发网址写回，把还没确认失效的深链参数抹掉。
-    // 未登录时流水页签只显示登录入口，筛选值不外露；重新登录后页面会按网址恢复
     if (wasCloud) {
       resetCalculatorDraft();
     }
@@ -684,9 +477,11 @@ function GridStrategyPageInner() {
     onMinTradeUnitChange: (value: number | null) =>
       updateParam('minTradeUnit', value),
     priceUnit: params.priceUnit,
-    onPriceUnitChange: (value: number | null) => updateParam('priceUnit', value),
+    onPriceUnitChange: (value: number | null) =>
+      updateParam('priceUnit', value),
     basePrice: params.basePrice,
-    onBasePriceChange: (value: number | null) => updateParam('basePrice', value),
+    onBasePriceChange: (value: number | null) =>
+      updateParam('basePrice', value),
     minPrice: params.minPrice,
     onMinPriceChange: (value: number | null) => updateParam('minPrice', value),
     amountPerGrid: params.amountPerGrid,
@@ -712,92 +507,7 @@ function GridStrategyPageInner() {
     onModeChange: setDynamicGridMode,
   };
 
-  const generateFooter = (
-    <div className="space-y-2">
-      <Button
-        type="primary"
-        size="large"
-        shape="round"
-        block
-        onClick={handleGenerateStrategy}
-        disabled={errors.length > 0}
-      >
-        生成策略
-      </Button>
-      {errors.length > 0 ? (
-        <p className="text-xs text-[var(--loss)]">{errors[0]}</p>
-      ) : null}
-    </div>
-  );
-
-  const regenerateFooter = (
-    <div className="space-y-2">
-      <Button
-        type="primary"
-        size="large"
-        shape="round"
-        block
-        onClick={handleRegenerate}
-        disabled={errors.length > 0}
-      >
-        重新生成
-      </Button>
-      {errors.length > 0 ? (
-        <p className="text-xs text-[var(--loss)]">{errors[0]}</p>
-      ) : null}
-    </div>
-  );
-
   const summaryParams = generatedConfig?.params ?? params;
-  const calculationErrors = result?.calculationErrors ?? [];
-  const warnings = result?.warnings ?? [];
-  const strategyState = result?.state ?? null;
-  const stressTest = result?.stressTest ?? null;
-  const gridData = result?.gridData ?? [];
-  const aggregatedRows = result?.aggregatedRows ?? [];
-  const legs = result?.legs ?? [];
-  const amountPerGrid = result?.amountPerGrid ?? 0;
-
-  /** 参数告警与跌破边界提示：进场 0fr→1fr 展开加淡入，离场瞬切（见 grid.css .grid-reveal） */
-  const statusBlocks = (
-    <>
-      {warnings.length > 0 && hasResult && (
-        <div className="grid-reveal">
-          <div className="grid-reveal__inner">
-            <div className="mb-4 space-y-2">
-              {warnings.map(warning => (
-                <div
-                  key={warning.code}
-                  role="alert"
-                  className={`rounded-[var(--radius-compact)] border px-4 py-3 text-sm ${
-                    warning.level === 'error'
-                      ? 'border-[var(--loss)] bg-[color-mix(in_srgb,var(--loss)_8%,var(--card))]'
-                      : 'border-[color-mix(in_srgb,var(--accent-warm)_40%,var(--border))] bg-[color-mix(in_srgb,var(--accent-warm)_6%,var(--card))]'
-                  }`}
-                >
-                  {warning.message}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {strategyState === 'stopped' && (
-        <div className="grid-reveal">
-          <div className="grid-reveal__inner">
-            <div
-              role="status"
-              className="mb-4 rounded-[var(--radius-compact)] border border-[var(--loss)] bg-[color-mix(in_srgb,var(--loss)_8%,var(--card))] px-4 py-3 text-sm"
-            >
-              当前价格已跌破最低价边界。本策略不再自动加码，等待价格回到网格区间，或重新调整基准价与最低价。
-            </div>
-          </div>
-        </div>
-      )}
-    </>
-  );
-
   const loginTitle =
     persistence.loginPurpose === 'library'
       ? '登录以查看我的策略'
@@ -854,233 +564,103 @@ function GridStrategyPageInner() {
         {/* key 随页签切换重挂载：新内容做一次轻淡入，交代"切到哪一页" */}
         <div
           key={mainTab}
-          className="animate-[viewFadeIn_0.24s_var(--ease-out-expo)_both]"
+          className="animate-[viewFadeIn_var(--motion-duration-medium)_var(--motion-ease-out)_both]"
         >
-        {mainTab === 'board' ? (
-          /* Tab 面板切换：新内容统一 small 档淡入上移（grid-tab-panel），与 ink bar 同节奏 */
-          <div key="board" className="grid-tab-panel">
-            {!persistence.user ? (
-              <Card>
-                <Empty description="登录后查看组合看板">
-                  <Button
-                    type="primary"
-                    shape="round"
-                    onClick={() => persistence.setLoginOpen(true)}
-                  >
-                    登录
-                  </Button>
-                </Empty>
-              </Card>
-            ) : (
-              <GridPortfolioBoard
-                strategies={boardStrategies}
-                trades={tradesApi.trades}
-                loading={boardLoading || tradesApi.loading}
-                openingStrategyId={openingStrategyId}
-                onOpenCalculator={id => {
-                  // 等策略结果写入后再切 tab，避免先闪计算器初始页再跳结果页；
-                  // 若等待期间用户已手动切走 tab，则尊重用户选择不强切
-                  handleOpenStrategy(id, () => {
-                    if (mainTabRef.current === 'board') switchMainTab('calc');
-                  });
-                }}
-                onOpenJournal={id => {
-                  setJournalStrategyFilter(id);
-                  switchMainTab('journal');
-                }}
-                onEdit={strategy => {
-                  setNameModalMode('rename');
-                  setRenameTarget(strategy);
-                  setNameModalError(null);
-                  setNameModalOpen(true);
-                }}
-              />
-            )}
-          </div>
-        ) : null}
-
-        {mainTab === 'journal' ? (
-          <div key="journal" className="grid-tab-panel">
-            {!persistence.user ? (
-              <div className="grid-card p-4 sm:p-6">
-                <Empty description="登录后查看成交流水">
-                  <Button
-                    type="primary"
-                    shape="round"
-                    onClick={() => persistence.setLoginOpen(true)}
-                  >
-                    登录
-                  </Button>
-                </Empty>
-              </div>
-            ) : (
-              <div className="grid-card p-4 sm:p-6">
-                <GridTradeJournal
+          {mainTab === 'board' ? (
+            <div key="board" className="grid-tab-panel">
+              {!persistence.user ? (
+                <Card>
+                  <Empty description="登录后查看组合看板">
+                    <Button
+                      type="primary"
+                      shape="round"
+                      onClick={() => persistence.setLoginOpen(true)}
+                    >
+                      登录
+                    </Button>
+                  </Empty>
+                </Card>
+              ) : (
+                <GridPortfolioBoard
                   strategies={boardStrategies}
                   trades={tradesApi.trades}
-                  strategyId={journalStrategyFilter}
-                  onStrategyChange={setJournalStrategyFilter}
-                  loadError={tradesApi.error}
-                  onRetry={() => void tradesApi.refresh()}
-                  loading={tradesApi.loading}
-                  onDelete={async id => {
-                    // 成败提示由流水组件统一负责（失败保留确认框便于重试），页面不再双重 toast
-                    await tradesApi.deleteTrade(id);
+                  loading={boardLoading || tradesApi.loading}
+                  openingStrategyId={openingStrategyId}
+                  onOpenCalculator={id => {
+                    handleOpenStrategy(id, () => {
+                      if (mainTabRef.current === 'board') switchMainTab('calc');
+                    });
                   }}
+                  onOpenJournal={id => {
+                    setJournalStrategyFilter(id);
+                    switchMainTab('journal');
+                  }}
+                  onEdit={nameModal.openRename}
                 />
-              </div>
-            )}
-          </div>
-        ) : null}
-
-        {mainTab === 'calc' ? (
-          /* 计算器面板容器只在 Tab 切换时淡入；空态↔结果态互换不重播（由结果区入场语言接管） */
-          <div key="calc" className="grid-tab-panel">
-            {!hasResult ? (
-              <>
-                <ErrorAlert errors={errors} />
-            <ErrorAlert errors={calculationErrors} title="策略生成失败" />
-
-            <div className="grid grid-cols-12 gap-4 sm:gap-8 xl:gap-10">
-              <div className="col-span-12 xl:col-span-4">
-                <GridParamsPanel
-                  {...paramsPanelProps}
-                  footer={generateFooter}
-                />
-              </div>
-
-              <div className="col-span-12 xl:col-span-8">
-                <div className="flex min-h-[320px] items-center justify-center rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--card)] px-4 sm:min-h-[480px] sm:px-6 lg:min-h-[520px]">
-                  <div className="max-w-sm text-center">
-                    <p className="mb-2 text-sm font-medium text-[var(--foreground)]">
-                      {calculationErrors.length > 0
-                        ? '未能生成有效档位'
-                        : '尚无计算结果'}
-                    </p>
-                    <p className="text-[13px] leading-relaxed text-[var(--muted-foreground)]">
-                      {calculationErrors.length > 0
-                        ? calculationErrors[0]
-                        : '完成左侧参数配置后点击「生成策略」，策略优势推演与明细表格将在此呈现'}
-                    </p>
-                    {calculationErrors.length > 0 ? (
-                      <button
-                        type="button"
-                        className="mt-4 text-sm font-semibold text-[var(--accent)]"
-                        onClick={() => setResult(null)}
-                      >
-                        返回修改
-                      </button>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
+              )}
             </div>
-              </>
-            ) : (
-              <>
-            <GridParamsSummaryBar
-              basePrice={summaryParams.basePrice}
-              minPrice={summaryParams.minPrice}
-              amountPerGrid={summaryParams.amountPerGrid}
-              gridCount={gridData.length}
-              priceDecimals={priceDecimals}
-              strategyName={persistence.currentStrategy?.name ?? null}
-              draftDirty={draftDirty}
-              onEdit={() => setParamsDrawerOpen(true)}
-              saveLabel={saveState.label}
-              saveDisabled={saveState.disabled}
-              saveLoading={persistence.writeLoading}
-              saveReason={saveState.reason}
-              onSave={handleSaveClick}
-            />
+          ) : null}
 
-            {statusBlocks}
-
-            {/* 结果区：四张卡片带 grid-result-card 标记，供首次生成 stagger 入场选中 */}
-            <div className="space-y-8" ref={resultRegionRef}>
-              {stressTest ? (
-                <div className="grid-result-card">
-                  <GridPrimaryKpiRow stressTest={stressTest} />
+          {mainTab === 'journal' ? (
+            <div key="journal" className="grid-tab-panel">
+              {!persistence.user ? (
+                <div className="grid-card p-4 sm:p-6">
+                  <Empty description="登录后查看成交流水">
+                    <Button
+                      type="primary"
+                      shape="round"
+                      onClick={() => persistence.setLoginOpen(true)}
+                    >
+                      登录
+                    </Button>
+                  </Empty>
                 </div>
-              ) : null}
-
-              <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:gap-8">
-                <div className="grid-result-card grid-card flex h-full flex-col p-4 sm:p-6 md:p-8 xl:col-span-7">
-                  <LazyStrategyComparisonChart
-                    gridData={gridData}
-                    basePrice={summaryParams.basePrice}
-                    priceDecimals={priceDecimals}
-                  />
-                </div>
-
-                <div className="grid-result-card grid-card h-full p-4 sm:p-6 md:p-8 xl:col-span-5">
-                  <div className="mb-5 border-b border-[var(--border)] pb-4">
-                    <h3 className="ds-section-title">资金与收益明细</h3>
-                    <p className="mt-1 text-xs text-[var(--muted-foreground)]">
-                      资金压力、滚动收益与底仓
-                    </p>
-                  </div>
-                  {stressTest ? (
-                    <StatsCards
-                      stressTest={stressTest}
-                      omitPrimary
-                      compact
-                    />
-                  ) : null}
-                </div>
-              </div>
-
-              <div className="grid-result-card grid-card p-4 sm:p-6 md:p-8">
-                <div className="mb-6 border-b border-[var(--border)] pb-4 sm:mb-8 sm:pb-6">
-                  <h3 className="ds-section-title text-lg">网格计算结果</h3>
-                  <p className="mt-1 text-xs text-[var(--muted-foreground)]">
-                    共 {gridData.length} 个网格档位 · {aggregatedRows.length}{' '}
-                    个聚合组
-                  </p>
-                </div>
-
-                <div className="overflow-x-auto">
-                  <GridResultTable
-                    aggregatedRows={aggregatedRows}
-                    legs={legs}
-                    basePrice={summaryParams.basePrice}
-                    priceDecimals={priceDecimals}
-                    positionQuote={positionQuote}
-                    tradeActions={{
-                      strategyId: persistence.currentStrategy?.id ?? null,
-                      getLevelQty,
-                      onTrade: openTrade,
+              ) : (
+                <div className="grid-card p-4 sm:p-6">
+                  <GridTradeJournal
+                    strategies={boardStrategies}
+                    trades={tradesApi.trades}
+                    strategyId={journalStrategyFilter}
+                    onStrategyChange={setJournalStrategyFilter}
+                    loadError={tradesApi.error}
+                    onRetry={() => void tradesApi.refresh()}
+                    loading={tradesApi.loading}
+                    onDelete={async id => {
+                      await tradesApi.deleteTrade(id);
                     }}
                   />
                 </div>
-              </div>
+              )}
             </div>
+          ) : null}
 
-            <Drawer
-              title="修改参数"
-              open={paramsDrawerOpen}
-              onClose={() => setParamsDrawerOpen(false)}
-              placement={isMobile ? 'bottom' : 'right'}
-              width={isMobile ? undefined : 420}
-              height={isMobile ? '90%' : undefined}
-              destroyOnHidden={false}
-              getContainer={() => shellRef.current ?? document.body}
-              rootClassName="grid-params-drawer"
-              styles={{
-                body: { padding: 16 },
-              }}
-            >
-              <ErrorAlert errors={errors} />
-              <GridParamsPanel
-                {...paramsPanelProps}
-                embedded
-                footer={regenerateFooter}
+          {mainTab === 'calc' ? (
+            <div key="calc" className="grid-tab-panel">
+              <GridCalculatorView
+                result={result}
+                hasResult={hasResult}
+                errors={errors}
+                summaryParams={summaryParams}
+                priceDecimals={priceDecimals}
+                strategyName={persistence.currentStrategy?.name ?? null}
+                draftDirty={draftDirty}
+                saveState={saveState}
+                saveLoading={persistence.writeLoading}
+                paramsDrawerOpen={paramsDrawerOpen}
+                isMobile={isMobile}
+                shellRef={shellRef}
+                paramsPanelProps={paramsPanelProps}
+                positionQuote={tradeEntry.positionQuote}
+                tradeActions={tradeEntry.tradeActions}
+                onGenerate={handleGenerateStrategy}
+                onRegenerate={handleRegenerate}
+                onSave={handleSaveClick}
+                onOpenParamsDrawer={() => setParamsDrawerOpen(true)}
+                onCloseParamsDrawer={() => setParamsDrawerOpen(false)}
+                onResetResult={() => setResult(null)}
               />
-            </Drawer>
-              </>
-            )}
-          </div>
-        ) : null}
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -1107,64 +687,37 @@ function GridStrategyPageInner() {
         onClose={persistence.closeLibrary}
         onRetry={() => void persistence.openLibrary()}
         onOpenStrategy={handleOpenStrategy}
-        onRenameStrategy={strategy => {
-          setNameModalMode('rename');
-          setRenameTarget(strategy);
-          setNameModalError(null);
-          setNameModalOpen(true);
-        }}
+        onRenameStrategy={nameModal.openRename}
         onDeleteStrategy={handleDeleteStrategy}
       />
 
       <GridStrategyNameOverlay
-        open={nameModalOpen}
-        mode={nameModalMode}
+        open={nameModal.open}
+        mode={nameModal.mode}
         initialName={
-          nameModalMode === 'rename' ? renameTarget?.name : undefined
+          nameModal.mode === 'rename' ? nameModal.renameTarget?.name : undefined
         }
         initialSymbol={
-          nameModalMode === 'rename' ? renameTarget?.symbol : undefined
+          nameModal.mode === 'rename'
+            ? nameModal.renameTarget?.symbol
+            : undefined
         }
         initialNote={
-          nameModalMode === 'rename' ? renameTarget?.note : undefined
+          nameModal.mode === 'rename' ? nameModal.renameTarget?.note : undefined
         }
         loading={persistence.writeLoading}
-        error={nameModalError}
-        onCancel={() => setNameModalOpen(false)}
+        error={nameModal.error}
+        onCancel={nameModal.close}
         onSubmit={handleNameSubmit}
       />
 
       <GridTradeEntryModal
-        open={tradeModalOpen}
-        loading={tradeSubmitting}
-        defaults={tradeDefaults}
-        onCancel={() => setTradeModalOpen(false)}
-        afterClose={() => setTradeDefaults(null)}
-        onSubmit={async values => {
-          const strategyId = persistence.currentStrategy?.id;
-          if (!strategyId || !tradeDefaults) return;
-          setTradeSubmitting(true);
-          try {
-            await tradesApi.createTrade({
-              strategyId,
-              levelKey: tradeDefaults.levelKey,
-              side: tradeDefaults.side,
-              price: values.price,
-              qty: values.qty,
-              tradeDate: values.tradeDate,
-            });
-            message.success(
-              tradeDefaults.side === 'buy'
-                ? '已记录买入（卖出后可再买）'
-                : '已记录卖出（可再开一轮）'
-            );
-            setTradeModalOpen(false);
-          } catch (error) {
-            message.error(describeError(error, '记账失败，请重试'));
-          } finally {
-            setTradeSubmitting(false);
-          }
-        }}
+        open={tradeEntry.tradeModalOpen}
+        loading={tradeEntry.tradeSubmitting}
+        defaults={tradeEntry.tradeDefaults}
+        onCancel={tradeEntry.closeTradeModal}
+        afterClose={tradeEntry.clearTradeDefaults}
+        onSubmit={tradeEntry.submitTrade}
       />
     </div>
   );

@@ -30,9 +30,9 @@
 | **Batch 1** | 消除循环依赖与跨层违规、收敛 Env/Auth/Error/Motion 基础设施 | `done` | `5e3b1d1` | 环/跨层/env 全部清零；Family/Sunburst 首屏 JS -36kB；71 suites/388 tests 全绿 |
 | **Batch 2** | Supabase 仓储层与行情数据层归一（深模块 + 拆分家庭财务仓储） | `done` | `2c50946` | 仓储共性收口+家庭仓储模块化+枚举校验；72 suites/393 tests + build 全绿 |
 | **Batch 3** | Sunburst 域收口至 `src/lib/sunburst/` 并删除 `src/utils/` 平行目录 | `done` | `3c268b7` | `src/utils/` 彻底移除并封禁回流；72 suites/393 tests + build 全绿 |
-| **Batch 4** | Grid 领域模型归一、清理 legacy 冗余与迁移组件内纯逻辑 | `done` | committed | 类型/工具/纯逻辑全部归拢 `lib/grid/`；O(N²) 优化为 O(N log N)；72 suites/393 tests 全绿 |
-| **Batch 5** | Grid 页面与 Hook 状态所有权治理（拆分 1165 行 god page） | `in_progress` | — | — |
-| **Batch 6** | Index-Levels 域归一与 Chart/Tracker 大组件拆分 | `pending` | — | — |
+| **Batch 4** | Grid 领域模型归一、清理 legacy 冗余与迁移组件内纯逻辑 | `done` | `f7ec041` | 类型/工具/纯逻辑全部归拢 `lib/grid/`；O(N²) 优化为 O(N log N)；72 suites/393 tests 全绿 |
+| **Batch 5** | Grid 页面与 Hook 状态所有权治理（拆分 1165 行 god page） | `done` | committed | `grid/page.tsx` 缩减 >50%，拆出 3 个状态 Hook 与 `GridCalculatorView`；72 suites/393 tests 全绿 |
+| **Batch 6** | Index-Levels 域归一与 Chart/Tracker 大组件拆分 | `in_progress` | — | — |
 | **Batch 7** | Family Finance UI 归一、共享 AuthGate、Shell 与 CSS Token 治理 | `pending` | — | — |
 | **Batch 8** | API 路由可靠性加固（超时/缓存/去重）、架构契约测试与全量 E2E 验收 | `pending` | — | — |
 

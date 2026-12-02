@@ -122,14 +122,17 @@ export function GridStepConfig({
 
   const alignSwitch = (
     <div className="flex shrink-0 items-center gap-2 sm:pt-1">
-      <span className="flex items-center gap-1 text-xs font-medium text-[var(--foreground)]">
+      <label
+        htmlFor="align-step-switch"
+        className="flex cursor-pointer items-center gap-1 text-xs font-medium text-[var(--foreground)]"
+      >
         对齐步长
         <HelpTooltip
           title={alignLastGridTooltip}
           placement="topLeft"
           maxWidth="16rem"
         />
-      </span>
+      </label>
       <button
         id="align-step-switch"
         role="switch"

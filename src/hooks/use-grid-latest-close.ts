@@ -1,0 +1,62 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { extractEtfCode } from '@/lib/market/market-primitives';
+import { createBrowserSupabaseClient } from '@/lib/supabase/client';
+import {
+  fetchLatestEtfCloses,
+  type EtfLatestClose,
+} from '@/lib/supabase/etf-daily-repository';
+
+/**
+ * 批量读取多个标的对应的最新 ETF 收盘价（供组合看板与计算器复用，避免组件内直连 Supabase）。
+ */
+export function useGridLatestCloses(
+  symbols: readonly string[]
+): Map<string, EtfLatestClose> {
+  const [closes, setCloses] = useState<Map<string, EtfLatestClose>>(
+    () => new Map()
+  );
+
+  const codesKey = useMemo(() => {
+    const unique = Array.from(
+      new Set(
+        symbols
+          .map(symbol => extractEtfCode(symbol))
+          .filter((code): code is string => code != null)
+      )
+    ).sort();
+    return unique.join(',');
+  }, [symbols]);
+
+  useEffect(() => {
+    if (!codesKey) {
+      setCloses(new Map());
+      return;
+    }
+    const codes = codesKey.split(',');
+    let cancelled = false;
+    void fetchLatestEtfCloses(createBrowserSupabaseClient(), codes)
+      .then(map => {
+        if (!cancelled) setCloses(map);
+      })
+      .catch(() => {
+        if (!cancelled) setCloses(new Map());
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [codesKey]);
+
+  return closes;
+}
+
+/**
+ * 读取单个策略标的对应的最新 ETF 收盘价。
+ */
+export function useGridLatestClose(symbol: string): number | null {
+  const symbols = useMemo(() => (symbol ? [symbol] : []), [symbol]);
+  const closes = useGridLatestCloses(symbols);
+  const code = extractEtfCode(symbol);
+  return code ? (closes.get(code)?.close ?? null) : null;
+}

@@ -1,11 +1,10 @@
 'use client';
 
 import { GridPortfolioCard, toPortfolioCardView } from '@/components/grid/grid-portfolio-card';
+import { useGridLatestCloses } from '@/hooks/use-grid-latest-close';
 import { formatGridAmount, formatSignedGridAmount } from '@/lib/grid/format-grid-amount';
 import { extractEtfCode } from '@/lib/market/market-primitives';
 import { MOTION, isReducedMotion } from '@/lib/motion';
-import { createBrowserSupabaseClient } from '@/lib/supabase/client';
-import { fetchLatestEtfCloses, type EtfLatestClose } from '@/lib/supabase/etf-daily-repository';
 import type { GridStrategyTrade } from '@/types/grid-strategy-trade';
 import type { SavedGridStrategyV1 } from '@/types/grid-strategy-storage';
 import { Card, Empty, Input, Select } from 'antd';
@@ -161,36 +160,13 @@ export function GridPortfolioBoard({
   onEdit,
 }: GridPortfolioBoardProps) {
   const [sort, setSort] = useState<BoardSort>('maxLoss');
-  const [closes, setCloses] = useState<Map<string, EtfLatestClose>>(
-    () => new Map()
+  const strategySymbols = useMemo(
+    () => strategies.map(s => s.symbol),
+    [strategies]
   );
+  const closes = useGridLatestCloses(strategySymbols);
   const cardsRef = useRef<HTMLDivElement>(null);
   const flipStateRef = useRef<BoardFlipState | null>(null);
-
-  useEffect(() => {
-    const codes = Array.from(
-      new Set(
-        strategies
-          .map(s => extractEtfCode(s.symbol))
-          .filter((c): c is string => c != null)
-      )
-    );
-    if (codes.length === 0) {
-      setCloses(new Map());
-      return;
-    }
-    let cancelled = false;
-    void fetchLatestEtfCloses(createBrowserSupabaseClient(), codes)
-      .then(map => {
-        if (!cancelled) setCloses(map);
-      })
-      .catch(() => {
-        if (!cancelled) setCloses(new Map());
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [strategies]);
 
   const cards = useMemo(() => {
     return strategies.map(strategy => {

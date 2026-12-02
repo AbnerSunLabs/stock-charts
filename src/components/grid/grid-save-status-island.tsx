@@ -1,6 +1,7 @@
 'use client';
 
 import { CheckOutlined } from '@ant-design/icons';
+import { DsTooltip } from '@/components/shared/help-tooltip';
 import { MOTION, isReducedMotion } from '@/lib/motion';
 import { useGSAP } from '@gsap/react';
 import { gsap } from 'gsap';
@@ -100,9 +101,9 @@ export function GridSaveStatusIsland({
   return (
     <div ref={rootRef} className="grid-save-island-wrap">
       {reason && disabled ? (
-        <span className="grid-save-island-wrap__tooltip" title={reason}>
-          {button}
-        </span>
+        <DsTooltip title={reason}>
+          <span className="inline-flex">{button}</span>
+        </DsTooltip>
       ) : (
         button
       )}
