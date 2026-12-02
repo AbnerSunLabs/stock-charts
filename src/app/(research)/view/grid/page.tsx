@@ -43,7 +43,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
  */
 export default function GridStrategyPage() {
   return (
-    <div className="relative overflow-x-hidden text-[var(--foreground)] animate-[viewFadeIn_var(--motion-duration-medium)_var(--motion-ease-out)_both]">
+    <div className="relative overflow-x-hidden text-[var(--foreground)] animate-[opacityFadeIn_var(--motion-duration-medium)_var(--motion-ease-out)_both]">
       <GridAntdProvider>
         <GridStrategyPageInner />
       </GridAntdProvider>
@@ -70,6 +70,8 @@ function GridStrategyPageInner() {
 
   const screens = Grid.useBreakpoint();
   const isMobile = screens.md === false;
+  /** 结果区整组卡片入场只在「首次生成」播放，切页签返回时不重播整列 stagger */
+  const resultEntrancePlayedRef = useRef(false);
 
   useEffect(() => {
     shellRef.current = document.querySelector('.grid-shell');
@@ -649,6 +651,7 @@ function GridStrategyPageInner() {
                 paramsDrawerOpen={paramsDrawerOpen}
                 isMobile={isMobile}
                 shellRef={shellRef}
+                resultEntrancePlayedRef={resultEntrancePlayedRef}
                 paramsPanelProps={paramsPanelProps}
                 positionQuote={tradeEntry.positionQuote}
                 tradeActions={tradeEntry.tradeActions}

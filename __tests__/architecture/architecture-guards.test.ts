@@ -3,6 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { parseFundNavScript } from '@/lib/index-levels/fund-nav';
+import { DEFAULT_GRID_PARAMS } from '@/types/grid';
 
 describe('Architecture Guard 自动化契约', () => {
   it('全仓通过 check-architecture 守卫（零环、零跨层、零幽灵依赖、零散落 env、零 src/utils）', () => {
@@ -12,6 +13,11 @@ describe('Architecture Guard 自动化契约', () => {
       encoding: 'utf8',
     });
     expect(output).toContain('0 项违规');
+  });
+
+  it('DEFAULT_GRID_PARAMS 默认总预算基线未被意外漂移', () => {
+    expect(DEFAULT_GRID_PARAMS.totalBudget).toBe(500000);
+    expect(DEFAULT_GRID_PARAMS.amountPerGrid).toBe(10000);
   });
 });
 

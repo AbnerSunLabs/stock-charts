@@ -1,11 +1,11 @@
 import {
   compareCloseToAnchor,
-  extractEtfCode,
   formatCloseMonthDay,
   formatDistancePct,
   pickLatestAwaitingSellPrice,
   pickNearestUnboughtBuyPrice,
 } from '@/lib/grid/grid-board-close-quote';
+import { extractEtfCode } from '@/lib/market/market-primitives';
 import type { GridStrategyTrade } from '@/types/grid-strategy-trade';
 
 function trade(

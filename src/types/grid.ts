@@ -64,7 +64,7 @@ export const DEFAULT_GRID_PARAMS: GridParams = {
   priceUnit: 0.001,
   basePrice: 1,
   minPrice: 0.5,
-  totalBudget: 100000,
+  totalBudget: 500000,
   budgetMode: 'manual',
   amountPerGrid: 10000,
   smallGridStep: 5,

@@ -1,9 +1,14 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+
+/** 等待网格页静态 SSR 与客户端水合就绪后再交互，避免点击落在未绑定事件的静态按钮上 */
+async function openGridPage(page: Page, path = '/view/grid') {
+  await page.goto(path, { waitUntil: 'networkidle' });
+}
 
 test.describe('网格策略', () => {
   test('默认参数可生成策略结果', async ({ page }) => {
-    await page.goto('/view/grid');
+    await openGridPage(page);
 
     await page.getByRole('button', { name: '生成策略' }).click();
 
@@ -14,7 +19,7 @@ test.describe('网格策略', () => {
   });
 
   test('结果态可打开参数抽屉并重新生成', async ({ page }) => {
-    await page.goto('/view/grid');
+    await openGridPage(page);
     await page.getByRole('button', { name: '生成策略' }).click();
     await expect(page.getByRole('button', { name: '修改参数' })).toBeVisible({
       timeout: 15_000,
@@ -39,7 +44,7 @@ test.describe('网格策略', () => {
   });
 
   test('生成后表格处于全宽结果区', async ({ page }) => {
-    await page.goto('/view/grid');
+    await openGridPage(page);
     await page.getByRole('button', { name: '生成策略' }).click();
     await expect(page.getByText('网格计算结果')).toBeVisible({ timeout: 15_000 });
 
@@ -57,7 +62,7 @@ test.describe('网格策略', () => {
     const pageErrors: string[] = [];
     page.on('pageerror', err => pageErrors.push(err.message));
 
-    await page.goto('/view/grid');
+    await openGridPage(page);
     await page.getByRole('button', { name: '生成策略' }).click();
     await expect(page.getByText('网格计算结果')).toBeVisible({ timeout: 15_000 });
 
@@ -115,7 +120,7 @@ test.describe('网格策略', () => {
   });
 
   test('下载表格后保持用户手动展开的聚合组', async ({ page }) => {
-    await page.goto('/view/grid');
+    await openGridPage(page);
     await page.getByRole('button', { name: '生成策略' }).click();
     await expect(page.getByText('网格计算结果')).toBeVisible({ timeout: 15_000 });
 
@@ -136,7 +141,7 @@ test.describe('网格策略', () => {
   });
 
   test('全部收起时下载表格不改变页面展开状态', async ({ page }) => {
-    await page.goto('/view/grid');
+    await openGridPage(page);
     await page.getByRole('button', { name: '生成策略' }).click();
     await expect(page.getByText('网格计算结果')).toBeVisible({ timeout: 15_000 });
 
@@ -152,7 +157,7 @@ test.describe('网格策略', () => {
   });
 
   test('最低价不低于基准价时禁用生成并展示错误', async ({ page }) => {
-    await page.goto('/view/grid');
+    await openGridPage(page);
 
     await page.locator('#minPrice').fill('1.5');
     await page.locator('#basePrice').fill('1');
@@ -163,7 +168,7 @@ test.describe('网格策略', () => {
   });
 
   test('未登录保存与我的策略弹出网格登录弹窗', async ({ page }) => {
-    await page.goto('/view/grid');
+    await openGridPage(page);
     await expect(page.getByRole('button', { name: '我的策略' })).toBeVisible();
 
     await page.getByRole('button', { name: '我的策略' }).click();
@@ -185,7 +190,7 @@ test.describe('网格策略', () => {
   });
 
   test('未登录打开带策略参数的流水链接：停在流水页签且网址参数保留', async ({ page }) => {
-    await page.goto('/view/grid?tab=journal&strategy=deep-1');
+    await openGridPage(page, '/view/grid?tab=journal&strategy=deep-1');
 
     await expect(page.getByText('登录后查看成交流水')).toBeVisible();
     // 未登录时无法确认策略是否存在：参数原样保留，登录回跳后还能接着用

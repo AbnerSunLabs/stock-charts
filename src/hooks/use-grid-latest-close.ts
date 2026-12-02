@@ -31,7 +31,7 @@ export function useGridLatestCloses(
 
   useEffect(() => {
     if (!codesKey) {
-      setCloses(new Map());
+      setCloses(prev => (prev.size > 0 ? new Map() : prev));
       return;
     }
     const codes = codesKey.split(',');

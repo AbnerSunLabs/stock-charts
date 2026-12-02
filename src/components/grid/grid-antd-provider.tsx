@@ -32,11 +32,14 @@ export function GridAntdProvider({ children }: GridAntdProviderProps) {
           colorBgContainer: '#ffffff',
           zIndexPopupBase: 10000,
           colorBgSpotlight: '#ffffff',
-          colorTextLightSolid: '#0a0b0d',
+          colorTextLightSolid: '#ffffff',
           fontFamily:
             '-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif',
         },
         components: {
+          Tooltip: {
+            colorTextLightSolid: '#0a0b0d',
+          },
           InputNumber: {
             controlHeight: 48,
             fontSize: 16,

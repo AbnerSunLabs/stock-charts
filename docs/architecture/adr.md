@@ -8,7 +8,7 @@
 - **背景**：仓库在 `src/` 中直接导入 `@ant-design/icons`（11 处）与 `dayjs`（9 处），却未在 `package.json` 中声明；在 `npm` 扁平 hoisting 下被掩盖，但在 `pnpm` 严格模式（`scripts/orca-setup.sh` 默认工具链）下导致 `tsc --noEmit` 与 `next build` 直接失败。同时 `.eslintrc.json` 缺少 `"root": true`，且 CI 缺少显式 `lint` / `typecheck` / 架构依赖检查。
 - **方案对比**：
   - 方案 A：引入 `dependency-cruiser` / `eslint-plugin-boundaries` 等第三方包。会增加构建依赖与配置复杂度。
-  - 方案 B（选定）：显式补全 `package.json` 的直接依赖，编写零外部依赖的 `scripts/check-architecture.mjs` 静态分析守卫，接入 `package.json` 与 CI，并配套 Jest 架构契约测试。
+  - 方案 B（选定）：显式补全 `package.json` 的直接依赖，基于仓库既有 `typescript` 编译器 API 编写零新增依赖的 `scripts/check-architecture.mjs` AST 静态分析守卫（Batch 9 由正则升级为完整 TypeScript AST），接入 `package.json`、`ci.yml` 与 Jest 架构契约测试。
 - **Deletion Test**：该守卫脚本直接防止循环依赖、跨层违规、幽灵依赖与 `process.env` 散落回流，删掉它将失去自动化防回归能力，值得保留。
 
 ---

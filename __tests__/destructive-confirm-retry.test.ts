@@ -13,8 +13,8 @@ import { FamilyMentalAccountsPanel } from '@/components/family/family-mental-acc
 import { FamilyOverviewPage } from '@/components/family/family-overview-page';
 import { FamilyPoliciesPage } from '@/components/family/family-policies-page';
 import { GridTradeJournal } from '@/components/grid/grid-trade-journal';
-import { runGridCalculation } from '@/lib/grid-run-calculation';
-import { validateGridParams } from '@/lib/grid-validate-params';
+import { runGridCalculation } from '@/lib/grid/grid-run-calculation';
+import { validateGridParams } from '@/lib/grid/grid-validate-params';
 import { DEFAULT_GRID_PARAMS } from '@/types/grid';
 import type { GridStrategyTrade } from '@/types/grid-strategy-trade';
 import type { SavedGridStrategyV1 } from '@/types/grid-strategy-storage';

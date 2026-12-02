@@ -1,32 +1,25 @@
 #!/usr/bin/env node
 /**
- * Architecture Guard — 自动化架构规范检查脚本
+ * Architecture Guard — 基于 TypeScript AST 的自动化架构规范守卫
  *
- * 强制校验：
+ * 强制校验（零正则误报/盲区）：
  * 1. 无循环依赖（src/ 全图）
  * 2. 严格分层依赖方向（types -> lib -> hooks -> components -> app）
- * 3. 无 `any` 类型注解与 `as any` 强转
- * 4. 无 `window.confirm / alert / prompt`（破坏性确认须走 App.useApp().modal.confirm）
- * 5. 无 `console.log` 调试输出残留
- * 6. 环境变量读取收口（除 src/lib/config/env.ts 外禁止直接访问 process.env）
- * 7. 无未在 package.json 声明的幽灵依赖
- * 8. 禁止遗留平行目录（收敛后禁止 src/utils/ 回流）
+ * 3. 仓储域隔离（src/lib/supabase/** 不得反向依赖 src/lib/index-levels/**）
+ * 4. 禁止任意位置的 TypeScript `any` 类型节点（含可选属性、泛型参数、断言）
+ * 5. 禁止 `window.confirm / alert / prompt`（破坏性确认须走 App.useApp().modal.confirm）
+ * 6. 禁止 `console.log` 调试输出残留
+ * 7. 环境变量读取收口（除 src/lib/config/env.ts 外禁止访问 `process.env`）
+ * 8. 禁止未在 package.json 声明的幽灵依赖
+ * 9. 禁止已废弃的 `src/utils/` 平行目录回流
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
+import ts from 'typescript';
 
 const ROOT = process.cwd();
 const SRC_DIR = path.join(ROOT, 'src');
-
-// 渐进收紧基线（已全部清零，禁止回流）
-const BASELINE_ALLOWLIST = {
-  cycles: new Set(),
-  layerViolations: new Set(),
-  envAccessFiles: new Set(),
-  allowLegacyUtilsDir: false,
-};
-
 const ALLOWED_ENV_FILES = new Set(['src/lib/config/env.ts']);
 
 function walk(dir) {
@@ -90,10 +83,8 @@ const FORBIDDEN_LAYERS = {
   components: new Set(['app']),
 };
 
-function stripComments(source) {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
-    .replace(/(^|[^:\\])\/\/.*$/gm, '$1');
+function lineOf(sourceFile, pos) {
+  return sourceFile.getLineAndCharacterOfPosition(pos).line + 1;
 }
 
 export function runArchitectureAudit() {
@@ -112,43 +103,21 @@ export function runArchitectureAudit() {
   for (const absFile of files) {
     const rel = toPosix(absFile);
     const raw = fs.readFileSync(absFile, 'utf8');
-    const code = stripComments(raw);
-    const lines = code.split('\n');
+    const scriptKind = absFile.endsWith('.tsx')
+      ? ts.ScriptKind.TSX
+      : ts.ScriptKind.TS;
+    const sf = ts.createSourceFile(
+      absFile,
+      raw,
+      ts.ScriptTarget.Latest,
+      true,
+      scriptKind
+    );
 
-    // 1. 禁止 any / window.confirm / console.log / 散落 process.env
-    lines.forEach((line, idx) => {
-      const lineNo = idx + 1;
-      if (/\b:\s*any\b|\bas\s+any\b|<any>|Array<any>|Record<[^,]+,\s*any>/.test(line)) {
-        errors.push(`[no-any] ${rel}:${lineNo} 禁止使用 any 类型`);
-      }
-      if (/\bwindow\.(confirm|alert|prompt)\s*\(/.test(line)) {
-        errors.push(
-          `[no-window-dialog] ${rel}:${lineNo} 禁止调用 window.confirm/alert/prompt，请使用 App.useApp().modal`
-        );
-      }
-      if (/\bconsole\.log\s*\(/.test(line)) {
-        errors.push(`[no-console-log] ${rel}:${lineNo} 禁止在 src/ 残留 console.log`);
-      }
-      if (
-        /\bprocess\.env\./.test(line) &&
-        !ALLOWED_ENV_FILES.has(rel) &&
-        !BASELINE_ALLOWLIST.envAccessFiles.has(rel)
-      ) {
-        errors.push(
-          `[env-ssot] ${rel}:${lineNo} 禁止直接读取 process.env，请通过 src/lib/config/env.ts 访问`
-        );
-      }
-    });
-
-    // 2. 解析内部与外部依赖
     const deps = new Set();
-    const importRe =
-      /(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
-    let match;
-    while ((match = importRe.exec(code)) !== null) {
-      const spec = match[1] || match[2];
-      if (!spec) continue;
 
+    const recordModuleSpec = spec => {
+      if (!spec) return;
       if (spec.startsWith('@/') || spec.startsWith('.')) {
         const resolved = resolveImport(absFile, spec);
         if (resolved) deps.add(resolved);
@@ -162,26 +131,89 @@ export function runArchitectureAudit() {
           );
         }
       }
-    }
-    graph.set(rel, [...deps].sort());
-  }
+    };
 
-  // 3. 分层方向检查
-  for (const [from, deps] of graph.entries()) {
-    const fromLayer = layerOf(from);
-    const forbidden = FORBIDDEN_LAYERS[fromLayer];
-    if (!forbidden) continue;
-    for (const to of deps) {
-      const toLayer = layerOf(to);
-      if (forbidden.has(toLayer)) {
-        const edge = `${from} -> ${to}`;
-        if (!BASELINE_ALLOWLIST.layerViolations.has(edge)) {
+    const visit = node => {
+      // 1. 静态 import / export ... from '...'
+      if (
+        (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+        node.moduleSpecifier &&
+        ts.isStringLiteral(node.moduleSpecifier)
+      ) {
+        recordModuleSpec(node.moduleSpecifier.text);
+      }
+
+      // 2. 动态 import('...')
+      if (
+        ts.isCallExpression(node) &&
+        node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+        node.arguments.length > 0 &&
+        ts.isStringLiteral(node.arguments[0])
+      ) {
+        recordModuleSpec(node.arguments[0].text);
+      }
+
+      // 3. 禁止 any 类型（AST 级，覆盖可选参数、泛型、断言、联合类型）
+      if (node.kind === ts.SyntaxKind.AnyKeyword) {
+        errors.push(
+          `[no-any] ${rel}:${lineOf(sf, node.getStart(sf))} 禁止使用 any 类型`
+        );
+      }
+
+      // 4. 禁止 window.confirm / alert / prompt & console.log
+      if (
+        ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        ts.isIdentifier(node.expression.expression)
+      ) {
+        const obj = node.expression.expression.text;
+        const prop = node.expression.name.text;
+        if (
+          obj === 'window' &&
+          (prop === 'confirm' || prop === 'alert' || prop === 'prompt')
+        ) {
           errors.push(
-            `[layer-boundary] 禁止 ${fromLayer} 依赖 ${toLayer}: ${edge}`
+            `[no-window-dialog] ${rel}:${lineOf(sf, node.getStart(sf))} 禁止调用 window.${prop}，请使用 App.useApp().modal`
+          );
+        }
+        if (obj === 'console' && prop === 'log') {
+          errors.push(
+            `[no-console-log] ${rel}:${lineOf(sf, node.getStart(sf))} 禁止在 src/ 残留 console.log`
           );
         }
       }
-      // 仓储层不得反向依赖业务域编排模块（仅可依赖 market/types/通用解析与自身）
+
+      // 5. 环境变量读取收口（捕获 process.env.X、process.env['X']、const { X } = process.env）
+      if (
+        ts.isPropertyAccessExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        node.expression.text === 'process' &&
+        node.name.text === 'env' &&
+        !ALLOWED_ENV_FILES.has(rel)
+      ) {
+        errors.push(
+          `[env-ssot] ${rel}:${lineOf(sf, node.getStart(sf))} 禁止直接访问 process.env，请通过 src/lib/config/env.ts 访问`
+        );
+      }
+
+      ts.forEachChild(node, visit);
+    };
+
+    visit(sf);
+    graph.set(rel, [...deps].sort());
+  }
+
+  // 6. 分层方向与域边界检查
+  for (const [from, deps] of graph.entries()) {
+    const fromLayer = layerOf(from);
+    const forbidden = FORBIDDEN_LAYERS[fromLayer];
+    for (const to of deps) {
+      const toLayer = layerOf(to);
+      if (forbidden && forbidden.has(toLayer)) {
+        errors.push(
+          `[layer-boundary] 禁止 ${fromLayer} 依赖 ${toLayer}: ${from} -> ${to}`
+        );
+      }
       if (
         from.startsWith('src/lib/supabase/') &&
         to.startsWith('src/lib/index-levels/')
@@ -193,7 +225,7 @@ export function runArchitectureAudit() {
     }
   }
 
-  // 4. 循环依赖检测（标准化 cycle 签名）
+  // 7. 循环依赖检测（标准化 cycle 签名）
   const visited = new Set();
   const inStack = new Set();
   const seenCycles = new Set();
@@ -215,13 +247,7 @@ export function runArchitectureAudit() {
         ].join(' -> ');
         if (!seenCycles.has(canonical)) {
           seenCycles.add(canonical);
-          const rawSig = [...ring, next].join(' -> ');
-          if (
-            !BASELINE_ALLOWLIST.cycles.has(canonical) &&
-            !BASELINE_ALLOWLIST.cycles.has(rawSig)
-          ) {
-            errors.push(`[no-cycle] 检测到循环依赖: ${canonical}`);
-          }
+          errors.push(`[no-cycle] 检测到循环依赖: ${canonical}`);
         }
       } else if (!visited.has(next)) {
         dfs(next, [...trail, next]);
@@ -233,14 +259,12 @@ export function runArchitectureAudit() {
     if (!visited.has(node)) dfs(node, [node]);
   }
 
-  // 5. 禁止平行 src/utils/ 目录回流
-  if (!BASELINE_ALLOWLIST.allowLegacyUtilsDir) {
-    const utilsFiles = walk(path.join(SRC_DIR, 'utils'));
-    if (utilsFiles.length > 0) {
-      errors.push(
-        `[no-legacy-utils] 禁止使用已废弃的 src/utils/ 目录（发现 ${utilsFiles.length} 个文件），请收口至 src/lib/<domain>/`
-      );
-    }
+  // 8. 禁止平行 src/utils/ 目录回流
+  const utilsFiles = walk(path.join(SRC_DIR, 'utils'));
+  if (utilsFiles.length > 0) {
+    errors.push(
+      `[no-legacy-utils] 禁止使用已废弃的 src/utils/ 目录（发现 ${utilsFiles.length} 个文件），请收口至 src/lib/<domain>/`
+    );
   }
 
   return {

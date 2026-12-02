@@ -6,19 +6,20 @@
 
 ---
 
-## 1. 基线快照（2026-12-02，commit `41bffcf`）
+## 1. 基线 vs 终态对比（2026-12-02，基线 `41bffcf` → 分支 `refactor/arch-deentropy`）
 
-| 指标 | 基线状态 | 目标状态 |
+| 指标 | 基线状态 (`41bffcf`) | 终态结果 |
 |---|---|---|
-| `src/` 文件数（ts/tsx） | 164 | 结构收敛、消除平行目录与死代码 |
-| 单元测试（`npm test`） | 70 suites / 384 tests 通过 | 全部通过 + 新增架构与回归测试 |
-| `npm run lint` | 1 warning (`index-level-picker.tsx:68`) | 0 errors, 0 warnings |
-| `npx tsc --noEmit`（pnpm 严格模式） | **失败（24 errors）**：`@ant-design/icons` & `dayjs` 幽灵依赖 + 3 测试类型错误 | 0 errors |
-| `next build`（pnpm 严格模式） | **失败**：幽灵依赖阻塞编译 | 绿灯通过 |
-| 循环依赖 | **1 处** (`index-essays.ts <-> a500-essays.ts`) | 0 |
-| 跨层依赖违规 | **2 处** (`types -> lib`, `components -> app`) | 0 |
-| `process.env` 散落读取 | **9 处**（5 个文件） | 收敛至 `src/lib/config/env.ts` |
-| 最大单文件（TS/TSX） | `index-level-chart.tsx` (1271行)、`grid/page.tsx` (1165行)、`index-level-tracker.tsx` (832行)、`family-ledger-page.tsx` (778行) | 合理拆分为高内聚模块 |
+| `src/` 文件数（ts/tsx） | 164（含平行 `src/utils/` 与死文件） | 182（按职责收敛，0 死文件、0 `src/utils/`） |
+| 单元测试（`npm test`） | 70 suites / 384 tests 通过 | **74 suites / 401 tests** 全部通过（含架构守卫契约测试） |
+| `npm run lint` | 1 warning (`index-level-picker.tsx:68`) | **0 errors, 0 warnings** |
+| `npx tsc --noEmit`（pnpm 严格模式） | **失败（24 errors）**：`@ant-design/icons` & `dayjs` 幽灵依赖 + 3 测试类型错误 | **0 errors** |
+| `next build`（pnpm 严格模式） | **失败**：幽灵依赖阻塞编译 | **17/17 静态页构建全绿**；Family 路由首屏 JS 下降 **~60 kB**（566→506 / 504→443 / 487→426 kB），Sunburst 下降 **36 kB** |
+| 架构守卫（`npm run check:arch`） | 无 | **TypeScript AST 扫描 182 文件，0 项违规**（零循环、零跨层、零域越界、零幽灵依赖、零散落 `process.env`、零 `any`、零 `window.confirm`、零 `src/utils/`） |
+| 循环依赖 | **1 处** (`index-essays.ts <-> a500-essays.ts`) | **0** |
+| 跨层依赖违规 | **2 处** (`types -> lib`, `components -> app`) | **0** |
+| `process.env` 散落读取 | **9 处**（5 个文件） | **唯一权威来源** `src/lib/config/env.ts` |
+| 最大单文件（TS/TSX） | `index-level-chart.tsx` (1271行)、`grid/page.tsx` (1165行)、`index-level-tracker.tsx` (832行)、`family-ledger-page.tsx` (778行) | 均已按高内聚边界拆分（纯引擎/Hook/视图解耦） |
 
 ---
 
@@ -34,7 +35,8 @@
 | **Batch 5** | Grid 页面与 Hook 状态所有权治理（拆分 1165 行 god page） | `done` | `b593713` | `grid/page.tsx` 缩减 >50%，拆出 3 个状态 Hook 与 `GridCalculatorView`；72 suites/393 tests 全绿 |
 | **Batch 6** | Index-Levels 域归一与 Chart/Tracker 大组件拆分 | `done` | `93e9fa8` | 抽离 `trade-marks` / `chart-geometry` / `tracker-logic` / `useAsyncSeries`；73 suites/397 tests 全绿 |
 | **Batch 7** | Family Finance UI 归一、共享 AuthGate、Shell 与 CSS Token 治理 | `done` | `5e3d100` | 共享 `family/layout.tsx` 门禁、修复全部坏 CSS Token/动画与弹窗规范；Family 首屏 JS 再降 25kB（累计 -60kB）；73 suites/397 tests 全绿 |
-| **Batch 8** | API 路由可靠性加固（超时/缓存/去重）、架构契约测试与全量 E2E 验收 | `done` | committed | 超时保护+singleflight去重+缓存头+架构守卫进Jest；74 suites/400 tests + build 全绿 |
+| **Batch 8** | API 路由可靠性加固（超时/缓存/去重）、架构契约测试与全量 E2E 验收 | `done` | `b34162a` | 超时保护+singleflight去重+缓存头+架构守卫进Jest；74 suites/400 tests + build 全绿 |
+| **Batch 9** | 独立架构/Diff 复审（P0/P1/建议项）修复 + AST 架构守卫升级 + E2E 水合稳定化 | `done` | HEAD | 恢复按钮对比度与默认总预算、收口 `modal.confirm` 异常、升级 `check-architecture.mjs` 为 TS AST、消除 E2E 水合竞态；lint/typecheck/arch/test(401)/build/e2e(14) 全绿 |
 
 ---
 

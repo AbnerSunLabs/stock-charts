@@ -39,7 +39,6 @@ import type {
 } from '@/types/family-finance';
 import { MENTAL_ACCOUNT_PRIORITIES } from '@/types/family-finance';
 import { isStructureFourPot } from '@/lib/family-finance/aggregates';
-import { describeError } from '@/lib/describe-error';
 import { useKeyedInFlight } from '@/hooks/use-keyed-in-flight';
 import { FamilyMentalAccountLiquid } from '@/components/family/family-mental-account-liquid';
 import { FamilyMentalGoalsBarChart } from '@/components/family/family-mental-goals-bar-chart';

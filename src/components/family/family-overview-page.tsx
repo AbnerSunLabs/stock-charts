@@ -20,7 +20,6 @@ import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { describeError } from '@/lib/describe-error';
 import { useKeyedInFlight } from '@/hooks/use-keyed-in-flight';
 import { FamilyFinanceRepository } from '@/lib/supabase/family-finance-repository';
-import { describeError } from '@/lib/describe-error';
 import {
   MEMBER_ROLE_LABELS,
   type FamilyBalanceSnapshot,

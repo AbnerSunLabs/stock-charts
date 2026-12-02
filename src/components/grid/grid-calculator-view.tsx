@@ -38,6 +38,7 @@ export interface GridCalculatorViewProps {
   paramsDrawerOpen: boolean;
   isMobile: boolean;
   shellRef: React.RefObject<HTMLElement | null>;
+  resultEntrancePlayedRef: React.MutableRefObject<boolean>;
   paramsPanelProps: ParamsPanelFieldProps;
   positionQuote: GridPositionQuote;
   tradeActions: GridResultTradeActions;
@@ -65,6 +66,7 @@ export function GridCalculatorView({
   paramsDrawerOpen,
   isMobile,
   shellRef,
+  resultEntrancePlayedRef,
   paramsPanelProps,
   positionQuote,
   tradeActions,
@@ -76,8 +78,6 @@ export function GridCalculatorView({
   onResetResult,
 }: GridCalculatorViewProps) {
   const resultRegionRef = useRef<HTMLDivElement | null>(null);
-  /** 结果区整组卡片入场只在「首次生成」播放，后续替换降级为纯淡切 */
-  const resultEntrancePlayedRef = useRef(false);
 
   /**
    * 结果区入场语言：首次生成时 KPI 行/图卡/明细卡/表格卡 fade+translateY stagger 进场；

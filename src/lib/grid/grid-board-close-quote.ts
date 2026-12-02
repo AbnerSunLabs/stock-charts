@@ -1,9 +1,6 @@
 import { formatGridPrice } from '@/lib/grid/format-grid-amount';
 import { getLevelExecuteState } from '@/lib/grid/grid-strategy-trade-stats';
-import { extractEtfCode } from '@/lib/market/market-primitives';
 import type { GridStrategyTrade } from '@/types/grid-strategy-trade';
-
-export { extractEtfCode };
 
 /** 看板对比用的一档计划价与持仓态 */
 export interface BoardQuoteLevel {

@@ -23,7 +23,7 @@ export function useAsyncSeries<T>(options: {
   const [loadedKey, setLoadedKey] = useState(key);
 
   // key 变化的那次渲染先同步重置，避免 effect 生效前的提交帧展示旧 key 数据
-  if (loadedKey !== key) {
+  if (!Object.is(loadedKey, key)) {
     setLoadedKey(key);
     setData(initialValue);
     setPhase(enabled ? 'loading' : 'ready');
