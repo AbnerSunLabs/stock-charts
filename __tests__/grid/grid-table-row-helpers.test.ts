@@ -3,7 +3,7 @@ import {
   buildLegGridRowMap,
   getDisplayDropRate,
   sumChildSellStats,
-} from '@/components/grid/grid-table-row-helpers';
+} from '@/lib/grid/grid-table-row-helpers';
 import type { GridRow } from '@/types/grid';
 import type { GridLeg } from '@/types/grid-v2';
 

@@ -8,12 +8,12 @@ import type {
 } from '@/types/grid-v2';
 
 /**
- * 将 V2 legs 转为旧版 GridRow（供图表与表格兼容）。
+ * 将 V2 legs 转为带 legId 的旧版 GridRow 列表（全仓唯一转换实现）。
  */
-export function legsToGridRows(
+export function legsToGridRowEntries(
   legs: GridLeg[],
   basePrice: number
-): GridRow[] {
+): Array<{ legId: string; row: GridRow }> {
   const sorted = [...legs].sort((a, b) => b.buyPrice - a.buyPrice);
   const lastByLayer = new Map<string, number>();
 
@@ -31,19 +31,32 @@ export function legsToGridRows(
     lastByLayer.set(layerKey, leg.buyPrice);
 
     return {
-      position: parseFloat(leg.positionRatio.toFixed(2)),
-      buyTriggerPrice: leg.buyExecutionPrice,
-      buyPrice: leg.buyPrice,
-      buyAmount: leg.actualBuyAmount,
-      buyShares: leg.buyShares,
-      sellTriggerPrice: leg.sellExecutionPrice,
-      sellPrice: leg.sellPrice,
-      sellShares: leg.sellShares,
-      sellAmount: leg.sellAmount,
-      priceDropRate: parseFloat(priceDropRate.toFixed(2)),
-      gridType: leg.gridLabel as GridType,
+      legId: leg.id,
+      row: {
+        position: parseFloat(leg.positionRatio.toFixed(2)),
+        buyTriggerPrice: leg.buyExecutionPrice,
+        buyPrice: leg.buyPrice,
+        buyAmount: leg.actualBuyAmount,
+        buyShares: leg.buyShares,
+        sellTriggerPrice: leg.sellExecutionPrice,
+        sellPrice: leg.sellPrice,
+        sellShares: leg.sellShares,
+        sellAmount: leg.sellAmount,
+        priceDropRate: parseFloat(priceDropRate.toFixed(2)),
+        gridType: leg.gridLabel as GridType,
+      },
     };
   });
+}
+
+/**
+ * 将 V2 legs 转为旧版 GridRow（供图表与表格兼容）。
+ */
+export function legsToGridRows(
+  legs: GridLeg[],
+  basePrice: number
+): GridRow[] {
+  return legsToGridRowEntries(legs, basePrice).map(entry => entry.row);
 }
 
 /**

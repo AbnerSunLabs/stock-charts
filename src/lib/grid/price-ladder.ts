@@ -254,8 +254,9 @@ function removeBottomClusterDuplicates(
   params: GridStrategyParamsV2
 ): PriceLadderEntry[] {
   let normalized = entries;
+  const maxIterations = Math.max(1, entries.length + 1);
 
-  while (true) {
+  for (let iter = 0; iter < maxIterations; iter += 1) {
     const duplicateEntries = new Set<PriceLadderEntry>();
     const clusters = clusterByBuyPrice(
       normalized,
@@ -282,6 +283,8 @@ function removeBottomClusterDuplicates(
 
     normalized = normalized.filter(entry => !duplicateEntries.has(entry));
   }
+
+  return reindexLayerEntries(normalized);
 }
 
 function reindexLayerEntries(
@@ -325,7 +328,10 @@ function appendLadderEntry(
   });
 }
 
-function getDynamicScale(options: GridStrategyOptionsV2): number {
+/** 动态步长扩张系数（唯一权威来源，供引擎与步长配置预览共用） */
+export function getDynamicScale(
+  options: Pick<GridStrategyOptionsV2, 'dynamicGridEnabled' | 'dynamicGridMode'>
+): number {
   if (!options.dynamicGridEnabled) return 0;
   return options.dynamicGridMode === 'stable' ? 0.3 : 0.6;
 }

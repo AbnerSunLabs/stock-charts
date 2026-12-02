@@ -4,7 +4,7 @@ import {
   buildStrategyComparisonData,
   computeBreakEvenRise,
   computeTooltipMetrics,
-} from '@/lib/strategy-comparison';
+} from '@/lib/grid/strategy-comparison';
 import { DEFAULT_GRID_PARAMS, type GridRow } from '@/types/grid';
 
 /** 构造测试用网格行，未关注字段填充默认值 */

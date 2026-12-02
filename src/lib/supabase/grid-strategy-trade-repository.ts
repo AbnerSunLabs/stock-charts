@@ -7,7 +7,10 @@ import {
   assertTradeCreatePayload,
   parseGridStrategyTrade,
 } from '@/lib/grid/grid-strategy-trade-parse';
-import { assertSellWithinOpenQty } from '@/lib/grid/grid-strategy-trade-stats';
+import {
+  assertSellWithinOpenQty,
+  sortTradesChronologically,
+} from '@/lib/grid/grid-strategy-trade-stats';
 import {
   mapPostgrestError as mapSharedPostgrestError,
   requireAuthenticatedUserId,
@@ -95,12 +98,9 @@ export class GridStrategyTradeRepository {
 
     const target = parseGridStrategyTrade(existing);
     const levelTrades = await this.list(target.strategyId);
-    const sameLevel = levelTrades
-      .filter(t => t.levelKey === target.levelKey)
-      .sort(
-        (a, b) =>
-          a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
-      );
+    const sameLevel = sortTradesChronologically(
+      levelTrades.filter(t => t.levelKey === target.levelKey)
+    );
     const last = sameLevel[sameLevel.length - 1];
     if (!last || last.id !== id) {
       throw new Error('只能删除该档最近一笔流水，请按时间倒序撤销');

@@ -1,6 +1,6 @@
 'use client';
 
-import { formatTradeAmount } from '@/lib/grid/format-trade-amount';
+import { formatTradeAmount } from '@/lib/grid/format-grid-amount';
 import type { GridStrategyTradeSide } from '@/types/grid-strategy-trade';
 import { Button, DatePicker, Form, InputNumber, Modal, type FormInstance } from 'antd';
 import dayjs, { type Dayjs } from '@/lib/antd-dayjs';
@@ -162,7 +162,13 @@ export function GridTradeEntryModal({
   return (
     <Modal
       open={open}
-      title={defaults ? (defaults.side === 'buy' ? '记录买入' : '记录卖出') : '记账'}
+      title={
+        shownDefaults
+          ? shownDefaults.side === 'buy'
+            ? '记录买入'
+            : '记录卖出'
+          : '记账'
+      }
       onCancel={onCancel}
       afterClose={afterClose}
       footer={null}
@@ -174,10 +180,10 @@ export function GridTradeEntryModal({
       keyboard={!loading}
       wrapClassName="grid-trade-entry-modal"
     >
-      {defaults ? (
+      {shownDefaults ? (
         <TradeEntryFields
           form={form}
-          defaults={defaults}
+          defaults={shownDefaults}
           loading={loading}
           price={price}
           qty={qty}

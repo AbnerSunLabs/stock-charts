@@ -8,7 +8,7 @@ import { adaptV2Result } from '@/lib/grid/legacy-adapter';
 import {
   validateGeneratedLegs,
   type GridParamsValidation,
-} from '@/lib/grid-validate-params';
+} from '@/lib/grid/grid-validate-params';
 
 export type { GridRunOptions, GridRunResult };
 

@@ -1,4 +1,4 @@
-import { formatTradeAmount } from '@/lib/grid/format-trade-amount';
+import { formatTradeAmount } from '@/lib/grid/format-grid-amount';
 
 describe('formatTradeAmount', () => {
   it('应格式化价×量为两位小数', () => {

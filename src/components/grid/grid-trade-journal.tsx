@@ -5,7 +5,10 @@ import {
   formatGridPrice,
   formatSignedGridAmount,
 } from '@/lib/grid/format-grid-amount';
-import { computeSellRealizedPnl } from '@/lib/grid/grid-strategy-trade-stats';
+import {
+  computeDeletableTradeIds,
+  computeSellRealizedPnlMap,
+} from '@/lib/grid/grid-strategy-trade-stats';
 import { describeError } from '@/lib/describe-error';
 import type { GridStrategyTrade } from '@/types/grid-strategy-trade';
 import type { SavedGridStrategyV1 } from '@/types/grid-strategy-storage';
@@ -43,26 +46,6 @@ interface JournalRow {
 }
 
 /**
- * 与仓库同一排序规则（createdAt + id）计算每档"最后录入的一笔"：
- * 只有这些行展示删除入口，用户不必点了确认才知道删不掉。
- */
-function computeDeletableIds(trades: GridStrategyTrade[]): Set<string> {
-  const lastByLevel = new Map<string, GridStrategyTrade>();
-  for (const t of trades) {
-    const key = `${t.strategyId}\u0000${t.levelKey}`;
-    const prev = lastByLevel.get(key);
-    if (
-      !prev ||
-      t.createdAt.localeCompare(prev.createdAt) > 0 ||
-      (t.createdAt === prev.createdAt && t.id.localeCompare(prev.id) > 0)
-    ) {
-      lastByLevel.set(key, t);
-    }
-  }
-  return new Set(Array.from(lastByLevel.values(), t => t.id));
-}
-
-/**
  * 成交流水表。
  */
 export function GridTradeJournal({
@@ -83,7 +66,16 @@ export function GridTradeJournal({
     return map;
   }, [strategies]);
 
-  const deletableIds = useMemo(() => computeDeletableIds(trades), [trades]);
+  const deletableIds = useMemo(
+    () => computeDeletableTradeIds(trades),
+    [trades]
+  );
+
+  // 单遍 O(N log N) 预计算每笔卖出 FIFO 盈亏，消除渲染期 O(N²) 重复过滤与排序
+  const sellPnlByTradeId = useMemo(
+    () => computeSellRealizedPnlMap(trades),
+    [trades]
+  );
 
   const runInFlight = useKeyedInFlight();
   // 页签切走会让本组件卸载，而在途请求落地时这里的提示仍会执行；
@@ -139,7 +131,6 @@ export function GridTradeJournal({
     return list.map(t => {
       const s = strategyMap.get(t.strategyId);
       const leg = s?.resultSnapshot.legs.find(l => l.id === t.levelKey);
-      const allForStrategy = trades.filter(x => x.strategyId === t.strategyId);
       return {
         key: t.id,
         id: t.id,
@@ -153,10 +144,10 @@ export function GridTradeJournal({
         priceUnit: s?.config.params.priceUnit ?? 0.001,
         qty: t.qty,
         amount: t.price * t.qty,
-        pnl: computeSellRealizedPnl(allForStrategy, t),
+        pnl: t.side === 'sell' ? (sellPnlByTradeId.get(t.id) ?? 0) : null,
       };
     });
-  }, [trades, strategyId, sideFilter, strategyMap]);
+  }, [trades, strategyId, sideFilter, strategyMap, sellPnlByTradeId]);
 
   const columns: ColumnsType<JournalRow> = [
     { title: '日期', dataIndex: 'date', width: 110 },

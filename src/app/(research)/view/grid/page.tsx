@@ -23,7 +23,7 @@ import { useGridParams } from '@/hooks/use-grid-params';
 import { useGridStrategyPersistence } from '@/hooks/use-grid-strategy-persistence';
 import { useGridStrategyTrades } from '@/hooks/use-grid-strategy-trades';
 import { useKeyedInFlight } from '@/hooks/use-keyed-in-flight';
-import type { GridRunResult } from '@/lib/grid-run-calculation';
+import type { GridRunResult } from '@/types/grid';
 import {
   getGridStrategySaveState,
   hasDiscardableGridChanges,

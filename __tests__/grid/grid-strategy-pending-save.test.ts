@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import { runGridCalculation } from '@/lib/grid-run-calculation';
+import { runGridCalculation } from '@/lib/grid/grid-run-calculation';
 import {
   PENDING_GRID_STRATEGY_LIBRARY_KEY,
   PENDING_GRID_STRATEGY_SAVE_KEY,
@@ -11,7 +11,7 @@ import {
   writePendingGridStrategyLibrary,
   writePendingGridStrategySave,
 } from '@/lib/grid/grid-strategy-pending-save';
-import { validateGridParams } from '@/lib/grid-validate-params';
+import { validateGridParams } from '@/lib/grid/grid-validate-params';
 import { DEFAULT_GRID_PARAMS } from '@/types/grid';
 
 function buildPayload() {

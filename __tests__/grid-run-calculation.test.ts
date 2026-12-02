@@ -1,5 +1,5 @@
-import { runGridCalculation } from '@/lib/grid-run-calculation';
-import { validateGridParams } from '@/lib/grid-validate-params';
+import { runGridCalculation } from '@/lib/grid/grid-run-calculation';
+import { validateGridParams } from '@/lib/grid/grid-validate-params';
 import { DEFAULT_GRID_PARAMS } from '@/types/grid';
 
 describe('runGridCalculation', () => {

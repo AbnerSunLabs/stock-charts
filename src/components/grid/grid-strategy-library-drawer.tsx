@@ -11,7 +11,7 @@ import type { GridStrategyMetadata } from '@/types/grid-strategy-storage';
 import { MOTION, isReducedMotion } from '@/lib/motion';
 import { useGSAP } from '@gsap/react';
 import { gsap } from 'gsap';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 
 
 export interface GridStrategyLibraryDrawerProps {

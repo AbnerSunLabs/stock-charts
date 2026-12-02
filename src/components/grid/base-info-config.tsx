@@ -1,6 +1,7 @@
 "use client";
 
 import { HelpTooltip } from "@/components/shared/help-tooltip";
+import { getPriceDecimals } from "@/lib/grid/grid-validate-params";
 import { InputNumber } from "antd";
 import { useMemo } from "react";
 
@@ -25,14 +26,8 @@ export function BaseInfoConfig({
   minPrice,
   onMinPriceChange,
 }: BaseInfoConfigProps) {
-  // 计算价格精度对应的小数位数
-  const priceDecimals = useMemo(() => {
-    if (priceUnit >= 1) return 0;
-    if (priceUnit >= 0.1) return 1;
-    if (priceUnit >= 0.01) return 2;
-    if (priceUnit >= 0.001) return 3;
-    return 4;
-  }, [priceUnit]);
+  // 复用权威价格精度位数换算
+  const priceDecimals = useMemo(() => getPriceDecimals(priceUnit), [priceUnit]);
 
   const fields: Array<{
     key: string;

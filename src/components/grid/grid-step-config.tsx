@@ -1,6 +1,7 @@
 "use client";
 
 import { HelpTooltip } from "@/components/shared/help-tooltip";
+import { getDynamicScale } from "@/lib/grid/price-ladder";
 import { Input, InputNumber, Space } from "antd";
 import type { InputNumberProps } from "antd";
 import { Filter, Shield } from "lucide-react";
@@ -93,7 +94,7 @@ export function GridStepConfig({
   compactHeader = false,
 }: GridStepConfigProps) {
   function getScaleFactor() {
-    return mode === "stable" ? 0.3 : 0.6;
+    return getDynamicScale({ dynamicGridEnabled: true, dynamicGridMode: mode });
   }
 
   function normalizeValue(value: number | null, fallback: number) {

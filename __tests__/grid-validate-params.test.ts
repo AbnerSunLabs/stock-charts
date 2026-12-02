@@ -2,7 +2,7 @@ import {
   getPriceDecimals,
   validateGeneratedLegs,
   validateGridParams,
-} from '@/lib/grid-validate-params';
+} from '@/lib/grid/grid-validate-params';
 import { DEFAULT_GRID_PARAMS } from '@/types/grid';
 
 describe('validateGridParams', () => {

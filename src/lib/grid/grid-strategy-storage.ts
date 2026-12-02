@@ -1,4 +1,4 @@
-import type { GridParams, GridRow, StressTest } from '@/types/grid';
+import type { GridParams, GridRow, GridRunResult, StressTest } from '@/types/grid';
 import type {
   AggregatedGridRow,
   GridBudgetMode,
@@ -6,7 +6,7 @@ import type {
   GridStrategyState,
   StrategyWarning,
 } from '@/types/grid-v2';
-import type { GridRunResult } from '@/lib/grid-run-calculation';
+import { isRecord } from '@/lib/guards';
 import {
   GRID_STRATEGY_SCHEMA_VERSION,
   type GridStrategyConfigV1,
@@ -37,10 +37,6 @@ const GRID_PARAM_NUMBER_KEYS = [
 
 const BUDGET_MODES = new Set<GridBudgetMode>(['auto', 'manual']);
 const DYNAMIC_MODES = new Set<'stable' | 'aggressive'>(['stable', 'aggressive']);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function assertFiniteNumber(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {

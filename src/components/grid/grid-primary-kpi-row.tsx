@@ -3,7 +3,7 @@
 import { HelpTooltip } from '@/components/shared/help-tooltip';
 import {
   buildPrimaryKpis,
-} from '@/components/grid/build-primary-kpis';
+} from '@/lib/grid/build-primary-kpis';
 import type { StressTest } from '@/types/grid';
 
 interface GridPrimaryKpiRowProps {

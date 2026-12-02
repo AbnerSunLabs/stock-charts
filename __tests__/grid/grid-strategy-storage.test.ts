@@ -1,4 +1,4 @@
-import { runGridCalculation } from '@/lib/grid-run-calculation';
+import { runGridCalculation } from '@/lib/grid/grid-run-calculation';
 import {
   assertSuccessfulGridSnapshot,
   isSameGridStrategyConfig,
@@ -6,7 +6,7 @@ import {
   normalizeGridStrategyNote,
   parseSavedGridStrategy,
 } from '@/lib/grid/grid-strategy-storage';
-import { validateGridParams } from '@/lib/grid-validate-params';
+import { validateGridParams } from '@/lib/grid/grid-validate-params';
 import { DEFAULT_GRID_PARAMS } from '@/types/grid';
 import type { GridStrategyConfigV1 } from '@/types/grid-strategy-storage';
 

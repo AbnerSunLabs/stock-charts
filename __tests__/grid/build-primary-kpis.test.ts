@@ -1,4 +1,4 @@
-import { buildPrimaryKpis } from '@/components/grid/build-primary-kpis';
+import { buildPrimaryKpis } from '@/lib/grid/build-primary-kpis';
 import type { StressTest } from '@/types/grid';
 
 describe('buildPrimaryKpis', () => {

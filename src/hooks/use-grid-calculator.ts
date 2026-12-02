@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { runGridCalculation } from '@/lib/grid-run-calculation';
+import { runGridCalculation } from '@/lib/grid/grid-run-calculation';
 import type { GridParams } from '@/types/grid';
 
 interface UseGridCalculatorProps {

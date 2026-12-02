@@ -1,4 +1,4 @@
-import { getPriceDecimals } from '@/lib/grid-validate-params';
+import { getPriceDecimals } from '@/lib/grid/grid-validate-params';
 
 /**
  * 网格金额展示：最多两位小数，整数不补 .00。
@@ -26,4 +26,19 @@ export function formatSignedGridAmount(value: number): string {
 export function formatGridPrice(price: number, priceUnit: number): string {
   if (!Number.isFinite(price)) return '—';
   return price.toFixed(getPriceDecimals(priceUnit));
+}
+
+/**
+ * 记账弹窗成交额展示（固定两位小数，非正数返回占位符）。
+ */
+export function formatTradeAmount(
+  price: number | undefined,
+  qty: number | undefined
+): string {
+  const amount = Number(price) * Number(qty);
+  if (!Number.isFinite(amount) || amount <= 0) return '—';
+  return amount.toLocaleString('zh-CN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 }

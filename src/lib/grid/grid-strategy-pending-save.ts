@@ -1,4 +1,5 @@
 import type { GridStrategySavePayload } from '@/types/grid-strategy-storage';
+import { isRecord } from '@/lib/guards';
 import {
   assertSuccessfulGridSnapshot,
   parseSavedGridStrategy,
@@ -21,10 +22,6 @@ interface PendingGridStrategyLibraryV1 {
 }
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function readJson(storage: StorageLike, key: string): unknown {
   const raw = storage.getItem(key);

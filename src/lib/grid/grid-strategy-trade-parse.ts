@@ -3,10 +3,7 @@ import type {
   GridStrategyTradeCreatePayload,
   GridStrategyTradeSide,
 } from '@/types/grid-strategy-trade';
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+import { isRecord } from '@/lib/guards';
 
 function assertFinitePositive(value: unknown, label: string): number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {

@@ -89,16 +89,6 @@ export function canAffordAmountPerGrid(
   return totalCost <= params.totalBudget;
 }
 
-/**
- * 计算所有有效腿的预计总投入。
- */
-export function calculateTotalBudgetRequired(legs: GridLeg[]): number {
-  return legs.reduce(
-    (sum, leg) => sum + leg.actualBuyAmount + leg.buyCommission,
-    0
-  );
-}
-
 function buildLegFromEntry(
   params: GridStrategyParamsV2,
   amountPerGrid: number,

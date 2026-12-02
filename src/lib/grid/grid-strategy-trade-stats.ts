@@ -19,7 +19,10 @@ export interface StrategyTradeStats {
   openShares: number;
 }
 
-function sortTrades(trades: GridStrategyTrade[]): GridStrategyTrade[] {
+/** 统一按创建时间与 id 升序排列流水（FIFO 计算与可撤销判定共用唯一顺序）。 */
+export function sortTradesChronologically(
+  trades: GridStrategyTrade[]
+): GridStrategyTrade[] {
   return [...trades].sort((a, b) => {
     const byCreated = a.createdAt.localeCompare(b.createdAt);
     if (byCreated !== 0) return byCreated;
@@ -28,10 +31,73 @@ function sortTrades(trades: GridStrategyTrade[]): GridStrategyTrade[] {
 }
 
 /**
+ * 计算每策略每档「最后录入的一笔」流水 id 集合（唯一允许撤销的记录）。
+ */
+export function computeDeletableTradeIds(
+  trades: GridStrategyTrade[]
+): Set<string> {
+  const lastByLevel = new Map<string, GridStrategyTrade>();
+  for (const t of trades) {
+    const key = `${t.strategyId}\u0000${t.levelKey}`;
+    const prev = lastByLevel.get(key);
+    if (
+      !prev ||
+      t.createdAt.localeCompare(prev.createdAt) > 0 ||
+      (t.createdAt === prev.createdAt && t.id.localeCompare(prev.id) > 0)
+    ) {
+      lastByLevel.set(key, t);
+    }
+  }
+  return new Set(Array.from(lastByLevel.values(), t => t.id));
+}
+
+/**
+ * 单遍 FIFO 计算一批流水（可跨策略、跨档位）中每笔卖出的已实现盈亏。
+ * 复杂度 O(N log N)，避免对每笔卖出重复过滤与排序。
+ */
+export function computeSellRealizedPnlMap(
+  trades: GridStrategyTrade[]
+): Map<string, number> {
+  const byBucket = new Map<string, GridStrategyTrade[]>();
+  for (const t of trades) {
+    const key = `${t.strategyId}\u0000${t.levelKey}`;
+    const list = byBucket.get(key) ?? [];
+    list.push(t);
+    byBucket.set(key, list);
+  }
+
+  const pnlByTradeId = new Map<string, number>();
+  Array.from(byBucket.values()).forEach(list => {
+    const ordered = sortTradesChronologically(list);
+    const lots: { qty: number; price: number }[] = [];
+    for (const t of ordered) {
+      if (t.side === 'buy') {
+        lots.push({ qty: t.qty, price: t.price });
+        continue;
+      }
+      let remain = t.qty;
+      let matchedCost = 0;
+      let matchedQty = 0;
+      while (remain > 0 && lots.length > 0) {
+        const lot = lots[0];
+        const take = Math.min(lot.qty, remain);
+        matchedCost += lot.price * take;
+        matchedQty += take;
+        lot.qty -= take;
+        remain -= take;
+        if (lot.qty === 0) lots.shift();
+      }
+      pnlByTradeId.set(t.id, t.price * matchedQty - matchedCost);
+    }
+  });
+  return pnlByTradeId;
+}
+
+/**
  * 按时间序计算单档 openQty / 轮次 / 占用成本。
  */
 export function computeLevelTradeQty(trades: GridStrategyTrade[]): LevelTradeQty {
-  const ordered = sortTrades(trades);
+  const ordered = sortTradesChronologically(trades);
   let openQty = 0;
   let rounds = 0;
   let occupiedCost = 0;
@@ -75,8 +141,8 @@ export interface LevelExecuteState extends LevelTradeQty {
 export function getLevelExecuteState(
   trades: GridStrategyTrade[]
 ): LevelExecuteState {
-  const qty = computeLevelTradeQty(trades);
-  const ordered = sortTrades(trades);
+  const ordered = sortTradesChronologically(trades);
+  const qty = computeLevelTradeQty(ordered);
   const last = ordered[ordered.length - 1];
   return {
     ...qty,
@@ -105,38 +171,10 @@ export function computeSellRealizedPnl(
   sellTrade: GridStrategyTrade
 ): number | null {
   if (sellTrade.side !== 'sell') return null;
-  const levelTrades = sortTrades(
-    allTrades.filter(t => t.levelKey === sellTrade.levelKey)
+  const levelTrades = allTrades.filter(
+    t => t.strategyId === sellTrade.strategyId && t.levelKey === sellTrade.levelKey
   );
-  const lots: { qty: number; price: number }[] = [];
-  let pnl = 0;
-  let found = false;
-
-  for (const t of levelTrades) {
-    if (t.side === 'buy') {
-      lots.push({ qty: t.qty, price: t.price });
-      continue;
-    }
-    let remain = t.qty;
-    let matchedCost = 0;
-    let matchedQty = 0;
-    while (remain > 0 && lots.length > 0) {
-      const lot = lots[0];
-      const take = Math.min(lot.qty, remain);
-      matchedCost += lot.price * take;
-      matchedQty += take;
-      lot.qty -= take;
-      remain -= take;
-      if (lot.qty === 0) lots.shift();
-    }
-    if (t.id === sellTrade.id) {
-      found = true;
-      pnl = sellTrade.price * matchedQty - matchedCost;
-      break;
-    }
-  }
-
-  return found ? pnl : 0;
+  return computeSellRealizedPnlMap(levelTrades).get(sellTrade.id) ?? 0;
 }
 
 /**
@@ -193,11 +231,10 @@ export function computeStrategyTradeStats(
     openShares += q.openQty;
   }
 
-  for (const t of trades) {
-    if (t.side !== 'sell') continue;
-    const pnl = computeSellRealizedPnl(trades, t);
-    if (pnl != null) realized += pnl;
-  }
+  const sellPnlById = computeSellRealizedPnlMap(trades);
+  sellPnlById.forEach(pnl => {
+    realized += pnl;
+  });
 
   return {
     openLevels,

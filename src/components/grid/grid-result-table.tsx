@@ -5,17 +5,22 @@ import {
   buildFirstPositionByType,
   buildLegGridRowMap,
   getDisplayDropRate,
-  GRID_TYPE_META,
   sumChildSellStats,
-} from '@/components/grid/grid-table-row-helpers';
+} from '@/lib/grid/grid-table-row-helpers';
 import { exportGridTablePng } from '@/lib/grid/export-grid-table-png';
 import { formatGridAmount } from '@/lib/grid/format-grid-amount';
 import {
   gridRoundsTagStyle,
   sumChildRounds,
 } from '@/lib/grid/grid-rounds-tag-style';
-import type { GridRow } from '@/types/grid';
+import type { GridRow, GridType } from '@/types/grid';
 import type { AggregatedGridRow, GridLeg } from '@/types/grid-v2';
+
+const GRID_TYPE_META: Record<GridType, string> = {
+  小网: 'bg-[color-mix(in_srgb,var(--muted-foreground)_12%,var(--card))] text-[var(--foreground)] ring-1 ring-[var(--border)]',
+  中网: 'bg-[color-mix(in_srgb,var(--accent)_9%,var(--card))] text-[var(--foreground)] ring-1 ring-[color-mix(in_srgb,var(--accent)_22%,var(--border))]',
+  大网: 'bg-[color-mix(in_srgb,var(--accent)_15%,var(--card))] text-[var(--foreground)] ring-1 ring-[color-mix(in_srgb,var(--accent)_30%,var(--border))]',
+};
 import { App, Button, Space, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { Download } from 'lucide-react';
@@ -58,7 +63,6 @@ interface GridResultTableProps {
 type GroupTableRow = {
   kind: 'group';
   key: string;
-  sortPrice: number;
   aggregated: AggregatedGridRow;
   childLegIds: string[];
   sellShares: number;
@@ -68,7 +72,6 @@ type GroupTableRow = {
 type DetailTableRow = {
   kind: 'detail';
   key: string;
-  sortPrice: number;
   row: GridRow;
   childLegIds: string[];
 };
@@ -595,7 +598,6 @@ export function GridResultTable({
         return {
           kind: 'detail' as const,
           key: `detail-${legId}`,
-          sortPrice: agg.triggerBuyPrice,
           row: row ?? {
             position: 0,
             buyTriggerPrice: 0,
@@ -617,7 +619,6 @@ export function GridResultTable({
       return {
         kind: 'group' as const,
         key: `group-${agg.clusterId}`,
-        sortPrice: agg.triggerBuyPrice,
         aggregated: agg,
         childLegIds: agg.childLegIds,
         sellShares: sellStats.sellShares,

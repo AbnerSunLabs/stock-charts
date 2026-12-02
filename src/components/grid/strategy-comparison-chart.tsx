@@ -12,7 +12,7 @@ import {
   buildStrategyComparisonData,
   computeTooltipMetrics,
   type StrategyComparisonPoint,
-} from '@/lib/strategy-comparison';
+} from '@/lib/grid/strategy-comparison';
 import type { GridRow } from '@/types/grid';
 import { useEffect, useMemo, useState } from 'react';
 import {

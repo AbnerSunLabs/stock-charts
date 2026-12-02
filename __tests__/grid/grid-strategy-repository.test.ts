@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { runGridCalculation } from '@/lib/grid-run-calculation';
+import { runGridCalculation } from '@/lib/grid/grid-run-calculation';
 import { GridStrategyRepository } from '@/lib/supabase/grid-strategy-repository';
-import { validateGridParams } from '@/lib/grid-validate-params';
+import { validateGridParams } from '@/lib/grid/grid-validate-params';
 import { DEFAULT_GRID_PARAMS } from '@/types/grid';
 
 type QueryResult = { data: unknown; error: { code?: string; message: string } | null };
