@@ -1,0 +1,19 @@
+__tests__/index-levels/pe-route.test.ts
+  s_47920b6e788ac8::t_2f6998095bd55d 39-42,56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "4d9bcabd777c2ccbb70755f256a9ef5cfd8edbc4",
+  "prompts": {},
+  "sessions": {
+    "s_47920b6e788ac8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23582-90c2-7723-b496-b180f2af8e64",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
