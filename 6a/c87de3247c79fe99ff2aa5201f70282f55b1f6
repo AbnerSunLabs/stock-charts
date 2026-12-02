@@ -1,0 +1,39 @@
+.cursor/rules/destructive-confirm.mdc
+  s_229d72dc17f76e::t_a63ffa0cd20081 16-17,25-26,31-43
+__tests__/destructive-confirm-guard.test.ts
+  s_229d72dc17f76e::t_45b2633e1d4b64 1-80
+__tests__/destructive-confirm-retry.test.ts
+  s_229d72dc17f76e::t_8390374eb6e1e9 1-976
+__tests__/use-keyed-in-flight.test.ts
+  s_229d72dc17f76e::t_3d4f87e82752a9 1-106
+src/app/(research)/view/grid/page.tsx
+  s_229d72dc17f76e::t_43c91ece6c8c58 23,495,665-666,673-674,683-696
+src/components/family/family-ledger-page.tsx
+  s_229d72dc17f76e::t_a3301e16e2448d 45,136-151,391-393,401,409
+src/components/family/family-mental-accounts-panel.tsx
+  s_229d72dc17f76e::t_2c3d46e7c9b5b7 40-41,54-55,203-214,216-219,223-235,237-238,240
+src/components/family/family-overview-page.tsx
+  s_229d72dc17f76e::t_9511fe866226ec 20-21,98-124,191-204,212-213,217,221,223,234-236,238-240,243,245-247,251,392
+src/components/family/family-policies-page.tsx
+  s_229d72dc17f76e::t_f94dcf5d0a775c 19,80,95-110,332-334,341-347,349
+src/components/grid/grid-trade-journal.tsx
+  s_229d72dc17f76e::t_61028de1c9c577 14-15,88-105,231-233,241,247
+src/hooks/use-keyed-in-flight.ts
+  s_229d72dc17f76e::t_0a4c726d6b2997 1-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "6ac87de3247c79fe99ff2aa5201f70282f55b1f6",
+  "prompts": {},
+  "sessions": {
+    "s_229d72dc17f76e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_229d72dc17f76e",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
