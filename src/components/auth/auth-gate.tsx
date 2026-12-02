@@ -11,12 +11,13 @@ import {
 import { Spin, Result, Button, App } from 'antd';
 import type { User } from '@supabase/supabase-js';
 import { checkFamilyAccess, signOut } from '@/lib/supabase/auth';
+import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { LoginModal } from './login-modal';
 import { UserMenu } from './user-menu';
 
 export interface AuthGateProps {
   children: ReactNode;
-  /** 未登录时 OAuth 回跳路径 */
+  /** 未登录时 OAuth 回跳路径（子路由切换时同步触发重新核验） */
   redirectPath: string;
 }
 
@@ -27,7 +28,7 @@ type GateState =
   | { status: 'need_login' }
   | { status: 'denied' }
   | { status: 'check_failed' }
-  | { status: 'allowed'; user: User };
+  | { status: 'allowed'; user: User; verifiedPath: string };
 
 /** 门禁访问判定结果（refresh 内部流转使用） */
 type AccessOutcome =
@@ -36,9 +37,13 @@ type AccessOutcome =
   | { kind: 'check_failed' }
   | { kind: 'allowed'; user: User };
 
-/** 拉取并判定门禁结果；无权限时顺带登出，提示由调用方统一弹出 */
-async function resolveAccessOutcome(onWarn: (text: string) => void): Promise<AccessOutcome> {
+/** 拉取并判定门禁结果；无权限时顺带登出，若请求已过期则不产生副作用 */
+async function resolveAccessOutcome(
+  onWarn: (text: string) => void,
+  isStale: () => boolean
+): Promise<AccessOutcome | null> {
   const result = await checkFamilyAccess();
+  if (isStale()) return null;
   // 校验请求失败（含会话查询失败）必须先于未登录分流：此时 session 可能为空，
   // 误判成 need_login/denied 会引导重新登录甚至登出；保留会话交给用户重试
   if (result.reason === 'error') return { kind: 'check_failed' };
@@ -231,48 +236,106 @@ function GateCrossFade({ layerKey, children }: { layerKey: GateStatus; children:
 /**
  * 家庭财务门禁：需有效 session + 白名单。
  * 状态机各视图之间的切换（loading→allowed、need_login↔denied 等）由 GateCrossFade 交叉淡切承接。
+ * 子路由切换或跨标签页会话变更时会重新核验，核验完成前不挂载新页面内容；过期在途请求自动作废。
  */
 export function AuthGate({ children, redirectPath }: AuthGateProps) {
   const { message } = App.useApp();
   const [state, setState] = useState<GateState>({ status: 'loading' });
   const [loginOpen, setLoginOpen] = useState(false);
-
-  const refresh = useCallback(async () => {
-    // 状态变化：复核先回到 loading 等高占位，结果态再交叉淡切进入
-    setState({ status: 'loading' });
-    try {
-      const outcome = await resolveAccessOutcome(text => message.warning(text));
-      setLoginOpen(outcome.kind === 'need_login');
-      setState(
-        outcome.kind === 'allowed'
-          ? { status: 'allowed', user: outcome.user }
-          : { status: outcome.kind }
-      );
-    } catch {
-      // checkFamilyAccess 已把可预期失败归一为 reason:'error'，到这里属兜底：
-      // 同样保留会话进入可重试态并收起登录窗，避免把临时故障误导成未登录
-      setState({ status: 'check_failed' });
-      setLoginOpen(false);
-    }
-  }, [message]);
+  const mountedRef = useRef(true);
+  const requestEpochRef = useRef(0);
+  const redirectPathRef = useRef(redirectPath);
+  redirectPathRef.current = redirectPath;
 
   useEffect(() => {
-    void refresh();
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      requestEpochRef.current += 1;
+    };
+  }, []);
+
+  const refresh = useCallback(
+    async (targetPath: string) => {
+      const epoch = ++requestEpochRef.current;
+      const isStale = () => !mountedRef.current || requestEpochRef.current !== epoch;
+      // 状态变化：复核先回到 loading 等高占位，结果态再交叉淡切进入
+      setState({ status: 'loading' });
+      try {
+        const outcome = await resolveAccessOutcome(
+          text => {
+            if (!isStale()) message.warning(text);
+          },
+          isStale
+        );
+        if (!outcome || isStale()) return;
+        setLoginOpen(outcome.kind === 'need_login');
+        setState(
+          outcome.kind === 'allowed'
+            ? { status: 'allowed', user: outcome.user, verifiedPath: targetPath }
+            : { status: outcome.kind }
+        );
+      } catch {
+        if (isStale()) return;
+        // checkFamilyAccess 已把可预期失败归一为 reason:'error'，到这里属兜底：
+        // 同样保留会话进入可重试态并收起登录窗，避免把临时故障误导成未登录
+        setState({ status: 'check_failed' });
+        setLoginOpen(false);
+      }
+    },
+    [message]
+  );
+
+  // 首次进入及每次子路由切换均重新核验，避免沿用已过期的放行状态
+  useEffect(() => {
+    void refresh(redirectPath);
+  }, [refresh, redirectPath]);
+
+  // 监听跨标签页登出、换账号或用户信息变更，即时触发重新核验
+  useEffect(() => {
+    let subscription: { unsubscribe: () => void } | null = null;
+    try {
+      const client = createBrowserSupabaseClient();
+      const { data } = client.auth.onAuthStateChange(event => {
+        if (
+          event === 'SIGNED_OUT' ||
+          event === 'SIGNED_IN' ||
+          event === 'USER_UPDATED'
+        ) {
+          void refresh(redirectPathRef.current);
+        }
+      });
+      subscription = data.subscription;
+    } catch {
+      // 环境变量缺失或测试环境未注入 Supabase 客户端时跳过监听，由主流程报错兜底
+    }
+    return () => {
+      subscription?.unsubscribe();
+    };
   }, [refresh]);
 
+  // 路由切换后的首帧（effect 触发前）同步切回 loading，防止新子页在核验前挂载并发起仓储请求
+  const effectiveState: GateState =
+    state.status === 'allowed' && state.verifiedPath !== redirectPath
+      ? { status: 'loading' }
+      : state;
+
   return (
-    <GateCrossFade layerKey={state.status}>
-      {state.status === 'loading' ? (
+    <GateCrossFade layerKey={effectiveState.status}>
+      {effectiveState.status === 'loading' ? (
         <LoadingGateView />
-      ) : state.status === 'allowed' ? (
-        <AllowedGateView user={state.user} onSignedOut={() => void refresh()}>
+      ) : effectiveState.status === 'allowed' ? (
+        <AllowedGateView
+          user={effectiveState.user}
+          onSignedOut={() => void refresh(redirectPath)}
+        >
           {children}
         </AllowedGateView>
-      ) : state.status === 'check_failed' ? (
-        <CheckFailedGateView onRetry={() => void refresh()} />
+      ) : effectiveState.status === 'check_failed' ? (
+        <CheckFailedGateView onRetry={() => void refresh(redirectPath)} />
       ) : (
         <GateResultView
-          denied={state.status === 'denied'}
+          denied={effectiveState.status === 'denied'}
           loginOpen={loginOpen}
           onLoginOpenChange={setLoginOpen}
           redirectPath={redirectPath}

@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from '@/lib/api/fetch-with-timeout';
+import { fetchWithBodyTimeout } from '@/lib/api/fetch-with-timeout';
 import {
   csindexSymbol,
   parseCsindexPe,
@@ -58,18 +58,23 @@ async function fetchYear(symbol: string, year: number): Promise<PePoint[]> {
   const url =
     `https://www.csindex.com.cn/csindex-home/perf/index-perf` +
     `?indexCode=${symbol}&startDate=${year}0101&endDate=${year}1231`;
-  const response = await fetchWithTimeout(url, {
-    headers: {
-      Referer: 'https://www.csindex.com.cn/',
-      'User-Agent': 'stock-charts',
+  const payload: unknown = await fetchWithBodyTimeout(
+    url,
+    {
+      headers: {
+        Referer: 'https://www.csindex.com.cn/',
+        'User-Agent': 'stock-charts',
+      },
+      // 只缓存完整且校验成功的汇总，避免异常年度回包被底层缓存六小时。
+      cache: 'no-store',
     },
-    // 只缓存完整且校验成功的汇总，避免异常年度回包被底层缓存六小时。
-    cache: 'no-store',
-  });
-  if (!response.ok) {
-    throw new Error(`中证市盈率请求失败：${response.status}`);
-  }
-  const payload: unknown = await response.json();
+    async response => {
+      if (!response.ok) {
+        throw new Error(`中证市盈率请求失败：${response.status}`);
+      }
+      return response.json();
+    }
+  );
   if (
     !payload ||
     typeof payload !== 'object' ||

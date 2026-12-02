@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from '@/lib/api/fetch-with-timeout';
+import { fetchWithBodyTimeout } from '@/lib/api/fetch-with-timeout';
 import type { IndexClosePoint } from '@/lib/index-levels/close-series';
 
 /** 招行外汇历史牌价。公开接口，只读，不写入共享行情表。 */
@@ -46,22 +46,27 @@ export function parseCmbUsdQuotes(rows: unknown): CmbUsdQuotes {
 
 /** 拉取招行美元全部历史汇买、汇卖。当天按上海日期封顶。 */
 export async function fetchCmbUsdQuotes(): Promise<CmbUsdQuotes> {
-  const response = await fetchWithTimeout(HISTORY_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Referer: 'https://fx.cmbchina.com/hq/History.aspx',
-      'User-Agent': 'stock-charts',
+  const payload = await fetchWithBodyTimeout(
+    HISTORY_URL,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Referer: 'https://fx.cmbchina.com/hq/History.aspx',
+        'User-Agent': 'stock-charts',
+      },
+      body: JSON.stringify({
+        nbr: '美元',
+        startDate: '2009-01-01',
+        endDate: SHANGHAI_DATE.format(new Date()),
+      }),
+      next: { revalidate: 60 * 60 },
     },
-    body: JSON.stringify({
-      nbr: '美元',
-      startDate: '2009-01-01',
-      endDate: SHANGHAI_DATE.format(new Date()),
-    }),
-    next: { revalidate: 60 * 60 },
-  });
-  if (!response.ok) throw new Error('cmb usd quotes failed');
-  const payload = (await response.json()) as { returnCode?: string; body?: unknown };
+    async response => {
+      if (!response.ok) throw new Error('cmb usd quotes failed');
+      return (await response.json()) as { returnCode?: string; body?: unknown };
+    }
+  );
   if (payload.returnCode !== 'SUC0000') throw new Error('cmb usd quotes rejected');
   return parseCmbUsdQuotes(payload.body);
 }

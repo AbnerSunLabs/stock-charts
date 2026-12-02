@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from '@/lib/api/fetch-with-timeout';
+import { fetchWithBodyTimeout } from '@/lib/api/fetch-with-timeout';
 import type { IndexClosePoint } from '@/lib/index-levels/close-series';
 
 /** 站内跟踪并由定时任务落库的场外基金代码唯一权威清单。 */
@@ -22,17 +22,21 @@ const SHANGHAI_DATE = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
 });
 
-/** 从 pingzhongdata 脚本取出单位净值。时间戳按上海日期。 */
+/** 从 pingzhongdata 脚本取出单位净值。时间戳按上海日期；历史数组 JSON 损坏时显式抛错。 */
 export function parseFundNavScript(script: string): IndexClosePoint[] {
   const match = script.match(/Data_netWorthTrend\s*=\s*(\[[\s\S]*?\]);/);
   if (!match?.[1]) return [];
   let parsed: unknown;
   try {
     parsed = JSON.parse(match[1]);
-  } catch {
-    return [];
+  } catch (error) {
+    throw new Error(
+      `fund nav script malformed JSON: ${error instanceof Error ? error.message : String(error)}`
+    );
   }
-  if (!Array.isArray(parsed)) return [];
+  if (!Array.isArray(parsed)) {
+    throw new Error('fund nav script payload is not an array');
+  }
   const rows = parsed as Array<{ x?: unknown; y?: unknown }>;
   const points: IndexClosePoint[] = [];
   for (const row of rows) {
@@ -53,13 +57,19 @@ export function fundNavScriptUrl(code: string): string | null {
 export async function fetchFundNavSeries(code: string): Promise<IndexClosePoint[]> {
   const url = fundNavScriptUrl(code);
   if (!url) return [];
-  const response = await fetchWithTimeout(url, {
-    headers: {
-      Referer: 'https://fund.eastmoney.com/',
-      'User-Agent': 'stock-charts',
+  const script = await fetchWithBodyTimeout(
+    url,
+    {
+      headers: {
+        Referer: 'https://fund.eastmoney.com/',
+        'User-Agent': 'stock-charts',
+      },
+      next: { revalidate: 60 * 60 },
     },
-    next: { revalidate: 60 * 60 },
-  });
-  if (!response.ok) throw new Error(`fund nav ${code} failed`);
-  return parseFundNavScript(await response.text());
+    async response => {
+      if (!response.ok) throw new Error(`fund nav ${code} failed`);
+      return response.text();
+    }
+  );
+  return parseFundNavScript(script);
 }

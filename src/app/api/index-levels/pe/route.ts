@@ -1,18 +1,22 @@
+import { fetchWithBodyTimeout } from "@/lib/api/fetch-with-timeout";
 import { isDevelopmentEnv } from "@/lib/config/env";
 import { INDEX_WATCHES } from "@/lib/index-levels/catalog";
 import { fetchCsindexPe } from "@/lib/index-levels/csindex-pe";
 import { asPePoints, csindexSymbol, type PePoint } from "@/lib/index-levels/pe-series";
 
 const DEPLOYED_PE_API = "https://charts-stock.vercel.app/api/index-levels/pe";
+const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
 
 /** 本机无法连接中证官网时，开发环境从同项目已上线的只读接口补数。 */
 async function fetchDevelopmentFallback(code: string): Promise<PePoint[]> {
-  const response = await fetch(
+  const body: unknown = await fetchWithBodyTimeout(
     `${DEPLOYED_PE_API}?code=${encodeURIComponent(code)}`,
     { cache: "no-store" },
+    async (response) => {
+      if (!response.ok) throw new Error(`已上线 PE 接口请求失败：${response.status}`);
+      return response.json();
+    },
   );
-  if (!response.ok) throw new Error(`已上线 PE 接口请求失败：${response.status}`);
-  const body: unknown = await response.json();
   const points = asPePoints((body as { points?: unknown } | null)?.points);
   if (points.length === 0) throw new Error("已上线 PE 接口没有有效数据");
   return points;
@@ -38,6 +42,9 @@ export async function GET(request: Request): Promise<Response> {
       { headers: { "Cache-Control": "public, max-age=21600" } },
     );
   } catch {
-    return Response.json({ points: [] }, { status: 502 });
+    return Response.json(
+      { points: [] },
+      { status: 502, headers: NO_STORE_HEADERS },
+    );
   }
 }

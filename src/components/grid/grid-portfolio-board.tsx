@@ -164,7 +164,7 @@ export function GridPortfolioBoard({
     () => strategies.map(s => s.symbol),
     [strategies]
   );
-  const closes = useGridLatestCloses(strategySymbols);
+  const closes = useGridLatestCloses(strategySymbols, strategies);
   const cardsRef = useRef<HTMLDivElement>(null);
   const flipStateRef = useRef<BoardFlipState | null>(null);
 

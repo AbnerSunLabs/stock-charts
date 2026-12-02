@@ -36,7 +36,10 @@ describe('点位跟踪 PE API', () => {
     ] });
     expect(global.fetch).toHaveBeenCalledWith(
       'https://charts-stock.vercel.app/api/index-levels/pe?code=399971.SZ',
-      { cache: 'no-store' },
+      expect.objectContaining({
+        cache: 'no-store',
+        signal: expect.any(AbortSignal),
+      }),
     );
   });
 
@@ -50,6 +53,7 @@ describe('点位跟踪 PE API', () => {
     const response = await GET(new Request('http://localhost/api/index-levels/pe?code=399971.SZ'));
 
     expect(response.status).toBe(502);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(global.fetch).not.toHaveBeenCalled();
   });
 });
