@@ -1,0 +1,39 @@
+__tests__/index-levels/holdings-ring.test.ts
+  s_feff7358f0827f::t_ca143216a66365 2-5,11,23-27,36,43-59,159,231-285
+__tests__/index-levels/index-holdings-block.test.ts
+  s_feff7358f0827f::t_39ede2261afe32 18-25,28,31-41,67-73,92,98,117,119,145-165,168,170,174,177,199-219,224,234-236,239,244,256,263-317,334-372
+__tests__/index-levels/index-holdings-repository.test.ts
+  s_feff7358f0827f::t_00cf4af12a15e2 12,44,54-55
+src/app/(research)/view/index-levels/index-levels.css
+  s_feff7358f0827f::t_ce76f35bfe82c3 1290-1291,1294-1296,1301,1368-1373,1398-1399,1410-1411,1413,1418-1420,1553-1560,1562,1565-1567,1569-1574,1686
+src/components/index-levels/index-holdings-block.tsx
+  s_feff7358f0827f::t_64fd1fe2980081 20,22,31,45-53,64-65,68,71,85,96-97,115-127,131,146-167,170,185-186,188-189,192,198-206,219,225,232,272,308-309,317-318,330,334-337,341-345,497-508,510-513,515-525,530-532,534-535
+src/lib/index-levels/holdings-ring.ts
+  s_feff7358f0827f::t_315e218eec79c7 23,25-29,97-103,128-155,177,184,191-194,275-279,313-318,320,324
+src/lib/market/index-top-holdings.ts
+  s_feff7358f0827f::t_ce85b17876e3d6 28-54,69,135
+src/lib/supabase/index-holdings-repository.ts
+  s_feff7358f0827f::t_727d01b0d79281 20
+__tests__/index-levels/index-top-holdings.test.ts
+  s_feff7358f0827f::t_0277a743d9cbb0 2-3,8-9,13-22,45,95-102,127-145
+docs/superpowers/specs/2026-12-04-index-top-holdings.md
+  s_feff7358f0827f::t_8725487f800f5d 9-20,24-38,47
+e2e/index-levels.spec.ts
+  s_feff7358f0827f::t_429f882e1e877e 91,100-102,104,106-117,142,175-192,194-199,203-232,268-269,273-288,293
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "4ef69a482c59bc860158028015984cf12c0520c5",
+  "prompts": {},
+  "sessions": {
+    "s_feff7358f0827f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b9200307-8596-44c4-8f57-2a8558f9ef24",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
