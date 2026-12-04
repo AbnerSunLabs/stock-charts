@@ -460,9 +460,11 @@
 
 .index-levels .readout {
   display: flex;
+  /* 侧栏展开时中等宽度放不下「读数 + 时间范围」，时间范围自动折到下一行，不把页面撑宽 */
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 32px;
+  gap: 14px 32px;
   width: 100%;
   margin: 0;
 }
@@ -1274,10 +1276,331 @@
   animation: ilFade var(--motion-duration-micro) var(--motion-ease-out) both;
 }
 
+/* ---- 前十大持仓：环形图 + 图例 + 结构观察 ---- */
+/* 容器沿用「跟踪基金」的 fund-block；标题下加一行说明 */
+.index-levels .holdings-sub {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.index-levels .holdings-sub .nowrap {
+  white-space: nowrap;
+}
+.index-levels .holdings-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 354px;
+  column-gap: 48px;
+  align-items: center;
+  margin-top: 8px;
+}
+.index-levels .holdings-chart {
+  grid-column: 1;
+  position: relative;
+  min-width: 0;
+}
+.index-levels .holdings-ring {
+  display: block;
+  width: 100%;
+  /* 数据就绪整图淡入，与走势图同节奏 */
+  animation: viewFadeIn var(--motion-duration-medium) var(--motion-ease-out) both;
+}
+.index-levels .holdings-ring .slice {
+  cursor: pointer;
+  outline: none;
+  /* 扇区之间的留白用页面底色；窄扇区的留白宽度由几何计算收窄 */
+  stroke: #f8fafc;
+  transition: opacity var(--motion-duration-micro) var(--motion-ease-out);
+}
+.index-levels .holdings-ring .slice:focus-visible {
+  stroke: #30334b;
+  stroke-width: 2;
+}
+.index-levels .holdings-callout {
+  pointer-events: none;
+}
+.index-levels .holdings-ring .leader {
+  fill: none;
+  stroke-width: 1;
+  stroke-linejoin: round;
+  transition: opacity var(--motion-duration-micro) var(--motion-ease-out);
+}
+.index-levels .holdings-ring .ring-title {
+  fill: var(--text);
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 600;
+}
+.index-levels .holdings-ring .ring-title.is-long {
+  font-size: 15px;
+}
+.index-levels .holdings-ring .callout {
+  fill: var(--body);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  transition: opacity var(--motion-duration-micro) var(--motion-ease-out);
+}
+.index-levels .holdings-ring .callout-pct {
+  fill: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums;
+  transition: opacity var(--motion-duration-micro) var(--motion-ease-out);
+}
+/* 悬停或聚焦某一块时，其余扇区、引导线、外侧文字、图例退后 */
+.index-levels .holdings-body[data-active] .slice:not(.is-active),
+.index-levels .holdings-body[data-active] .leader:not(.is-active) {
+  opacity: 0.28;
+}
+.index-levels .holdings-body[data-active] .callout:not(.is-active),
+.index-levels .holdings-body[data-active] .callout-pct:not(.is-active) {
+  opacity: 0.35;
+}
+.index-levels .holdings-body[data-active] .holdings-legend li:not(.is-active) {
+  opacity: 0.45;
+}
+.index-levels .holdings-legend {
+  grid-column: 2;
+  display: grid;
+  gap: 10px;
+  align-content: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.index-levels .holdings-legend li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 20px;
+  color: var(--body);
+  font-size: 14px;
+  cursor: pointer;
+  transition: opacity var(--motion-duration-micro) var(--motion-ease-out);
+}
+.index-levels .holdings-legend li.is-other {
+  color: var(--muted);
+  cursor: default;
+}
+.index-levels .holdings-legend i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--c);
+}
+/* 图例里的占比默认不显示（占比在外侧标签上）。图例独占一栏（三栏）时一律不显示：
+   它会把环形图那一栏挤到画不了外侧标签的宽度，而画不了标签时占比又要靠它，会互相卡住 */
+.index-levels .holdings-legend .pct {
+  display: none;
+  margin-left: auto;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* 右侧「结构观察」：淡色面板上的一张白纸片，不描边 */
+.index-levels .holdings-card {
+  grid-column: 3;
+  min-width: 0;
+  padding: 24px;
+  background: #fff;
+  border-radius: 12px;
+}
+.index-levels .holdings-card-label {
+  margin: 0;
+  color: #4f46e5;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.index-levels .holdings-card h3 {
+  margin: 8px 0 0;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+}
+.index-levels .holdings-card-sub {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.index-levels .holdings-card-sub .nowrap {
+  white-space: nowrap;
+}
+.index-levels .holdings-top {
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.index-levels .holdings-top li + li {
+  margin-top: 16px;
+}
+.index-levels .holdings-top-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.index-levels .holdings-top-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c);
+}
+.index-levels .holdings-top-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+.index-levels .holdings-top-pct {
+  flex: none;
+  margin-left: auto;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.index-levels .holdings-top-desc {
+  margin: 4px 0 0 18px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.index-levels .holdings-card-source {
+  margin: 20px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+/* 悬停提示卡：沿用本页走势图提示卡的外观，但底色不透明——它会盖在外侧标签上，半透明会透出底下的字。
+   位置由脚本写 transform，出现只做淡入 */
+.index-levels .holdings-tip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  max-width: calc(100% - 16px);
+  padding: 11px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 28px rgba(31, 44, 37, 0.14);
+  color: var(--body);
+  font-size: 12px;
+  line-height: 1.65;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--motion-duration-micro) var(--motion-ease-out),
+    visibility 0s linear var(--motion-duration-micro);
+}
+.index-levels .holdings-tip[data-show='true'] {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity var(--motion-duration-micro) var(--motion-ease-out),
+    visibility 0s;
+}
+.index-levels .holdings-tip b {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+.index-levels .holdings-tip .tip-pct {
+  color: var(--text);
+  font-weight: 600;
+}
+.index-levels .holdings-tip .tip-desc {
+  color: var(--muted);
+}
+/* 读取、出错：与走势图同一种占位（重试按钮复用 .chart-retry） */
+.index-levels .holdings-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 420px;
+  color: var(--muted);
+  font-size: 13px;
+  animation: ilFade var(--motion-duration-micro) var(--motion-ease-out) both;
+}
+
+/* 持仓区块的分栏随可用宽度递减。断点按「侧栏展开 + 页面留白 + 区块内边距」折算：
+   环形图一栏要不少于 560px 才画外侧标签 */
+/* 三栏放不下时：环形图占满左侧，「结构观察」靠右，图例折到图下方 */
+@media (max-width: 1419px) {
+  .index-levels .holdings-body {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    column-gap: 32px;
+    align-items: start;
+  }
+  .index-levels .holdings-chart {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .index-levels .holdings-card {
+    grid-column: 2;
+    grid-row: 1;
+    margin-top: 24px;
+  }
+  .index-levels .holdings-legend {
+    grid-column: 1;
+    grid-row: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin-top: 8px;
+  }
+  /* 图例不再独占一栏后，一栏画不了外侧标签时（门槛见 holdings-ring.ts），占比改由图例给出 */
+  .index-levels .holdings-body[data-callouts='false'] .holdings-legend .pct {
+    display: inline;
+  }
+}
+/* 两栏也放不下外侧标签时：环形图整行在上，「结构观察」与图例并排在下 */
+@media (max-width: 1249px) {
+  .index-levels .holdings-body {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .index-levels .holdings-chart {
+    grid-column: 1 / span 2;
+    grid-row: 1;
+  }
+  .index-levels .holdings-card {
+    grid-column: 1;
+    grid-row: 2;
+    margin-top: 8px;
+  }
+  .index-levels .holdings-legend {
+    grid-column: 2;
+    grid-row: 2;
+    display: grid;
+    align-content: center;
+    margin-top: 8px;
+  }
+}
+
 @media (max-width: 720px) {
+  /* 页头上下排：指数名和日期在上，操作区在下 */
   .index-levels .head {
+    flex-direction: column;
     align-items: stretch;
-    gap: 20px;
+    gap: 16px;
     margin-bottom: 20px;
   }
   .index-levels .head-actions {
@@ -1348,5 +1671,35 @@
   .index-levels .level-picker button {
     flex: 1 0 calc(50% - 8px);
     justify-content: space-between;
+  }
+  .index-levels .selector .index-select-wrap {
+    flex: 1;
+    min-width: 0;
+  }
+  .index-levels .index-select {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* 持仓：单列。环形图在上，结构观察居中，图例（带占比）在下 */
+  .index-levels .holdings-body {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 8px;
+  }
+  .index-levels .holdings-chart {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .index-levels .holdings-legend {
+    grid-column: 1;
+    grid-row: 2;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px 16px;
+    margin-top: 8px;
+  }
+  .index-levels .holdings-card {
+    grid-column: 1;
+    grid-row: 3;
+    margin-top: 8px;
   }
 }

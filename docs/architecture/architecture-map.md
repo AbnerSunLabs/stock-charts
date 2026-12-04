@@ -12,7 +12,7 @@
 |---|---|---|---|
 | **Home / Shell** | `/` | 品牌首页、投研导航外壳、登录入口 | Supabase Auth（GitHub OAuth） |
 | **Grid（网格交易策略）** | `/view/grid` | 网格档位与资金分配测算、策略对比图、策略云端持久化、组合看板、实盘交易流水与盈亏统计 | 纯函数计算 + Supabase `grid_strategies` / `grid_strategy_trades` / `etf_daily`（只读） |
-| **Index-Levels（指数点位观察）** | `/view/index-levels` | 观察指数/ETF/联接基金/招行外汇收盘走势、历史买卖点标注、PE 估值叠层、观点摘录与随笔 | Supabase `index_daily_metrics` / `etf_daily` / `fund_nav_daily`（只读）+ 站内 API 代理（中证 PE、天天基金净值、招行外汇） |
+| **Index-Levels（指数点位观察）** | `/view/index-levels` | 观察指数/ETF/联接基金/招行外汇收盘走势、历史买卖点标注、PE 估值叠层、前十大持仓环形图、观点摘录与随笔 | Supabase `index_daily_metrics` / `etf_daily` / `fund_nav_daily` / `index_top_holdings`（只读）+ 站内 API 代理（中证 PE、天天基金净值、招行外汇） |
 | **Sunburst（资产仓位旭日图）** | `/view/sunburst` | 三级资产分类持仓占比计算、交互旭日图渲染与 PNG 导出 | 客户端内存计算（无持久化） |
 | **Family Finance（家庭财务）** | `/view/family`, `/view/family/ledger`, `/view/family/policies` | 家庭成员管理、资产/负债记账与互转、净值趋势、心理账户目标与保单管理（私密，需 AuthGate 允许名单） | Supabase `family_*` / `insurance_policies`（RLS + AuthGate） |
 

@@ -16,6 +16,10 @@ jest.mock('@/lib/index-levels/pe-series', () => ({
   ...jest.requireActual('@/lib/index-levels/pe-series'),
   attachIndexPe: jest.fn(),
 }));
+// 前十大持仓区块有自己的读取时序，这里只测折线，直接略去
+jest.mock('@/components/index-levels/index-holdings-block', () => ({
+  IndexHoldingsBlock: () => null,
+}));
 jest.mock('@/hooks/use-etf-journal-marks', () => ({
   useEtfJournalMarks: () => ({ status: 'signed-out' }),
 }));

@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { EssayRail } from "@/components/index-levels/index-essay-rail";
+import { IndexHoldingsBlock } from "@/components/index-levels/index-holdings-block";
 import { CLOSE_SPANS, IndexLevelChart, SpanTabs } from "@/components/index-levels/index-level-chart";
 import { useAsyncSeries, type AsyncSeriesPhase } from "@/hooks/use-async-series";
 import { attachIndexPe, csindexSymbol, isValidPeTtm, type PePoint } from "@/lib/index-levels/pe-series";
@@ -209,7 +210,7 @@ function useFundSeries(fundCode?: string): {
 
 /**
  * 点位跟踪：页头是指数名和日期，主图给出收盘、时间范围和可选点位，
- * 原文跟在点位下面。关联基金与招行汇率沿用同一套折线。
+ * 原文跟在点位下面；面板之后依次是前十大持仓、招行汇率与跟踪基金（后两者沿用同一套折线）。
  * 当前指数写在 query `index` 上。
  */
 export function IndexLevelTracker() {
@@ -374,6 +375,8 @@ export function IndexLevelTracker() {
           <QuoteSheet quotes={quotes} />
         </div>
       </section>
+
+      <IndexHoldingsBlock code={current.code} />
 
       <CmbFxCharts
         enabled={current.chartBankFx === true}

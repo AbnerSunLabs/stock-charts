@@ -1,0 +1,283 @@
+import type { IndexTopHoldings } from '@/lib/market/index-top-holdings';
+
+/**
+ * 十色按名次固定：第 1 色是站点的靛紫。
+ * 在页面底色上相邻两色经配色校验可以分辨，且不含与涨跌同色相的红和绿。
+ */
+export const HOLDINGS_SLICE_COLORS: readonly string[] = [
+  '#4f46e5',
+  '#ca8a04',
+  '#c026d3',
+  '#ea580c',
+  '#0369a1',
+  '#92400e',
+  '#8b5cf6',
+  '#ec4899',
+  '#7e22ce',
+  '#0891b2',
+];
+export const HOLDINGS_OTHER_COLOR = '#dbe1ea';
+/** 「其他」的引导线：扇区的灰色太浅，画成线在页面底色上看不清，单独给一档深一些的灰 */
+export const HOLDINGS_OTHER_LEADER_COLOR = '#aeb9c8';
+export const HOLDINGS_OTHER_KEY = 'other';
+/** 环形图一栏至少这么宽才画外侧标签；再窄占比改由图例给出 */
+export const HOLDINGS_RING_CALLOUT_WIDTH = 560;
+
+/** 环形图里的一个扇区：十只持仓各占一个，其余成分股归成「其他」。 */
+export interface HoldingsSlice {
+  key: string;
+  name: string;
+  /** 占整只指数的权重（%） */
+  weight: number;
+  color: string;
+  /** 证券代码，「其他」为空串 */
+  code: string;
+  industry: string;
+}
+
+export interface HoldingsRingSegment {
+  slice: HoldingsSlice;
+  path: string;
+  /** 扇区之间留白的宽度。窄扇区收窄，免得被留白吃掉 */
+  gap: number;
+}
+
+export interface HoldingsCallout {
+  key: string;
+  name: string;
+  weight: number;
+  color: string;
+  /** 引导线的颜色 */
+  leaderColor: string;
+  /** 引导线路径 */
+  leader: string;
+  textX: number;
+  /** 名称这一行的基线 */
+  nameY: number;
+  /** 权重这一行的基线 */
+  weightY: number;
+  anchor: 'start' | 'end';
+}
+
+export interface HoldingsRingLayout {
+  width: number;
+  height: number;
+  /** 圆环外沿的半径 */
+  radius: number;
+  /** 圆心 */
+  center: [number, number];
+  segments: HoldingsRingSegment[];
+  /** 外侧标签；一栏不够宽时为空 */
+  callouts: HoldingsCallout[];
+}
+
+type Point = readonly [number, number];
+type Side = 1 | -1;
+
+interface RingGeometry {
+  cx: number;
+  cy: number;
+  radius: number;
+  inner: number;
+}
+
+/** 带起止角的扇区。角度从 12 点起、顺时针为正。 */
+interface ArcSlice extends HoldingsSlice {
+  start: number;
+  end: number;
+  mid: number;
+}
+
+const RING_MAX_RADIUS = 154;
+const RING_HEIGHT_WITH_CALLOUTS = 420;
+const RING_HEIGHT_COMPACT = 360;
+const RING_HEIGHT_NARROW = 300;
+const RING_NARROW_WIDTH = 400;
+/** 画外侧标签时圆环两侧各留出的宽度：引导线的弧、标签环和文字都在里面 */
+const CALLOUT_SIDE_ROOM = 154;
+const COMPACT_SIDE_MARGIN = 16;
+const LABEL_TOP = 22;
+const LEADER_STUB = 10;
+const LEADER_BASE_GAP = 3;
+const LEADER_STEP = 2;
+const LABEL_TEXT_GAP = 6;
+const LABEL_SLOT = 38;
+const LABEL_SLOT_TIGHT = 36;
+const FULL_TURN = Math.PI * 2;
+
+function pointAt(geom: Pick<RingGeometry, 'cx' | 'cy'>, distance: number, angle: number): Point {
+  return [geom.cx + distance * Math.sin(angle), geom.cy - distance * Math.cos(angle)];
+}
+
+const fixed = (value: number): string => value.toFixed(2);
+const clamp = (value: number, min: number, max: number): number =>
+  Math.min(max, Math.max(min, value));
+
+/** 十只持仓各一色，其余成分股归成一段灰色「其他」；前十已经占满时没有「其他」。 */
+export function toHoldingsSlices(holdings: IndexTopHoldings): HoldingsSlice[] {
+  const items = holdings.items.map((item, index) => ({
+    key: String(item.rank),
+    name: item.name,
+    weight: item.weight,
+    color: HOLDINGS_SLICE_COLORS[index] ?? HOLDINGS_OTHER_COLOR,
+    code: item.code,
+    industry: item.industry,
+  }));
+  const rest = Math.round((100 - holdings.top10Sum) * 100) / 100;
+  if (rest <= 0) return items;
+  return [
+    ...items,
+    { key: HOLDINGS_OTHER_KEY, name: '其他', weight: rest, color: HOLDINGS_OTHER_COLOR, code: '', industry: '' },
+  ];
+}
+
+/**
+ * 环形图从 12 点起顺时针按名次排。
+ * 宽度够时给每个扇区画外侧标签，不够时只画圆环，占比由图例给出。
+ */
+export function layoutHoldingsRing(
+  slices: readonly HoldingsSlice[],
+  width: number
+): HoldingsRingLayout {
+  const safeWidth = Math.max(260, Math.floor(width));
+  const withCallouts = safeWidth >= HOLDINGS_RING_CALLOUT_WIDTH;
+  const height = withCallouts
+    ? RING_HEIGHT_WITH_CALLOUTS
+    : safeWidth < RING_NARROW_WIDTH
+      ? RING_HEIGHT_NARROW
+      : RING_HEIGHT_COMPACT;
+  const sideRoom = withCallouts ? CALLOUT_SIDE_ROOM : COMPACT_SIDE_MARGIN;
+  const radius = Math.max(40, Math.min(RING_MAX_RADIUS, safeWidth / 2 - sideRoom));
+  const geom: RingGeometry = {
+    cx: safeWidth / 2,
+    cy: height / 2,
+    radius,
+    inner: Math.round(radius * 0.7),
+  };
+  const arcs = toArcSlices(slices);
+  return {
+    width: safeWidth,
+    height,
+    radius,
+    center: [geom.cx, geom.cy],
+    segments: arcs.map((slice) => toRingSegment(slice, geom)),
+    callouts: withCallouts
+      ? placeCallouts(arcs, geom, { labelRadius: geom.cy - LABEL_TOP, height })
+      : [],
+  };
+}
+
+function toArcSlices(slices: readonly HoldingsSlice[]): ArcSlice[] {
+  const total = slices.reduce((sum, slice) => sum + slice.weight, 0);
+  if (total <= 0) return [];
+  let angle = 0;
+  return slices.map((slice) => {
+    const start = angle;
+    angle += (slice.weight / total) * FULL_TURN;
+    return { ...slice, start, end: angle, mid: (start + angle) / 2 };
+  });
+}
+
+function toRingSegment(slice: ArcSlice, geom: RingGeometry): HoldingsRingSegment {
+  const [x0, y0] = pointAt(geom, geom.radius, slice.start);
+  const [x1, y1] = pointAt(geom, geom.radius, slice.end);
+  const [x2, y2] = pointAt(geom, geom.inner, slice.end);
+  const [x3, y3] = pointAt(geom, geom.inner, slice.start);
+  const large = slice.end - slice.start > Math.PI ? 1 : 0;
+  const arc = ((slice.end - slice.start) / FULL_TURN) * Math.PI * (geom.radius + geom.inner);
+  const ideal = arc >= 28 ? 2.5 : arc >= 10 ? 1.2 : 0.5;
+  return {
+    slice,
+    path:
+      `M${fixed(x0)} ${fixed(y0)}A${geom.radius} ${geom.radius} 0 ${large} 1 ${fixed(x1)} ${fixed(y1)}` +
+      `L${fixed(x2)} ${fixed(y2)}A${geom.inner} ${geom.inner} 0 ${large} 0 ${fixed(x3)} ${fixed(y3)}Z`,
+    gap: Math.min(ideal, arc * 0.4),
+  };
+}
+
+interface AnchoredSlice extends ArcSlice {
+  /** 引导线离开圆环那一点的高度，标签尽量贴着它放 */
+  anchorY: number;
+}
+
+/**
+ * 外侧标签分左右两侧各自避让。引导线先沿半径出来，贴着圆环外沿走一段弧，
+ * 再沿放射线送到标签。每条线走一圈自己的半径：被往上挪的由内向外排，
+ * 其余（原位或往下挪的）由外向内排，这样再挤也不会交叉或压到圆环。
+ */
+function placeCallouts(
+  slices: readonly ArcSlice[],
+  geom: RingGeometry,
+  box: { labelRadius: number; height: number }
+): HoldingsCallout[] {
+  const sides: readonly Side[] = [1, -1];
+  return sides.flatMap((dir) => {
+    const list = slices
+      .filter((slice) => (dir > 0 ? Math.sin(slice.mid) >= 0 : Math.sin(slice.mid) < 0))
+      .map((slice): AnchoredSlice => ({ ...slice, anchorY: pointAt(geom, geom.radius + LEADER_STUB, slice.mid)[1] }))
+      .sort((left, right) => left.anchorY - right.anchorY);
+    return layoutSide(list, dir, geom, box);
+  });
+}
+
+function layoutSide(
+  list: readonly AnchoredSlice[],
+  dir: Side,
+  geom: RingGeometry,
+  box: { labelRadius: number; height: number }
+): HoldingsCallout[] {
+  const count = list.length;
+  if (count === 0) return [];
+  const slot = count >= 10 ? LABEL_SLOT_TIGHT : LABEL_SLOT;
+  const rows = spreadRows(
+    list.map((slice) => slice.anchorY),
+    slot,
+    LABEL_TOP,
+    box.height - LABEL_TOP
+  );
+  // 被往上挪的（实际高度高于出发点）走内侧的几圈
+  const pushedUp = rows.map((y, index) => y < list[index].anchorY - 0.5);
+  const upCount = pushedUp.filter(Boolean).length;
+  return list.map((slice, index) => {
+    const cosine = clamp((geom.cy - rows[index]) / box.labelRadius, -1, 1);
+    const phi = dir > 0 ? Math.acos(cosine) : FULL_TURN - Math.acos(cosine);
+    const above = pushedUp.slice(0, index).filter(Boolean).length;
+    const below = index - above;
+    const ring = pushedUp[index]
+      ? geom.radius + LEADER_BASE_GAP + LEADER_STEP * above
+      : geom.radius + LEADER_BASE_GAP + LEADER_STEP * (upCount + (count - upCount - 1 - below));
+    const [sx, sy] = pointAt(geom, geom.radius, slice.mid);
+    const [ax, ay] = pointAt(geom, ring, slice.mid);
+    const [bx, by] = pointAt(geom, ring, phi);
+    const [lx, ly] = pointAt(geom, box.labelRadius, phi);
+    return {
+      key: slice.key,
+      name: slice.name,
+      weight: slice.weight,
+      color: slice.color,
+      leaderColor: slice.key === HOLDINGS_OTHER_KEY ? HOLDINGS_OTHER_LEADER_COLOR : slice.color,
+      leader:
+        `M${fixed(sx)} ${fixed(sy)}L${fixed(ax)} ${fixed(ay)}` +
+        `A${fixed(ring)} ${fixed(ring)} 0 0 ${phi > slice.mid ? 1 : 0} ${fixed(bx)} ${fixed(by)}` +
+        `L${fixed(lx)} ${fixed(ly)}`,
+      textX: lx + dir * LABEL_TEXT_GAP,
+      nameY: ly - 3,
+      weightY: ly + 14,
+      anchor: dir > 0 ? 'start' : 'end',
+    };
+  });
+}
+
+/** 标签高度先贴着各自的出发点，自上而下推开；底部放不下时整体上移。 */
+function spreadRows(anchors: readonly number[], slot: number, top: number, bottom: number): number[] {
+  let rows = anchors.map((y) => clamp(y, top, bottom));
+  for (let index = 1; index < rows.length; index += 1) {
+    rows[index] = Math.max(rows[index], rows[index - 1] + slot);
+  }
+  const overflow = rows[rows.length - 1] - bottom;
+  if (overflow > 0) rows = rows.map((y) => y - overflow);
+  for (let index = rows.length - 2; index >= 0; index -= 1) {
+    rows[index] = Math.min(rows[index], rows[index + 1] - slot);
+  }
+  return rows;
+}
