@@ -1,9 +1,14 @@
 import {
+  fitsHoldingsColumns,
+  HOLDINGS_CARD_WIDTH,
+  HOLDINGS_COLUMN_GAP,
+  HOLDINGS_LEGEND_CHROME,
   HOLDINGS_OTHER_COLOR,
   HOLDINGS_OTHER_KEY,
   HOLDINGS_OTHER_LEADER_COLOR,
   HOLDINGS_RING_CALLOUT_WIDTH,
   HOLDINGS_SLICE_COLORS,
+  holdingsRingCalloutWidth,
   layoutHoldingsRing,
   toHoldingsSlices,
 } from '@/lib/index-levels/holdings-ring';
@@ -15,7 +20,11 @@ const DIFFUSE_WEIGHTS = [1.26, 1.1, 1.09, 0.99, 0.85, 0.76, 0.72, 0.7, 0.62, 0.6
 /** 中证医疗同一天：合计过半，标签左右两侧都有。 */
 const CONCENTRATED_WEIGHTS = [14.04, 11.02, 7, 5.55, 4.96, 3.52, 3.03, 2.92, 2.76, 2.57];
 
-function topHoldings(weights: readonly number[], top10Sum = weights.reduce((a, b) => a + b, 0)): IndexTopHoldings {
+function topHoldings(
+  weights: readonly number[],
+  top10Sum = weights.reduce((a, b) => a + b, 0),
+  names?: readonly string[]
+): IndexTopHoldings {
   return {
     indexCode: '000905.SH',
     source: 'csindex',
@@ -24,11 +33,28 @@ function topHoldings(weights: readonly number[], top10Sum = weights.reduce((a, b
     items: weights.map((weight, index) => ({
       rank: index + 1,
       code: `60000${index}`,
-      name: `股票${index + 1}`,
+      name: names?.[index] ?? `股票${index + 1}`,
       weight,
       industry: '半导体',
     })),
   };
+}
+
+/** 同一侧的全部外侧标签：按名称行的基线从上到下。 */
+function rowsOnSide(layout: ReturnType<typeof layoutHoldingsRing>, anchor: 'start' | 'end') {
+  return [...layout.callouts.filter((callout) => callout.anchor === anchor)].sort(
+    (a, b) => a.nameY - b.nameY
+  );
+}
+
+/** 断言一侧的标签都收在图内、相邻之间留得下一个两行标签的位置。 */
+function expectRowsSpread(layout: ReturnType<typeof layoutHoldingsRing>, anchor: 'start' | 'end'): void {
+  const rows = rowsOnSide(layout, anchor);
+  rows.forEach((callout, index) => {
+    expect(callout.nameY).toBeGreaterThanOrEqual(22 - 3 - 1e-6);
+    expect(callout.weightY).toBeLessThanOrEqual(layout.height - 22 + 14 + 1e-6);
+    if (index > 0) expect(callout.nameY - rows[index - 1].nameY).toBeGreaterThanOrEqual(36 - 1e-6);
+  });
 }
 
 /** 从扇区路径里读出外弧的起点、终点。 */
@@ -130,17 +156,7 @@ describe('前十大持仓的外侧标签', () => {
       const right = layout.callouts.filter((callout) => callout.anchor === 'start');
       const left = layout.callouts.filter((callout) => callout.anchor === 'end');
       expect(right.length + left.length).toBe(11);
-      for (const side of [right, left]) {
-        const rows = [...side].sort((a, b) => a.nameY - b.nameY);
-        rows.forEach((callout, index) => {
-          // 标签占两行（名称与占比），上下都收在图内
-          expect(callout.nameY).toBeGreaterThanOrEqual(22 - 3 - 1e-6);
-          expect(callout.weightY).toBeLessThanOrEqual(layout.height - 22 + 14 + 1e-6);
-          if (index > 0) {
-            expect(callout.nameY - rows[index - 1].nameY).toBeGreaterThanOrEqual(36 - 1e-6);
-          }
-        });
-      }
+      for (const anchor of ['start', 'end'] as const) expectRowsSpread(layout, anchor);
       right.forEach((callout) => expect(callout.textX).toBeGreaterThan(layout.center[0]));
       left.forEach((callout) => expect(callout.textX).toBeLessThan(layout.center[0]));
     }
@@ -210,5 +226,60 @@ describe('前十大持仓的外侧标签', () => {
     expect(layout.callouts).toHaveLength(0);
     expect(layout.radius * 2).toBeLessThanOrEqual(layout.width);
     expect(layout.height).toBe(300);
+  });
+});
+
+describe('审查退回的问题不再复发', () => {
+  it('矮图里圆环的半径同时受高度约束，上下不会被裁（图宽 340 到 399 的高只有 300）', () => {
+    for (const width of [340, 350, 399]) {
+      const layout = layoutHoldingsRing(toHoldingsSlices(topHoldings(DIFFUSE_WEIGHTS)), width);
+      // 扇区之间有描边，直径加上描边也要收在图内
+      expect(layout.height).toBe(300);
+      expect(layout.radius * 2 + 2.5).toBeLessThanOrEqual(layout.height);
+      expect(layout.radius * 2 + 2.5).toBeLessThanOrEqual(layout.width);
+    }
+    const tall = layoutHoldingsRing(toHoldingsSlices(topHoldings(DIFFUSE_WEIGHTS)), 420);
+    expect(tall.radius).toBe(154);
+  });
+
+  it('出发点挤在上方、后面跟着一长串小扇区时，标签仍然上下排开，不会有两个叠到顶边同一点', () => {
+    // 前三各 12%，其余七只各 0.5%：十个小扇区的出发点都挤在圆环右下角
+    const layout = layoutHoldingsRing(
+      toHoldingsSlices(topHoldings([12, 12, 12, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5])),
+      640
+    );
+
+    expect(layout.callouts).toHaveLength(11);
+    expectRowsSpread(layout, 'start');
+    expectRowsSpread(layout, 'end');
+    const right = rowsOnSide(layout, 'start');
+    expect(right).toHaveLength(10);
+    const spots = new Set(right.map((callout) => `${callout.textX},${callout.nameY}`));
+    expect(spots.size).toBe(10);
+  });
+
+  it('名称很长时，画外侧标签需要的宽度相应抬高，名称不会伸出图外', () => {
+    const short = toHoldingsSlices(topHoldings(DIFFUSE_WEIGHTS));
+    const longNames = DIFFUSE_WEIGHTS.map((_weight, index) => (index === 0 ? '中国国际航空股份' : `股票${index + 1}`));
+    const long = toHoldingsSlices(topHoldings(DIFFUSE_WEIGHTS, 8.72, longNames));
+
+    expect(holdingsRingCalloutWidth(short)).toBe(HOLDINGS_RING_CALLOUT_WIDTH);
+    // 八个汉字比留出的名称位置多 26px，左右两侧各让出这么多
+    expect(holdingsRingCalloutWidth(long)).toBe(HOLDINGS_RING_CALLOUT_WIDTH + 52);
+    expect(layoutHoldingsRing(long, HOLDINGS_RING_CALLOUT_WIDTH).callouts).toHaveLength(0);
+    expect(layoutHoldingsRing(long, HOLDINGS_RING_CALLOUT_WIDTH + 51).callouts).toHaveLength(0);
+    expect(layoutHoldingsRing(long, HOLDINGS_RING_CALLOUT_WIDTH + 52).callouts).toHaveLength(11);
+  });
+
+  it('三栏放不放得下按实测宽度判断：图那一栏要够画外侧标签', () => {
+    const calloutWidth = HOLDINGS_RING_CALLOUT_WIDTH;
+    const besideChart = HOLDINGS_COLUMN_GAP * 2 + HOLDINGS_CARD_WIDTH + HOLDINGS_LEGEND_CHROME;
+    // 名称占 80px：区块内容宽度正好等于「图 + 其余各部分」，算放得下；再窄 1px 就放不下
+    expect(fitsHoldingsColumns(calloutWidth + besideChart + 80, 80, calloutWidth)).toBe(true);
+    expect(fitsHoldingsColumns(calloutWidth + besideChart + 80 - 1, 80, calloutWidth)).toBe(false);
+    // 同样的宽度，名称短两个字就放得下
+    expect(fitsHoldingsColumns(calloutWidth + besideChart + 80 - 1, 78, calloutWidth)).toBe(true);
+    // 还没量到宽度时按放不下处理
+    expect(fitsHoldingsColumns(0, 0, calloutWidth)).toBe(false);
   });
 });

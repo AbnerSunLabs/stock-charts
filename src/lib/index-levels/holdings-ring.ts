@@ -20,8 +20,13 @@ export const HOLDINGS_OTHER_COLOR = '#dbe1ea';
 /** 「其他」的引导线：扇区的灰色太浅，画成线在页面底色上看不清，单独给一档深一些的灰 */
 export const HOLDINGS_OTHER_LEADER_COLOR = '#aeb9c8';
 export const HOLDINGS_OTHER_KEY = 'other';
-/** 环形图一栏至少这么宽才画外侧标签；再窄占比改由图例给出 */
+/** 名称不长不短时，环形图一栏至少这么宽才画外侧标签；再窄占比改由图例给出。名称更长时门槛相应抬高 */
 export const HOLDINGS_RING_CALLOUT_WIDTH = 560;
+/** 三栏排布（图 | 图例 | 结构观察）里，图以外固定要占掉的宽度 */
+export const HOLDINGS_COLUMN_GAP = 48;
+export const HOLDINGS_CARD_WIDTH = 354;
+/** 图例一栏里色块加上它和名称之间的间距 */
+export const HOLDINGS_LEGEND_CHROME = 24;
 
 /** 环形图里的一个扇区：十只持仓各占一个，其余成分股归成「其他」。 */
 export interface HoldingsSlice {
@@ -89,6 +94,13 @@ interface ArcSlice extends HoldingsSlice {
 }
 
 const RING_MAX_RADIUS = 154;
+/** 圆环上下各留的余量：容纳扇区之间的描边 */
+const RING_VERTICAL_MARGIN = 8;
+/** 一栏刚好达到门槛宽度时，外侧标签里名称能占的宽度 */
+const CALLOUT_NAME_BUDGET = 78;
+const CJK_CHAR_WIDTH = 13;
+const OTHER_CHAR_WIDTH = 7;
+const RING_MIN_RADIUS = 40;
 const RING_HEIGHT_WITH_CALLOUTS = 420;
 const RING_HEIGHT_COMPACT = 360;
 const RING_HEIGHT_NARROW = 300;
@@ -113,6 +125,34 @@ const fixed = (value: number): string => value.toFixed(2);
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value));
 
+/** 名称在图上大致占多宽：汉字和全角符号按字号算，其他字符按半个多一点。 */
+function estimateNameWidth(name: string): number {
+  let width = 0;
+  for (const char of name) {
+    width += /[\u3400-\u9fff\uff00-\uffef]/.test(char) ? CJK_CHAR_WIDTH : OTHER_CHAR_WIDTH;
+  }
+  return width;
+}
+
+/** 画外侧标签需要的最小一栏宽度：名称越长，留给名称的地方要越多。 */
+export function holdingsRingCalloutWidth(slices: readonly HoldingsSlice[]): number {
+  const longest = Math.max(0, ...slices.map((slice) => estimateNameWidth(slice.name)));
+  return HOLDINGS_RING_CALLOUT_WIDTH + 2 * Math.max(0, longest - CALLOUT_NAME_BUDGET);
+}
+
+/**
+ * 三栏（图 | 图例 | 结构观察）放得下吗：图那一栏要够画外侧标签。
+ * 图例的宽度会随名称长短变化，所以按实际量到的图例宽度算，而不是只看窗口宽度。
+ */
+export function fitsHoldingsColumns(
+  bodyWidth: number,
+  legendNameWidth: number,
+  calloutWidth: number
+): boolean {
+  const legend = legendNameWidth + HOLDINGS_LEGEND_CHROME;
+  return bodyWidth - HOLDINGS_COLUMN_GAP * 2 - HOLDINGS_CARD_WIDTH - legend >= calloutWidth;
+}
+
 /** 十只持仓各一色，其余成分股归成一段灰色「其他」；前十已经占满时没有「其他」。 */
 export function toHoldingsSlices(holdings: IndexTopHoldings): HoldingsSlice[] {
   const items = holdings.items.map((item, index) => ({
@@ -134,20 +174,24 @@ export function toHoldingsSlices(holdings: IndexTopHoldings): HoldingsSlice[] {
 /**
  * 环形图从 12 点起顺时针按名次排。
  * 宽度够时给每个扇区画外侧标签，不够时只画圆环，占比由图例给出。
+ * 圆环的半径同时受宽度和高度约束，矮图里不会上下被裁。
  */
 export function layoutHoldingsRing(
   slices: readonly HoldingsSlice[],
   width: number
 ): HoldingsRingLayout {
   const safeWidth = Math.max(260, Math.floor(width));
-  const withCallouts = safeWidth >= HOLDINGS_RING_CALLOUT_WIDTH;
+  const withCallouts = safeWidth >= holdingsRingCalloutWidth(slices);
   const height = withCallouts
     ? RING_HEIGHT_WITH_CALLOUTS
     : safeWidth < RING_NARROW_WIDTH
       ? RING_HEIGHT_NARROW
       : RING_HEIGHT_COMPACT;
   const sideRoom = withCallouts ? CALLOUT_SIDE_ROOM : COMPACT_SIDE_MARGIN;
-  const radius = Math.max(40, Math.min(RING_MAX_RADIUS, safeWidth / 2 - sideRoom));
+  const radius = Math.max(
+    RING_MIN_RADIUS,
+    Math.min(RING_MAX_RADIUS, safeWidth / 2 - sideRoom, height / 2 - RING_VERTICAL_MARGIN)
+  );
   const geom: RingGeometry = {
     cx: safeWidth / 2,
     cy: height / 2,
@@ -228,13 +272,11 @@ function layoutSide(
 ): HoldingsCallout[] {
   const count = list.length;
   if (count === 0) return [];
-  const slot = count >= 10 ? LABEL_SLOT_TIGHT : LABEL_SLOT;
-  const rows = spreadRows(
-    list.map((slice) => slice.anchorY),
-    slot,
-    LABEL_TOP,
-    box.height - LABEL_TOP
-  );
+  const bottom = box.height - LABEL_TOP;
+  const ideal = count >= 10 ? LABEL_SLOT_TIGHT : LABEL_SLOT;
+  // 标签多到按正常间距放不下时，间距收到「刚好放得下」，上下边界始终成立
+  const slot = Math.min(ideal, (bottom - LABEL_TOP) / (count - 1));
+  const rows = spreadRows(list.map((slice) => slice.anchorY), slot, LABEL_TOP, bottom);
   // 被往上挪的（实际高度高于出发点）走内侧的几圈
   const pushedUp = rows.map((y, index) => y < list[index].anchorY - 0.5);
   const upCount = pushedUp.filter(Boolean).length;
@@ -268,14 +310,18 @@ function layoutSide(
   });
 }
 
-/** 标签高度先贴着各自的出发点，自上而下推开；底部放不下时整体上移。 */
+/**
+ * 标签高度先贴着各自的出发点，自上而下推开；最后一个超出下边界时，
+ * 把它按回下边界再自下而上往回推。两侧都收在边界内、相邻保持间距。
+ * （不能整体上移：那会把顶上的几个标签挤出上边界，被角度钳位后叠到同一点。）
+ * 步长由调用方按标签数量给定，保证边界内放得下。
+ */
 function spreadRows(anchors: readonly number[], slot: number, top: number, bottom: number): number[] {
-  let rows = anchors.map((y) => clamp(y, top, bottom));
+  const rows = anchors.map((y) => clamp(y, top, bottom));
   for (let index = 1; index < rows.length; index += 1) {
     rows[index] = Math.max(rows[index], rows[index - 1] + slot);
   }
-  const overflow = rows[rows.length - 1] - bottom;
-  if (overflow > 0) rows = rows.map((y) => y - overflow);
+  rows[rows.length - 1] = Math.min(rows[rows.length - 1], bottom);
   for (let index = rows.length - 2; index >= 0; index -= 1) {
     rows[index] = Math.min(rows[index], rows[index + 1] - slot);
   }

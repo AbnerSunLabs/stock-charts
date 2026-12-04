@@ -25,6 +25,33 @@ export interface IndexTopHoldings {
   items: IndexHolding[];
 }
 
+/**
+ * 有十大持仓可看的指数：由定时任务从中证、国证官网同步进共享表。
+ * 恒生指数、恒生医疗、标普500 的官网不给权重，美元兑人民币没有持仓，它们不在名单里，页面也不为它们发请求。
+ */
+export const INDEX_HOLDINGS_CODES: ReadonlySet<string> = new Set([
+  '000905.SH',
+  '000922.SH',
+  '399989.SZ',
+  '000991.SH',
+  '000990.SH',
+  '000942.SH',
+  '000815.SH',
+  '399971.SZ',
+  '000993.SH',
+  '399975.SZ',
+  '930955.CSI',
+  '399006.SZ',
+  '399606.SZ',
+  '000300.SH',
+  '000852.SH',
+  '000510.SH',
+]);
+
+export function hasIndexHoldings(code: string): boolean {
+  return INDEX_HOLDINGS_CODES.has(code);
+}
+
 /** 官网的中文名，界面上标明出处时用。 */
 export const HOLDINGS_SOURCE_NAME: Record<IndexHoldingsSource, string> = {
   csindex: '中证指数官网',
@@ -39,7 +66,7 @@ export interface IndexTopHoldingRow {
   security_name?: unknown;
   weight_pct?: unknown;
   precise_weight?: unknown;
-  industry?: unknown;
+  industry_name?: unknown;
   source?: unknown;
 }
 
@@ -105,10 +132,11 @@ export function toIndexTopHoldings(
     const code = readText(row.security_code);
     const name = tidySecurityName(readText(row.security_name));
     if (weight == null || rank == null || !code || !name || byRank.has(rank)) continue;
-    byRank.set(rank, { rank, code, name, weight, industry: readText(row.industry) });
-    // 中证另外给了未取整的权重，相加才对得上官网的合计；国证只有两位小数
-    const precise = readNumber(row.precise_weight);
-    total += precise != null && precise > 0 ? precise : weight;
+    byRank.set(rank, { rank, code, name, weight, industry: readText(row.industry_name) });
+    // 中证另外给了未取整的权重，相加才对得上官网的合计；国证只有两位小数。
+    // 未取整的权重超出 (0, 100] 说明这一列写坏了，合计退回用公布的权重
+    const precise = readWeight(row.precise_weight);
+    total += precise ?? weight;
   }
 
   const items: IndexHolding[] = [];

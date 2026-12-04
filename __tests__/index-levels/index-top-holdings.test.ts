@@ -1,21 +1,25 @@
 import {
+  hasIndexHoldings,
+  INDEX_HOLDINGS_CODES,
   tidySecurityName,
   toIndexTopHoldings,
   type IndexTopHoldingRow,
 } from '@/lib/market/index-top-holdings';
+import { INDEX_WATCHES } from '@/lib/index-levels/catalog';
+import { csindexSymbol } from '@/lib/index-levels/pe-series';
 
 /** 中证500 在 2026-12-03 的十大权重，取自中证官网的真实回包。 */
 const CSI_ROWS: IndexTopHoldingRow[] = [
-  { as_of_date: '2026-12-03', holding_rank: 1, security_code: '300604', security_name: '长川科技', weight_pct: 1.26, precise_weight: 1.2639076885104237, industry: '半导体', source: 'csindex' },
-  { as_of_date: '2026-12-03', holding_rank: 2, security_code: '688120', security_name: '华海清科', weight_pct: 1.1, precise_weight: 1.1019799891161228, industry: '半导体', source: 'csindex' },
-  { as_of_date: '2026-12-03', holding_rank: 3, security_code: '688347', security_name: '华虹宏力', weight_pct: 1.09, precise_weight: 1.0894034812887083, industry: '半导体', source: 'csindex' },
-  { as_of_date: '2026-12-03', holding_rank: 4, security_code: '688498', security_name: '源杰科技', weight_pct: 0.99, precise_weight: 0.9862892230828512, industry: '电子', source: 'csindex' },
-  { as_of_date: '2026-12-03', holding_rank: 5, security_code: '688361', security_name: '中科飞测', weight_pct: 0.85, precise_weight: 0.8543799291378101, industry: '半导体', source: 'csindex' },
-  { as_of_date: '2026-12-03', holding_rank: 6, security_code: '600988', security_name: '赤峰黄金', weight_pct: 0.76, precise_weight: 0.7581877290310125, industry: '有色金属', source: 'csindex' },
-  { as_of_date: '2026-12-03', holding_rank: 7, security_code: '002281', security_name: '光迅科技', weight_pct: 0.72, precise_weight: 0.7221119941636689, industry: '通信设备及技术服务', source: 'csindex' },
-  { as_of_date: '2026-12-03', holding_rank: 8, security_code: '002436', security_name: '兴森科技', weight_pct: 0.7, precise_weight: 0.7015039661153772, industry: '电子', source: 'csindex' },
-  { as_of_date: '2026-12-03', holding_rank: 9, security_code: '300054', security_name: '鼎龙股份', weight_pct: 0.62, precise_weight: 0.6224309111545597, industry: '商业服务与用品', source: 'csindex' },
-  { as_of_date: '2026-12-03', holding_rank: 10, security_code: '300857', security_name: '协创数据', weight_pct: 0.62, precise_weight: 0.6150649795598967, industry: '电子', source: 'csindex' },
+  { as_of_date: '2026-12-03', holding_rank: 1, security_code: '300604', security_name: '长川科技', weight_pct: 1.26, precise_weight: 1.2639076885104237, industry_name: '半导体', source: 'csindex' },
+  { as_of_date: '2026-12-03', holding_rank: 2, security_code: '688120', security_name: '华海清科', weight_pct: 1.1, precise_weight: 1.1019799891161228, industry_name: '半导体', source: 'csindex' },
+  { as_of_date: '2026-12-03', holding_rank: 3, security_code: '688347', security_name: '华虹宏力', weight_pct: 1.09, precise_weight: 1.0894034812887083, industry_name: '半导体', source: 'csindex' },
+  { as_of_date: '2026-12-03', holding_rank: 4, security_code: '688498', security_name: '源杰科技', weight_pct: 0.99, precise_weight: 0.9862892230828512, industry_name: '电子', source: 'csindex' },
+  { as_of_date: '2026-12-03', holding_rank: 5, security_code: '688361', security_name: '中科飞测', weight_pct: 0.85, precise_weight: 0.8543799291378101, industry_name: '半导体', source: 'csindex' },
+  { as_of_date: '2026-12-03', holding_rank: 6, security_code: '600988', security_name: '赤峰黄金', weight_pct: 0.76, precise_weight: 0.7581877290310125, industry_name: '有色金属', source: 'csindex' },
+  { as_of_date: '2026-12-03', holding_rank: 7, security_code: '002281', security_name: '光迅科技', weight_pct: 0.72, precise_weight: 0.7221119941636689, industry_name: '通信设备及技术服务', source: 'csindex' },
+  { as_of_date: '2026-12-03', holding_rank: 8, security_code: '002436', security_name: '兴森科技', weight_pct: 0.7, precise_weight: 0.7015039661153772, industry_name: '电子', source: 'csindex' },
+  { as_of_date: '2026-12-03', holding_rank: 9, security_code: '300054', security_name: '鼎龙股份', weight_pct: 0.62, precise_weight: 0.6224309111545597, industry_name: '商业服务与用品', source: 'csindex' },
+  { as_of_date: '2026-12-03', holding_rank: 10, security_code: '300857', security_name: '协创数据', weight_pct: 0.62, precise_weight: 0.6150649795598967, industry_name: '电子', source: 'csindex' },
 ];
 
 /** 创业板指同一天的十大权重，取自国证官网的真实回包；国证只有两位小数、没有未取整的权重。 */
@@ -38,7 +42,7 @@ const CNI_ROWS: IndexTopHoldingRow[] = (
   security_code: code,
   security_name: name,
   weight_pct: String(weight),
-  industry,
+  industry_name: industry,
   source: 'cnindex',
 }));
 
@@ -80,12 +84,29 @@ describe('toIndexTopHoldings', () => {
     expect(holdings?.items[0]).toMatchObject({ rank: 1, code: '300750', name: '宁德时代', weight: 12.87 });
   });
 
+  it('未取整的权重不合规时合计退回用公布的权重相加', () => {
+    const broken = CSI_ROWS.map((row, index) =>
+      index === 0 ? { ...row, precise_weight: 126.39 } : row
+    );
+
+    // 公布的权重直接相加是 8.71
+    expect(toIndexTopHoldings(broken, '000905.SH')?.top10Sum).toBe(8.71);
+  });
+
   it('十行里名次乱了会按名次重新排好', () => {
     const shuffled = [...CSI_ROWS].reverse();
     const holdings = toIndexTopHoldings(shuffled, '000905.SH');
 
     expect(holdings?.items.map((item) => item.rank)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(holdings?.items[9].name).toBe('协创数据');
+  });
+
+  it('最新一个数据日凑不齐十条、被前一天的行补足到十行时，按没有数据处理', () => {
+    // 接口按「数据日倒序、名次正序」取十行：最新一天只写了八行时，剩下两行会来自前一天
+    const rows = [...CSI_ROWS.slice(0, 8), ...CSI_ROWS.slice(8).map((row) => ({ ...row, as_of_date: '2026-12-02' }))];
+
+    expect(rows).toHaveLength(10);
+    expect(toIndexTopHoldings(rows, '000905.SH')).toBeNull();
   });
 
   it('只认第一行的数据日，别的数据日混进来不参与', () => {
@@ -110,5 +131,24 @@ describe('toIndexTopHoldings', () => {
     ['来源不认识', CSI_ROWS.map((row) => ({ ...row, source: 'wind' }))],
   ])('%s时当作没有数据', (_label, rows) => {
     expect(toIndexTopHoldings(rows, '000905.SH')).toBeNull();
+  });
+});
+
+describe('持仓名单', () => {
+  it('名单里的指数都在跟踪名单里，不会留下早已不跟踪的代码', () => {
+    const watched = new Set(INDEX_WATCHES.map((item) => item.code));
+    INDEX_HOLDINGS_CODES.forEach((code) => expect(watched.has(code)).toBe(true));
+  });
+
+  it('跟踪名单里带沪深、中证后缀的指数都在持仓名单里：新加一只 A 股指数时必须一并决定它的持仓怎么同步', () => {
+    const ashare = INDEX_WATCHES.map((item) => item.code).filter((code) => csindexSymbol(code) != null);
+    expect(ashare.length).toBeGreaterThan(0);
+    ashare.forEach((code) => expect(hasIndexHoldings(code)).toBe(true));
+  });
+
+  it('恒生、恒生医疗、标普500、美元兑人民币不在名单里', () => {
+    ['HSI.HI', 'HSHCI.HI', 'SPX.OTH', 'USDCNH.OTH'].forEach((code) => {
+      expect(hasIndexHoldings(code)).toBe(false);
+    });
   });
 });

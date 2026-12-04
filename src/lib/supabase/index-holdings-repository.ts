@@ -17,7 +17,7 @@ export async function fetchLatestIndexTopHoldings(
   const { data, error } = await client
     .from('index_top_holdings')
     .select(
-      'as_of_date, holding_rank, security_code, security_name, weight_pct, precise_weight, industry, source'
+      'as_of_date, holding_rank, security_code, security_name, weight_pct, precise_weight, industry_name, source'
     )
     .eq('index_code', indexCode)
     .order('as_of_date', { ascending: false })

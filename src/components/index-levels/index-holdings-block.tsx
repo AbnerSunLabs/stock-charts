@@ -17,7 +17,9 @@ import { Spin } from 'antd';
 import { useAsyncSeries } from '@/hooks/use-async-series';
 import { INDEX_WATCHES } from '@/lib/index-levels/catalog';
 import {
+  fitsHoldingsColumns,
   HOLDINGS_OTHER_KEY,
+  holdingsRingCalloutWidth,
   layoutHoldingsRing,
   toHoldingsSlices,
   type HoldingsCallout,
@@ -26,6 +28,7 @@ import {
 } from '@/lib/index-levels/holdings-ring';
 import {
   HOLDINGS_SOURCE_NAME,
+  hasIndexHoldings,
   type IndexTopHoldings,
 } from '@/lib/market/index-top-holdings';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
@@ -39,6 +42,15 @@ const LONG_NAME_LENGTH = 7;
 
 type Point = [number, number];
 
+/** 排版要用的三个实测宽度（像素）。读到 0 表示还没量。 */
+interface MeasuredWidths {
+  body: number;
+  legend: number;
+  chart: number;
+}
+
+const NOTHING_MEASURED: MeasuredWidths = { body: 0, legend: 0, chart: 0 };
+
 const pctText = (weight: number): string => `${weight.toFixed(2)}%`;
 const descOf = (slice: HoldingsSlice): string =>
   [slice.code, slice.industry].filter(Boolean).join(' · ');
@@ -49,12 +61,14 @@ const round2 = (value: number): number => Math.round(value * 100) / 100;
 
 /**
  * 点位跟踪页的「前十大持仓」：读共享表里最新一个数据日的十大权重，
- * 画成环形图、图例和「结构观察」卡片。库里没有这只指数的持仓时不出这一块。
+ * 画成环形图、图例和「结构观察」卡片。
+ * 不在持仓名单里的指数（恒生、标普、汇率）不发请求；名单里的指数还没有行时也不出这一块。
  */
 export function IndexHoldingsBlock({ code }: { code: string }) {
+  const supported = hasIndexHoldings(code);
   const { data, phase, reload } = useAsyncSeries<IndexTopHoldings | null>({
     key: code,
-    enabled: true,
+    enabled: supported,
     initialValue: EMPTY_HOLDINGS,
     load: () => fetchLatestIndexTopHoldings(createBrowserSupabaseClient(), code),
   });
@@ -68,6 +82,7 @@ export function IndexHoldingsBlock({ code }: { code: string }) {
     reload();
   };
 
+  if (!supported) return null;
   const loading = phase === 'loading' && pending;
   const failed = phase === 'error';
   const ready = phase === 'ready' && data != null;
@@ -78,7 +93,8 @@ export function IndexHoldingsBlock({ code }: { code: string }) {
       {loading ? (
         <HoldingsLoading />
       ) : failed ? (
-        <HoldingsError onRetry={retry} />
+        // 重试又是失败时，把焦点交还给新出现的「重新加载」，键盘可以接着试
+        <HoldingsError onRetry={retry} refocus={pending} />
       ) : data ? (
         <HoldingsReady indexName={indexName} holdings={data} />
       ) : null}
@@ -96,11 +112,23 @@ function HoldingsLoading() {
   );
 }
 
-function HoldingsError({ onRetry }: { onRetry: () => void }) {
+function HoldingsError({
+  onRetry,
+  refocus,
+}: {
+  onRetry: () => void;
+  /** 挂载时把焦点放到按钮上：用在「按了重新加载、结果又失败」之后 */
+  refocus: boolean;
+}) {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (refocus) buttonRef.current?.focus();
+  }, [refocus]);
+
   return (
     <div className="holdings-state" role="status">
       <span>持仓暂时无法读取</span>
-      <button type="button" className="chart-retry" onClick={onRetry}>
+      <button ref={buttonRef} type="button" className="chart-retry" onClick={onRetry}>
         重新加载
       </button>
     </div>
@@ -115,23 +143,31 @@ function HoldingsReady({
   holdings: IndexTopHoldings;
 }) {
   const slices = useMemo(() => toHoldingsSlices(holdings), [holdings]);
-  const [active, setActive] = useState<string | null>(null);
-  const [tipKey, setTipKey] = useState<string | null>(null);
-  // 悬停、聚焦联动：被指到的扇区、引导线、图例保持，其余退后；扇区上再给一张提示卡
-  const clear = useCallback(() => {
-    setActive(null);
-    setTipKey(null);
-  }, []);
-  const showTip = useCallback((key: string) => {
-    setActive(key);
-    setTipKey(key);
-  }, []);
-  // 环形图按容器的实际宽度排版；画不了外侧标签时，占比改由图例给出
-  const hostRef = useRef<HTMLDivElement>(null);
-  const width = useElementWidth(hostRef);
-  const layout = useMemo(() => layoutHoldingsRing(slices, width), [slices, width]);
+  const [hover, setHover] = useState<{ key: string; onSlice: boolean } | null>(null);
+  const [focusKey, setFocusKey] = useState<string | null>(null);
+  // 指针和键盘各记各的：指针移开不会抹掉仍在聚焦的扇区的提示卡；
+  // 悬停图例时高亮换到那一行，提示卡跟着收起（它只跟扇区走），免得高亮和提示卡说的不是同一只
+  const tipKey = hover ? (hover.onSlice ? hover.key : null) : focusKey;
+  const active = hover?.key ?? focusKey;
+  const clearHover = useCallback(() => setHover(null), []);
+
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<HTMLDivElement>(null);
+  const legendRef = useRef<HTMLUListElement>(null);
+  const measured = useMeasuredWidths(bodyRef, chartRef, legendRef);
+  const calloutWidth = holdingsRingCalloutWidth(slices);
+  // 宽屏下三栏（图 | 图例 | 结构观察）放得下才用三栏：图那一栏要够画外侧标签。
+  // 图例一宽（名称长）就放不下，这时让位成两栏，图例折到图下方
+  const threeColumns = fitsHoldingsColumns(measured.body, measured.legend, calloutWidth);
+  const layout = useMemo(
+    () => layoutHoldingsRing(slices, measured.chart),
+    [slices, measured.chart]
+  );
+  // 还没量到宽度时先按「画外侧标签」排：图例不显示占比、不占宽，量完再定，免得两头互相卡住
+  const withCallouts = measured.chart > 0 ? layout.callouts.length > 0 : true;
   const holdingsOnly = slices.filter((slice) => slice.key !== HOLDINGS_OTHER_KEY);
   const top = holdingsOnly.slice(0, TOP_COUNT);
+  const bodyClass = `holdings-body${threeColumns ? '' : ' is-squeezed'}`;
 
   return (
     <>
@@ -146,22 +182,29 @@ function HoldingsReady({
         </div>
       </div>
       <div
-        className="holdings-body"
+        ref={bodyRef}
+        className={bodyClass}
         data-active={active ?? undefined}
-        data-callouts={layout.callouts.length > 0 ? 'true' : 'false'}
-        onPointerLeave={clear}
+        data-callouts={withCallouts ? 'true' : 'false'}
+        onPointerLeave={clearHover}
       >
         <HoldingsChart
-          hostRef={hostRef}
+          hostRef={chartRef}
           layout={layout}
           indexName={indexName}
           slices={slices}
           active={active}
           tipKey={tipKey}
-          onShowTip={showTip}
-          onClear={clear}
+          onHover={(key) => setHover(key == null ? null : { key, onSlice: true })}
+          onFocus={setFocusKey}
         />
-        <HoldingsLegend slices={slices} active={active} onActivate={setActive} onClear={clear} />
+        <HoldingsLegend
+          legendRef={legendRef}
+          slices={slices}
+          active={active}
+          onActivate={(key) => setHover({ key, onSlice: false })}
+          onClear={clearHover}
+        />
         <HoldingsObservationCard
           top={top}
           topSum={round2(top.reduce((sum, slice) => sum + slice.weight, 0))}
@@ -173,18 +216,20 @@ function HoldingsReady({
 }
 
 function HoldingsLegend({
+  legendRef,
   slices,
   active,
   onActivate,
   onClear,
 }: {
+  legendRef: RefObject<HTMLUListElement>;
   slices: HoldingsSlice[];
   active: string | null;
   onActivate: (key: string) => void;
   onClear: () => void;
 }) {
   return (
-    <ul className="holdings-legend" aria-label="图例">
+    <ul ref={legendRef} className="holdings-legend" aria-label="图例">
       {slices.map((slice) => {
         // 「其他」是其余成分股的合计，不参与联动
         const interactive = slice.key !== HOLDINGS_OTHER_KEY;
@@ -224,7 +269,7 @@ function HoldingsObservationCard({
       <p className="holdings-card-label">结构观察</p>
       <h3>持仓最重的三只</h3>
       <p className="holdings-card-sub">
-        三只合计 {pctText(topSum)}，更新时间{' '}
+        三只合计 {pctText(topSum)}，数据截至{' '}
         <span className="nowrap">{holdings.asOf.replaceAll('-', '/')}</span>
       </p>
       <ol className="holdings-top">
@@ -260,8 +305,8 @@ function HoldingsChart({
   slices,
   active,
   tipKey,
-  onShowTip,
-  onClear,
+  onHover,
+  onFocus,
 }: {
   hostRef: RefObject<HTMLDivElement>;
   layout: HoldingsRingLayout;
@@ -269,8 +314,8 @@ function HoldingsChart({
   slices: HoldingsSlice[];
   active: string | null;
   tipKey: string | null;
-  onShowTip: (key: string) => void;
-  onClear: () => void;
+  onHover: (key: string | null) => void;
+  onFocus: (key: string | null) => void;
 }) {
   const tipRef = useRef<HTMLDivElement>(null);
   const [tipPoint, setTipPoint] = useState<Point | null>(null);
@@ -280,23 +325,25 @@ function HoldingsChart({
     const rect = hostRef.current?.getBoundingClientRect();
     return rect ? [clientX - rect.left, clientY - rect.top] : [0, 0];
   };
-  const clear = () => {
-    setTipPoint(null);
-    onClear();
-  };
   const handlers: RingHandlers = {
     onEnter: (event, key) => {
-      onShowTip(key);
+      onHover(key);
       setTipPoint(toLocal(event.clientX, event.clientY));
     },
     onMove: (event) => setTipPoint(toLocal(event.clientX, event.clientY)),
-    onLeave: clear,
+    onLeave: () => {
+      onHover(null);
+      setTipPoint(null);
+    },
     onFocus: (event, key) => {
       const box = event.currentTarget.getBoundingClientRect();
       setTipPoint(toLocal(box.left + box.width / 2, box.top + box.height / 2));
-      onShowTip(key);
+      onFocus(key);
     },
-    onBlur: clear,
+    onBlur: () => {
+      onFocus(null);
+      setTipPoint(null);
+    },
   };
   const tip = slices.find((slice) => slice.key === tipKey) ?? null;
   return (
@@ -447,21 +494,43 @@ function HoldingsCalloutMark({
   );
 }
 
-/** 元素的可用宽度，随窗口变化更新；读不到宽度的环境（服务端、旧内核）保持 0。 */
-function useElementWidth(ref: RefObject<HTMLElement>): number {
-  const [width, setWidth] = useState(0);
+/**
+ * 排版要用的实测宽度，随窗口和内容变化更新；读不到宽度的环境（服务端、旧内核）保持 0。
+ * - body：整块内容的宽度，用来判断三栏放不放得下
+ * - legend：图例里最长的名称占多宽（色块和间距另算），图例显示占比与否不影响它
+ * - chart：环形图那一栏的宽度，决定画不画外侧标签
+ */
+function useMeasuredWidths(
+  bodyRef: RefObject<HTMLDivElement>,
+  chartRef: RefObject<HTMLDivElement>,
+  legendRef: RefObject<HTMLUListElement>
+): MeasuredWidths {
+  const [measured, setMeasured] = useState<MeasuredWidths>(NOTHING_MEASURED);
   useLayoutEffect(() => {
-    const node = ref.current;
-    if (!node) return undefined;
+    const body = bodyRef.current;
+    const chart = chartRef.current;
+    const legend = legendRef.current;
+    if (!body || !chart || !legend) return undefined;
     const measure = () => {
-      const next = node.clientWidth;
-      setWidth((current) => (Math.abs(current - next) < 1 ? current : next));
+      const names = Array.from(legend.querySelectorAll('span')).map(
+        (node) => node.getBoundingClientRect().width
+      );
+      const next = { body: body.clientWidth, legend: Math.max(0, ...names), chart: chart.clientWidth };
+      setMeasured((current) =>
+        Math.abs(current.body - next.body) < 1 &&
+        Math.abs(current.legend - next.legend) < 1 &&
+        Math.abs(current.chart - next.chart) < 1
+          ? current
+          : next
+      );
     };
     measure();
     if (typeof ResizeObserver === 'undefined') return undefined;
     const observer = new ResizeObserver(measure);
-    observer.observe(node);
+    observer.observe(body);
+    observer.observe(chart);
+    observer.observe(legend);
     return () => observer.disconnect();
-  }, [ref]);
-  return width;
+  }, [bodyRef, chartRef, legendRef]);
+  return measured;
 }

@@ -6,19 +6,35 @@
 
 每只指数每个数据日十行，保留每日历史。当前 16 只：中证官网 14 只（000905、000922、399989、000991、000990、000942、000815、399971、000993、399975、930955、000300、000852、000510），国证官网 2 只（创业板指 399006、创业板R 399606）。
 
-| 列 | 领域 |
-| --- | --- |
-| `index_code` | 指数代码，带交易所后缀，外键到 `indices.code` |
-| `as_of_date` | 官网给出的数据日，不用运行当天冒充 |
-| `holding_rank` | 名次，1 到 10 |
-| `security_code`、`security_name` | 证券代码、简称（去掉交易所用来对齐的空格） |
-| `weight_pct` | 官网公布的权重（%），两位小数 |
-| `precise_weight` | 中证给的未取整权重，用来算前十合计；国证没有，为空 |
-| `industry_name` | 官网给出的行业 |
-| `source` | `csindex` 或 `cnindex` |
-| `created_at`、`updated_at` | 写入时间 |
+| 列 | 类型 | 领域 |
+| --- | --- | --- |
+| `index_code` | text，非空 | 指数代码，带交易所后缀，外键到 `indices.code` |
+| `as_of_date` | date，非空 | 官网给出的数据日，不用运行当天冒充 |
+| `holding_rank` | smallint，非空 | 名次，1 到 10 |
+| `security_code` | text，非空 | 证券代码 |
+| `security_name` | text，非空 | 证券简称，去掉交易所用来对齐的空格 |
+| `weight_pct` | numeric(6,2)，非空 | 官网公布的权重（%），大于 0、不超过 100 |
+| `precise_weight` | double precision，可空 | 中证给的未取整权重，用来算前十合计；国证没有 |
+| `industry_name` | text，可空 | 官网给出的行业 |
+| `source` | text，非空 | `csindex` 或 `cnindex` |
+| `created_at`、`updated_at` | timestamptz，非空 | 首次写入时间、最近写入时间 |
 
 主键（`index_code`、`as_of_date`、`holding_rank`）。`anon` 与 `authenticated` 只读。本仓不建表、不写这张表。
+
+## 网站怎么读
+
+每次取一只指数最新一个数据日的十行：
+
+```sql
+select as_of_date, holding_rank, security_code, security_name,
+       weight_pct, precise_weight, industry_name, source
+from index_top_holdings
+where index_code = $1
+order by as_of_date desc, holding_rank asc
+limit 10;
+```
+
+排序方向一降一升，主键用不顺手，建表时另建索引（`index_code`、`as_of_date desc`、`holding_rank asc`）。同一数据日的十行靠这一查询整体取回：最新一天不足十行、被前一天的行补足时，网站按没有数据处理，所以同步任务要把十行放在同一个事务里写。
 
 ## 同步
 
@@ -28,6 +44,7 @@
 
 持仓区块读这只指数最新一个数据日的十行，画成环形图、图例和「结构观察」卡片。
 
+- 只为上面这 16 只请求。名单在 `src/lib/market/index-top-holdings.ts`，和 `scheduled-tasks` 的同步名单保持一致；名单里的指数在跟踪名单里新增或去掉时，测试会提示一并更新。
 - 表里没有这只指数的行时不出这一块。
 - 读取出错时只在区块里给出「重新加载」，不影响页面其他部分。
 - 前十合计用 `precise_weight` 相加（国证用 `weight_pct`），中证指数能得到和官网一致的合计。

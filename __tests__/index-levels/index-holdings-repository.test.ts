@@ -9,7 +9,7 @@ const FIRST_ROW = {
   security_name: '长川科技',
   weight_pct: 1.26,
   precise_weight: 1.2639,
-  industry: '半导体',
+  industry_name: '半导体',
   source: 'csindex',
 };
 
@@ -41,7 +41,7 @@ describe('fetchLatestIndexTopHoldings', () => {
 
     expect(steps.from).toHaveBeenCalledWith('index_top_holdings');
     expect(steps.select).toHaveBeenCalledWith(
-      'as_of_date, holding_rank, security_code, security_name, weight_pct, precise_weight, industry, source'
+      'as_of_date, holding_rank, security_code, security_name, weight_pct, precise_weight, industry_name, source'
     );
     expect(steps.eq).toHaveBeenCalledWith('index_code', '000905.SH');
     expect(steps.order).toHaveBeenNthCalledWith(1, 'as_of_date', { ascending: false });
@@ -51,6 +51,8 @@ describe('fetchLatestIndexTopHoldings', () => {
     expect(holdings?.items.map((item) => item.name)).toEqual(
       tenRows().map((row) => row.security_name)
     );
+    // 行里的列名是表里的 industry_name，到领域对象里叫 industry
+    expect(holdings?.items[0].industry).toBe('半导体');
   });
 
   it('这只指数还没有行时返回 null', async () => {
