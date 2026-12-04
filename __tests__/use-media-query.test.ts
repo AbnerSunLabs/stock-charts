@@ -1,12 +1,28 @@
-import { act, createElement } from 'react';
+import { act, createElement, useLayoutEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import { useMediaQuery } from '@/hooks/use-media-query';
 
 const QUERY = '(max-width: 720px)';
 
-function Probe({ query }: { query: string }) {
-  return createElement('span', { 'data-matches': String(useMediaQuery(query)) });
+/**
+ * 探针：`onFirstCommit` 在第一次提交的原生事件之后立刻拿到那一刻的取值，
+ * 早于 Hook 里读取真实结果的副作用，所以看到的就是首帧。
+ */
+function Probe({
+  query,
+  onFirstCommit,
+}: {
+  query: string;
+  onFirstCommit?: (matches: string) => void;
+}) {
+  const matches = String(useMediaQuery(query));
+  useLayoutEffect(() => {
+    onFirstCommit?.(matches);
+    // 只看第一次提交
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return createElement('span', { 'data-matches': matches });
 }
 
 type Listener = (event: { matches: boolean }) => void;
@@ -63,9 +79,19 @@ describe('useMediaQuery', () => {
     return container.firstElementChild as HTMLElement;
   };
 
-  it('首帧按不匹配渲染，挂载后校正为真实结果，窗口变化时跟着变', async () => {
+  it('首帧按不匹配渲染（副作用还没跑的那一帧），挂载后校正为真实结果，窗口变化时跟着变', async () => {
     const media = installMatchMedia(true);
-    const probe = await render();
+    const firstCommits: string[] = [];
+
+    await act(async () => {
+      root.render(
+        createElement(Probe, { query: QUERY, onFirstCommit: (matches) => firstCommits.push(matches) })
+      );
+    });
+    // 第一次提交时副作用还没跑：即使媒体查询其实匹配，首帧也是不匹配
+    expect(firstCommits).toEqual(['false']);
+
+    const probe = container.firstElementChild as HTMLElement;
 
     expect(media.query).toHaveBeenCalledWith(QUERY);
     expect(probe.dataset.matches).toBe('true');

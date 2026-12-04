@@ -16,6 +16,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from 'react';
 
 import { ChangliuMark } from '@/components/brand/changliu-mark';
@@ -24,6 +25,7 @@ import {
   resolveResearchMenuKey,
 } from '@/components/research/research-catalog';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { trapTabKey } from '@/lib/focus-trap';
 
 import './research-shell.css';
 
@@ -56,6 +58,7 @@ function RailLink({
   item: RailItem;
   active: boolean;
   collapsed: boolean;
+  /** 普通点击（不含新标签打开用的修饰键）之后要做的事 */
   onNavigate: () => void;
 }) {
   const className = active ? 'research-rail-item is-active' : 'research-rail-item';
@@ -65,7 +68,11 @@ function RailLink({
       className={className}
       aria-label={item.label}
       aria-current={active ? 'page' : undefined}
-      onClick={onNavigate}
+      onClick={(event) => {
+        // 按住修饰键点是在新标签里打开，当前页的侧栏不用动
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        onNavigate();
+      }}
     >
       <span className="research-rail-icon">{TOOL_ICONS[item.href]}</span>
       <span className="research-rail-label">{item.label}</span>
@@ -82,22 +89,46 @@ function RailLink({
 /**
  * 左侧菜单。扩展态为图标加文字，收缩态只留图标。
  * `railClass` 由外壳按宽屏、窄屏各自的规则给出；`iconOnly` 只决定菜单项要不要挂名称提示。
+ * 盖在内容上时（`onClose` 有值）在右上角多一个关闭按钮，排在最前，是焦点进入侧栏的第一站。
  */
 function ResearchRail({
   pathname,
   railClass,
   iconOnly,
   onNavigate,
+  onClose,
+  railRef,
+  closeRef,
 }: {
   pathname: string;
   railClass: string;
   iconOnly: boolean;
   onNavigate: () => void;
+  onClose?: () => void;
+  railRef: RefObject<HTMLElement>;
+  closeRef: RefObject<HTMLButtonElement>;
 }) {
   const current = resolveResearchMenuKey(pathname);
 
   return (
-    <aside className={railClass}>
+    <aside
+      ref={railRef}
+      className={railClass}
+      role={onClose ? 'dialog' : undefined}
+      aria-modal={onClose ? true : undefined}
+      aria-label="投研工具导航"
+    >
+      {onClose ? (
+        <button
+          ref={closeRef}
+          type="button"
+          className="research-rail-close"
+          aria-label="关闭菜单"
+          onClick={onClose}
+        >
+          <MenuFoldOutlined />
+        </button>
+      ) : null}
       <Link className="research-rail-home" href="/" aria-label="长流首页">
         <ChangliuMark />
         <span className="research-brand-name">长流</span>
@@ -146,33 +177,50 @@ export function ResearchShell({ children }: { children: ReactNode }) {
   const narrow = useMediaQuery(NARROW_RAIL_QUERY);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  // 服务端渲染不知道窗口宽度：挂载前不报「展开还是收起」，免得和样式兜底的收起样子对不上
+  const [mounted, setMounted] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const railRef = useRef<HTMLElement>(null);
   const expanded = narrow ? mobileOpen : !collapsed;
+  const drawer = narrow && mobileOpen;
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // 窗口跨过断点后回到该宽度的默认状态，不把窄屏的点开状态带进宽屏
   useEffect(() => {
     setMobileOpen(false);
   }, [narrow]);
 
+  // 路由变了（点了菜单项，或浏览器前进、后退）就收起盖在内容上的侧栏
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
   const toggle = useCallback(() => {
     if (narrow) setMobileOpen((open) => !open);
     else setCollapsed((value) => !value);
   }, [narrow]);
 
-  // 盖在内容上的侧栏收起后，焦点交还给折叠按钮，不停留在只剩图标的菜单里
-  const closeMobile = useCallback(() => {
+  // 侧栏收起后，焦点交还给折叠按钮，不停留在只剩图标的菜单里
+  const closeDrawer = useCallback(() => {
     setMobileOpen(false);
     toggleRef.current?.focus();
   }, []);
 
+  // 盖在内容上的侧栏：打开时焦点移进侧栏；Tab 只在侧栏里循环；Esc 关闭
   useEffect(() => {
-    if (!narrow || !mobileOpen) return undefined;
+    if (!drawer) return undefined;
+    closeRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeMobile();
+      if (event.key === 'Escape') closeDrawer();
+      else if (event.key === 'Tab' && railRef.current) trapTabKey(railRef.current, event);
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [narrow, mobileOpen, closeMobile]);
+  }, [drawer, closeDrawer]);
 
   // 窄屏只看是否点开（收起的样子由样式兜底），宽屏只看手动折叠；两套标记互不混用
   const railClass = narrow
@@ -185,13 +233,13 @@ export function ResearchShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="research-shell">
-      {narrow && mobileOpen ? (
+      {drawer ? (
         <button
           type="button"
           className="rail-backdrop"
           tabIndex={-1}
           aria-label="关闭菜单"
-          onClick={closeMobile}
+          onClick={closeDrawer}
         />
       ) : null}
       <ResearchRail
@@ -199,17 +247,22 @@ export function ResearchShell({ children }: { children: ReactNode }) {
         railClass={railClass}
         iconOnly={!expanded}
         onNavigate={() => {
-          if (narrow) closeMobile();
+          // 菜单本来就收着（窄屏直接点图标）时只清状态，不把新页面的焦点抢到折叠按钮上；
+          // 盖在内容上时才连同焦点一起收起
+          if (narrow && mobileOpen) closeDrawer();
         }}
+        onClose={drawer ? closeDrawer : undefined}
+        railRef={railRef}
+        closeRef={closeRef}
       />
-      <div className="research-stage">
+      <div className="research-stage" aria-hidden={drawer ? true : undefined}>
         <div className="research-head">
           <button
             ref={toggleRef}
             type="button"
             className="research-rail-toggle"
-            aria-label={expanded ? '收起菜单' : '展开菜单'}
-            aria-expanded={expanded}
+            aria-label={mounted ? (expanded ? '收起菜单' : '展开菜单') : '菜单'}
+            aria-expanded={mounted ? expanded : undefined}
             onClick={toggle}
           >
             <RailToggleIcon folded={!expanded} />

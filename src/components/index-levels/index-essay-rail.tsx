@@ -1,5 +1,6 @@
 'use client';
 
+import { trapTabKey } from '@/lib/focus-trap';
 import { useEffect, useRef, useState } from 'react';
 
 import { quoteSource } from '@/lib/index-levels/catalog';
@@ -7,23 +8,6 @@ import { essayHref, type IndexEssay } from '@/lib/index-levels/index-essays';
 
 /** 与 --motion-duration-exit-large 同值的卸载延时：面板滑出动画放完再摘 DOM。 */
 const RAIL_EXIT_MS = 240;
-
-/** Focus Trap：Tab / Shift+Tab 在面板可聚焦元素间循环，不落到遮罩后的页面上。 */
-function trapTabKey(panel: HTMLElement, event: KeyboardEvent): void {
-  const focusables = panel.querySelectorAll<HTMLElement>(
-    'a[href], button:not([disabled])',
-  );
-  if (focusables.length === 0) return;
-  const first = focusables[0];
-  const last = focusables[focusables.length - 1];
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault();
-    first.focus();
-  }
-}
 
 /** 点开后从右侧盖上来，不占指数图的位置。退场完整保留后再卸载。 */
 export function EssayRail({

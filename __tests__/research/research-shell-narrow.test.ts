@@ -1,15 +1,28 @@
-import { act, createElement, type ReactNode } from 'react';
+import { act, createElement, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import { ResearchShell } from '@/components/research/research-shell';
 import { useMediaQuery } from '@/hooks/use-media-query';
 
-jest.mock('next/navigation', () => ({ usePathname: () => '/view/index-levels' }));
-// 链接只渲染成普通锚点，不牵动路由
+const mockPathname = { value: '/view/index-levels' };
+
+jest.mock('next/navigation', () => ({ usePathname: () => mockPathname.value }));
+// 链接只渲染成普通锚点，不牵动路由（拦下默认跳转，测试环境不支持导航）
 jest.mock('next/link', () => ({
   __esModule: true,
-  default: ({ href, children, ...rest }: { href: string; children: ReactNode }) =>
-    require('react').createElement('a', { ...rest, href }, children),
+  default: ({ href, children, onClick, ...rest }: { href: string; children: ReactNode; onClick?: (event: MouseEvent) => void }) =>
+    require('react').createElement(
+      'a',
+      {
+        ...rest,
+        href,
+        onClick: (event: MouseEvent) => {
+          event.preventDefault();
+          onClick?.(event);
+        },
+      },
+      children
+    ),
 }));
 // 收起态的菜单项会挂提示气泡；这里只关心结构，直接透传
 jest.mock('antd', () => ({
@@ -20,6 +33,18 @@ jest.mock('@/hooks/use-media-query', () => ({ useMediaQuery: jest.fn() }));
 const mockedUseMediaQuery = jest.mocked(useMediaQuery);
 const NARROW_QUERY = '(max-width: 720px)';
 
+/** 挂在外壳内容区的探针：外壳第一次提交后立刻把整块 DOM 存下来，早于外壳里读真实窗口的副作用。 */
+function FirstFrameProbe({ onFirstCommit }: { onFirstCommit: (shell: HTMLElement) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const shell = ref.current?.closest('.research-shell');
+    if (shell) onFirstCommit(shell as HTMLElement);
+    // 只看第一次提交
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return createElement('div', { ref });
+}
+
 describe('投研外壳的侧栏', () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -29,6 +54,7 @@ describe('投研外壳的侧栏', () => {
   });
 
   beforeEach(() => {
+    mockPathname.value = '/view/index-levels';
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
@@ -40,7 +66,7 @@ describe('投研外壳的侧栏', () => {
     jest.clearAllMocks();
   });
 
-  /** 按给定的窗口宽度挂载（或重渲染）外壳。 */
+  /** 按给定的窗口宽度挂载（或按当前路由重渲染）外壳。 */
   async function mount(narrow: boolean): Promise<void> {
     mockedUseMediaQuery.mockImplementation((query: string) => query === NARROW_QUERY && narrow);
     await act(async () => {
@@ -50,21 +76,39 @@ describe('投研外壳的侧栏', () => {
   }
 
   const rail = () => container.querySelector<HTMLElement>('.research-rail');
+  const stage = () => container.querySelector<HTMLElement>('.research-stage');
   const toggle = () => container.querySelector<HTMLButtonElement>('.research-rail-toggle');
   const backdrop = () => container.querySelector<HTMLButtonElement>('.rail-backdrop');
-  const click = async (node: HTMLElement | null) => {
+  const closeButton = () => container.querySelector<HTMLButtonElement>('.research-rail-close');
+  const links = () => Array.from(container.querySelectorAll<HTMLAnchorElement>('.research-rail nav a'));
+  const click = async (node: HTMLElement | null, init: MouseEventInit = {}) => {
     await act(async () => {
-      node?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      // cancelable：链接的默认跳转要拦得下来（测试环境不支持导航）
+      node?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...init }));
     });
   };
+  /** 按一个键，返回这次按键有没有被拦下（测试环境不会真的移动焦点）。 */
+  const press = async (key: string, shiftKey = false): Promise<boolean> => {
+    const event = new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true });
+    await act(async () => {
+      document.dispatchEvent(event);
+    });
+    return event.defaultPrevented;
+  };
+  const openDrawer = async () => {
+    await mount(true);
+    await click(toggle());
+  };
 
-  it('宽屏默认展开，折叠按钮在展开与收起之间切换，没有遮罩', async () => {
+  it('宽屏默认展开，折叠按钮在展开与收起之间切换，没有遮罩和关闭按钮', async () => {
     await mount(false);
 
     expect(rail()?.className).toBe('research-rail');
     expect(toggle()?.getAttribute('aria-expanded')).toBe('true');
     expect(toggle()?.getAttribute('aria-label')).toBe('收起菜单');
     expect(backdrop()).toBeNull();
+    expect(closeButton()).toBeNull();
+    expect(stage()?.getAttribute('aria-hidden')).toBeNull();
 
     await click(toggle());
 
@@ -85,61 +129,122 @@ describe('投研外壳的侧栏', () => {
     expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
     expect(toggle()?.getAttribute('aria-label')).toBe('展开菜单');
     expect(backdrop()).toBeNull();
-    // 用来判断「当前是不是收起态」的依据与样式一致：窄屏只看是否点开，不看宽屏的折叠标记
+    expect(closeButton()).toBeNull();
+    // 窄屏只看是否点开，不看宽屏的折叠标记
     expect(rail()?.classList.contains('is-collapsed')).toBe(false);
     expect(rail()?.classList.contains('is-mobile-open')).toBe(false);
   });
 
-  it('窄屏点开后侧栏盖在内容上并带遮罩；点遮罩收起，焦点回到折叠按钮', async () => {
-    await mount(true);
-    await click(toggle());
+  it('窄屏点开后：侧栏盖在内容上、带遮罩和关闭按钮，按对话框对待，被盖住的内容对读屏隐藏', async () => {
+    await openDrawer();
 
     expect(rail()?.className).toBe('research-rail is-mobile-open');
+    expect(rail()?.getAttribute('role')).toBe('dialog');
+    expect(rail()?.getAttribute('aria-modal')).toBe('true');
     expect(toggle()?.getAttribute('aria-expanded')).toBe('true');
     expect(backdrop()?.getAttribute('aria-label')).toBe('关闭菜单');
+    expect(closeButton()?.getAttribute('aria-label')).toBe('关闭菜单');
+    expect(stage()?.getAttribute('aria-hidden')).toBe('true');
+  });
 
-    await click(backdrop());
+  it('点开后焦点移进侧栏：落在关闭按钮上，不会留在遮罩底下的折叠按钮上', async () => {
+    await openDrawer();
+
+    expect(document.activeElement).toBe(closeButton());
+    expect(document.activeElement).not.toBe(toggle());
+  });
+
+  it('打开期间 Tab 只在侧栏里循环，到不了被盖住的页面内容', async () => {
+    await openDrawer();
+    expect(document.activeElement).toBe(closeButton());
+
+    // 在关闭按钮上往前走一步不该被拦：顺其自然，下一步就是侧栏里的「长流首页」
+    expect(await press('Tab')).toBe(false);
+
+    const last = links()[2];
+    await act(async () => {
+      last.focus();
+    });
+    // 从最后一项再往后就被拦下、绕回第一项（关闭按钮）
+    expect(await press('Tab')).toBe(true);
+    expect(document.activeElement).toBe(closeButton());
+
+    // 在第一项上往前同样绕到最后一项
+    expect(await press('Tab', true)).toBe(true);
+    expect(document.activeElement).toBe(last);
+
+    await press('Escape');
+
+    expect(document.activeElement).not.toBe(container.querySelector('.index-select, .research-content *'));
+  });
+
+  it('点关闭按钮、点遮罩、按 Esc 都会收起，焦点回到折叠按钮', async () => {
+    await openDrawer();
+    await click(closeButton());
+    expect(backdrop()).toBeNull();
+    expect(closeButton()).toBeNull();
+    expect(stage()?.getAttribute('aria-hidden')).toBeNull();
+    expect(document.activeElement).toBe(toggle());
+
+    await click(toggle());
+    await click(backdrop(), { button: 0 });
+    expect(backdrop()).toBeNull();
+    expect(document.activeElement).toBe(toggle());
+
+    await click(toggle());
+    await press('Escape');
+    expect(backdrop()).toBeNull();
+    expect(rail()?.className).toBe('research-rail');
+    expect(document.activeElement).toBe(toggle());
+  });
+
+  it('侧栏盖在内容上时点了菜单项：收起，焦点回到折叠按钮', async () => {
+    await openDrawer();
+
+    await click(links()[1]);
 
     expect(rail()?.className).toBe('research-rail');
     expect(backdrop()).toBeNull();
     expect(document.activeElement).toBe(toggle());
   });
 
-  it('窄屏点开后按 Esc 收起', async () => {
+  it('侧栏本来就收着时点菜单图标：只切页面，不把新页面的焦点抢到折叠按钮上', async () => {
     await mount(true);
-    await click(toggle());
-    expect(backdrop()).not.toBeNull();
-
+    const link = links()[1];
     await act(async () => {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      link.focus();
     });
-
-    expect(backdrop()).toBeNull();
-    expect(rail()?.className).toBe('research-rail');
-  });
-
-  it('窄屏点了菜单项后收起；宽屏点菜单项不动侧栏', async () => {
-    await mount(true);
-    await click(toggle());
-    const link = container.querySelector<HTMLAnchorElement>('a[href="/view/grid"]');
 
     await click(link);
 
     expect(rail()?.className).toBe('research-rail');
-    expect(backdrop()).toBeNull();
+    expect(document.activeElement).not.toBe(toggle());
+  });
 
-    await mount(false);
-    await click(container.querySelector<HTMLAnchorElement>('a[href="/view/grid"]'));
+  it('按住修饰键点菜单项是在新标签里打开：侧栏不动', async () => {
+    await openDrawer();
+
+    await click(links()[1], { metaKey: true });
+
+    expect(rail()?.className).toBe('research-rail is-mobile-open');
+    expect(backdrop()).not.toBeNull();
+  });
+
+  it('路由变了就收起（浏览器前进、后退）：遮罩不会留在目标页上，也不抢焦点', async () => {
+    await openDrawer();
+    expect(backdrop()).not.toBeNull();
+
+    mockPathname.value = '/view/grid';
+    await mount(true);
 
     expect(rail()?.className).toBe('research-rail');
-    await click(toggle());
-    await click(container.querySelector<HTMLAnchorElement>('a[href="/view/grid"]'));
-    expect(rail()?.className).toBe('research-rail is-collapsed');
+    expect(backdrop()).toBeNull();
+    expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).not.toBe(toggle());
   });
 
   it('窗口跨过断点后回到那个宽度的默认状态，不把窄屏的点开状态带进宽屏', async () => {
-    await mount(true);
-    await click(toggle());
+    await openDrawer();
     expect(rail()?.className).toBe('research-rail is-mobile-open');
 
     await mount(false);
@@ -154,13 +259,37 @@ describe('投研外壳的侧栏', () => {
   it('窄屏收起后菜单只剩图标，但三个入口都还在、各自带着给读屏用的名称', async () => {
     await mount(true);
 
-    const links = Array.from(container.querySelectorAll<HTMLAnchorElement>('.research-rail nav a'));
-    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+    expect(links().map((link) => link.getAttribute('href'))).toEqual([
       '/view/sunburst',
       '/view/grid',
       '/view/index-levels',
     ]);
-    links.forEach((link) => expect(link.getAttribute('aria-label')).not.toBeNull());
+    links().forEach((link) => expect(link.getAttribute('aria-label')).not.toBeNull());
     expect(container.querySelector('a[aria-label="点位跟踪"]')?.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('首帧（脚本还没执行、读不到窗口宽度）：不报「展开还是收起」，不给读屏和样式兜底对不上的状态', async () => {
+    // 窄屏的收起样子由样式兜底；首帧的按钮不能说「已展开」
+    mockedUseMediaQuery.mockReturnValue(true);
+    const firstFrames: string[] = [];
+
+    await act(async () => {
+      root.render(
+        createElement(
+          ResearchShell,
+          null,
+          createElement(FirstFrameProbe, { onFirstCommit: (shell) => firstFrames.push(shell.outerHTML) })
+        )
+      );
+    });
+
+    expect(firstFrames).toHaveLength(1);
+    expect(firstFrames[0]).not.toContain('aria-expanded');
+    expect(firstFrames[0]).toContain('aria-label="菜单"');
+    expect(firstFrames[0]).not.toContain('is-mobile-open');
+    expect(firstFrames[0]).not.toContain('rail-backdrop');
+    // 挂载后校正为真实状态
+    expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle()?.getAttribute('aria-label')).toBe('展开菜单');
   });
 });

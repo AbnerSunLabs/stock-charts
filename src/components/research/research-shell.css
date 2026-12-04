@@ -392,6 +392,44 @@
     opacity: 1;
   }
 
+  /* 盖在内容上时右上角的关闭按钮：折叠按钮被侧栏盖住了，键盘和触屏都要有现成的出口 */
+  .research-rail-close {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 16px;
+    cursor: pointer;
+    transition:
+      background-color var(--motion-duration-micro) var(--motion-ease-out),
+      color var(--motion-duration-micro) var(--motion-ease-out);
+  }
+
+  .research-rail-close:hover {
+    background: var(--bg-sidebar-hover);
+    color: var(--text-primary);
+  }
+
+  /* 窄屏首帧（脚本还没执行）侧栏由样式收着，折叠按钮的图标跟着按「收起态」画，
+     和真实状态对得上；点开后按钮被侧栏盖住，不用管 */
+  .research-toggle-icon:not(.is-folded) .research-toggle-icon-in {
+    opacity: 0;
+    transform: rotate(-90deg) scale(0.85);
+  }
+
+  .research-toggle-icon:not(.is-folded) .research-toggle-icon-in + .research-toggle-icon-in {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+
   /* 遮罩只在点开后挂载：盖住侧栏以外的内容，点一下收起；出现时淡入 */
   .rail-backdrop {
     position: absolute;
