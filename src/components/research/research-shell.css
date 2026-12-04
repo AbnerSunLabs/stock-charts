@@ -330,13 +330,87 @@
   white-space: nowrap;
 }
 
+/* 窄屏（≤720px）：侧栏默认收起成一条图标栏，点开后盖在内容上（.is-mobile-open）。
+   收起态由样式兜底，不依赖脚本先执行，页面首帧就是收着的；
+   外壳左侧常留 56px，所以侧栏展开前后内容宽度不变，图表不会重排。 */
 @media (max-width: 720px) {
   .research-shell {
     --research-gutter: 14px;
+    position: relative;
+    padding-left: 56px;
   }
 
   .research-content {
     padding-bottom: 28px;
+  }
+
+  .research-rail {
+    position: absolute;
+    z-index: 70;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 56px;
+    height: 100%;
+    padding: 0 10px 8px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  }
+
+  .research-rail .research-rail-home,
+  .research-rail .research-rail-item {
+    gap: 0;
+  }
+
+  .research-rail .research-rail-home {
+    padding: 0 5px;
+  }
+
+  .research-rail .research-rail-label,
+  .research-rail .research-brand-name {
+    max-width: 0;
+    opacity: 0;
+  }
+
+  .research-rail.is-mobile-open {
+    width: 216px;
+    padding: 0 10px 12px;
+  }
+
+  .research-rail.is-mobile-open .research-rail-home,
+  .research-rail.is-mobile-open .research-rail-item {
+    gap: 10px;
+  }
+
+  .research-rail.is-mobile-open .research-rail-home {
+    gap: 9px;
+    padding: 0 9px;
+  }
+
+  .research-rail.is-mobile-open .research-rail-label,
+  .research-rail.is-mobile-open .research-brand-name {
+    max-width: 160px;
+    opacity: 1;
+  }
+
+  /* 遮罩只在点开后挂载：盖住侧栏以外的内容，点一下收起；出现时淡入 */
+  .rail-backdrop {
+    position: absolute;
+    inset: 0 0 0 56px;
+    z-index: 60;
+    padding: 0;
+    border: 0;
+    background: rgba(241, 245, 249, 0.72);
+    cursor: pointer;
+    animation: railBackdropIn var(--motion-duration-medium) var(--motion-ease-out) both;
+  }
+}
+
+@keyframes railBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 

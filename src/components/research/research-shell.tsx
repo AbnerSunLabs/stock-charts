@@ -10,15 +10,25 @@ import {
 import { Tooltip } from 'antd';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 
 import { ChangliuMark } from '@/components/brand/changliu-mark';
 import {
   RESEARCH_TOOLS,
   resolveResearchMenuKey,
 } from '@/components/research/research-catalog';
+import { useMediaQuery } from '@/hooks/use-media-query';
 
 import './research-shell.css';
+
+/** 与 research-shell.css 的窄屏断点保持一致：这个宽度以下侧栏默认收起，点开后盖在内容上。 */
+const NARROW_RAIL_QUERY = '(max-width: 720px)';
 
 const TOOL_ICONS: Record<string, ReactNode> = {
   '/view/sunburst': <PieChartOutlined />,
@@ -37,10 +47,26 @@ const RAIL_ITEMS: RailItem[] = RESEARCH_TOOLS.map((tool) => ({
 }));
 
 /** 一条菜单。扩展态带文字，收缩态只留图标，名称改由提示出现。 */
-function RailLink({ item, active, collapsed }: { item: RailItem; active: boolean; collapsed: boolean }) {
+function RailLink({
+  item,
+  active,
+  collapsed,
+  onNavigate,
+}: {
+  item: RailItem;
+  active: boolean;
+  collapsed: boolean;
+  onNavigate: () => void;
+}) {
   const className = active ? 'research-rail-item is-active' : 'research-rail-item';
   const link = (
-    <Link href={item.href} className={className} aria-label={item.label} aria-current={active ? 'page' : undefined}>
+    <Link
+      href={item.href}
+      className={className}
+      aria-label={item.label}
+      aria-current={active ? 'page' : undefined}
+      onClick={onNavigate}
+    >
       <span className="research-rail-icon">{TOOL_ICONS[item.href]}</span>
       <span className="research-rail-label">{item.label}</span>
     </Link>
@@ -55,10 +81,20 @@ function RailLink({ item, active, collapsed }: { item: RailItem; active: boolean
 
 /**
  * 左侧菜单。扩展态为图标加文字，收缩态只留图标。
+ * `railClass` 由外壳按宽屏、窄屏各自的规则给出；`iconOnly` 只决定菜单项要不要挂名称提示。
  */
-function ResearchRail({ pathname, collapsed }: { pathname: string; collapsed: boolean }) {
+function ResearchRail({
+  pathname,
+  railClass,
+  iconOnly,
+  onNavigate,
+}: {
+  pathname: string;
+  railClass: string;
+  iconOnly: boolean;
+  onNavigate: () => void;
+}) {
   const current = resolveResearchMenuKey(pathname);
-  const railClass = collapsed ? 'research-rail is-collapsed' : 'research-rail';
 
   return (
     <aside className={railClass}>
@@ -68,7 +104,13 @@ function ResearchRail({ pathname, collapsed }: { pathname: string; collapsed: bo
       </Link>
       <nav aria-label="投研工具">
         {RAIL_ITEMS.map((item) => (
-          <RailLink key={item.href} item={item} active={item.href === current} collapsed={collapsed} />
+          <RailLink
+            key={item.href}
+            item={item}
+            active={item.href === current}
+            collapsed={iconOnly}
+            onNavigate={onNavigate}
+          />
         ))}
       </nav>
     </aside>
@@ -95,25 +137,82 @@ function RailToggleIcon({ folded }: { folded: boolean }) {
 
 /**
  * 投研工具壳：左侧菜单，右侧内容。内容区顶栏按钮在扩展与收缩之间切换。
+ * 宽屏默认展开，可手动收起；窄屏默认收起（由样式兜底，页面首帧就是收着的），
+ * 点开后侧栏盖在内容上并带一层遮罩，内容的宽度前后不变。
  * 换页淡入挂在 .research-content 的直接子级上：路由内容或加载骨架换入即重播。
  */
 export function ResearchShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? '';
+  const narrow = useMediaQuery(NARROW_RAIL_QUERY);
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const expanded = narrow ? mobileOpen : !collapsed;
+
+  // 窗口跨过断点后回到该宽度的默认状态，不把窄屏的点开状态带进宽屏
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [narrow]);
+
+  const toggle = useCallback(() => {
+    if (narrow) setMobileOpen((open) => !open);
+    else setCollapsed((value) => !value);
+  }, [narrow]);
+
+  // 盖在内容上的侧栏收起后，焦点交还给折叠按钮，不停留在只剩图标的菜单里
+  const closeMobile = useCallback(() => {
+    setMobileOpen(false);
+    toggleRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (!narrow || !mobileOpen) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeMobile();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [narrow, mobileOpen, closeMobile]);
+
+  // 窄屏只看是否点开（收起的样子由样式兜底），宽屏只看手动折叠；两套标记互不混用
+  const railClass = narrow
+    ? mobileOpen
+      ? 'research-rail is-mobile-open'
+      : 'research-rail'
+    : collapsed
+      ? 'research-rail is-collapsed'
+      : 'research-rail';
 
   return (
     <div className="research-shell">
-      <ResearchRail pathname={pathname} collapsed={collapsed} />
+      {narrow && mobileOpen ? (
+        <button
+          type="button"
+          className="rail-backdrop"
+          tabIndex={-1}
+          aria-label="关闭菜单"
+          onClick={closeMobile}
+        />
+      ) : null}
+      <ResearchRail
+        pathname={pathname}
+        railClass={railClass}
+        iconOnly={!expanded}
+        onNavigate={() => {
+          if (narrow) closeMobile();
+        }}
+      />
       <div className="research-stage">
         <div className="research-head">
           <button
+            ref={toggleRef}
             type="button"
             className="research-rail-toggle"
-            aria-label={collapsed ? '展开菜单' : '收起菜单'}
-            aria-expanded={!collapsed}
-            onClick={() => setCollapsed((open) => !open)}
+            aria-label={expanded ? '收起菜单' : '展开菜单'}
+            aria-expanded={expanded}
+            onClick={toggle}
           >
-            <RailToggleIcon folded={collapsed} />
+            <RailToggleIcon folded={!expanded} />
           </button>
         </div>
         <div className="research-content">{children}</div>
