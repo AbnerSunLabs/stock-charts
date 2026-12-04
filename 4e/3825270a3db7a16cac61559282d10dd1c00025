@@ -1,0 +1,27 @@
+src/hooks/use-media-query.ts
+  s_feff7358f0827f::t_5d090cd18df191 1-22
+__tests__/research/research-shell-narrow.test.ts
+  s_feff7358f0827f::t_752d78558b6c8c 1-166
+__tests__/use-media-query.test.ts
+  s_feff7358f0827f::t_10ccd4f3e69ad2 1-96
+src/components/research/research-shell.css
+  s_feff7358f0827f::t_6505673fdf623e 333-335,339-340,346-414
+src/components/research/research-shell.tsx
+  s_feff7358f0827f::t_4f1e5d78a758cb 13-19,26,30-32,50-60,63-69,84,86-96,107-113,140-141,146,148-184,188-204,208,211-213,215
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "4e3825270a3db7a16cac61559282d10dd1c00025",
+  "prompts": {},
+  "sessions": {
+    "s_feff7358f0827f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b9200307-8596-44c4-8f57-2a8558f9ef24",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
