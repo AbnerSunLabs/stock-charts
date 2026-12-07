@@ -1,0 +1,53 @@
+__tests__/research/research-shell-narrow.test.ts
+  s_9f9f44728bad46::t_a4f6e14f0ad509 138,148-149,162-163,182-206,209-228,234,307-344
+__tests__/index-levels/holdings-ring.test.ts
+  s_08326fdf39c543::t_b0c6dfc082be12 3,12,18,288-440
+__tests__/index-levels/holdings-samples.ts
+  s_08326fdf39c543::t_91eda4740cc762 1-300
+__tests__/index-levels/index-holdings-block.test.ts
+  s_08326fdf39c543::t_43cdbcc24b1b7a 5,44-49,226-300,348,356,358-359,366-367,376-377,386-438,489,501-522
+__tests__/index-levels/index-top-holdings.test.ts
+  s_08326fdf39c543::t_8cf6d5f0bd2e28 132-133,137-143
+docs/superpowers/specs/2026-12-04-index-top-holdings.md
+  s_08326fdf39c543::t_aeae51a9a82104 24-31,49
+e2e/index-levels.spec.ts
+  s_08326fdf39c543::t_c21da3f42e0b8d 72-100,103,181-182,186-187,189-206,208-225,230-232,239-256,296,334-454,480-481,489,518-625
+src/app/(research)/view/index-levels/index-levels.css
+  s_08326fdf39c543::t_1b64a6109977be 1290-1291,1316,1320-1327,1505,1511,1520,1560-1566,1568-1604,1652-1659,1713,1724-1732
+src/components/index-levels/index-holdings-block.tsx
+  s_08326fdf39c543::t_5771a55f02aba3 21,43-44,78-80,82,85,90,93,97,100-101,129-131,156-158,170-174,198-199,206,212,315-318,321,327,332-333,339-340,345-374,379,381-384,388,395-401,410,416-417,422-428,430,432,438-439,465,471,481,488-496
+src/components/research/research-shell.css
+  s_08326fdf39c543::t_1b94b41ed8218a 347-348,357-360,378,380,383
+src/components/research/research-shell.tsx
+  s_08326fdf39c543::t_68dc148948f17d 16,82-83,85,187-189,193-198,220,224-227,230-234,237-254,256,291
+src/lib/focus-trap.ts
+  s_08326fdf39c543::t_a3b4a30fa47aa4 4,13-17
+src/lib/index-levels/holdings-ring.ts
+  s_08326fdf39c543::t_00c4318af0bff1 28-29,47,49-54,56-57,166-174,247,250-253,257-274,313-321,325,327
+src/lib/market/index-top-holdings.ts
+  s_08326fdf39c543::t_54ccbb831217ce 76-77,118-119,133-134,153-155
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "aec29d5859c8570a8f88da6873704181731d3183",
+  "prompts": {},
+  "sessions": {
+    "s_08326fdf39c543": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "231271d3-f429-4794-819b-8e6ad73ced3f",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    },
+    "s_9f9f44728bad46": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24e4a-31ee-7741-8fbe-99cedb5894cd",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
