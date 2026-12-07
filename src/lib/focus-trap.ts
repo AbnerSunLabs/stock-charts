@@ -13,6 +13,9 @@ export function trapTabKey(container: HTMLElement, event: KeyboardEvent): void {
   const active = document.activeElement;
   // 焦点在容器里、还没走到这一头的边界：顺其自然
   if (container.contains(active) && active !== (event.shiftKey ? first : last)) return;
-  event.preventDefault();
-  (event.shiftKey ? last : first).focus();
+  const target = event.shiftKey ? last : first;
+  target.focus();
+  // 真挪过去了才拦下这次按键的默认行为。挪不过去就不拦，让浏览器照常走 Tab：
+  // 这个容器所在的地方已经拿不到焦点时（上面还盖着别的浮层），拦了却没挪，这一下按键就白按了
+  if (document.activeElement === target) event.preventDefault();
 }

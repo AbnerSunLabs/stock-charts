@@ -44,14 +44,9 @@ export interface HoldingsSlice {
 
 export interface HoldingsRingSegment {
   slice: HoldingsSlice;
-  /** 扇区本身，画在留白之上 */
+  /** 扇区的路径。两条径向边各往里收了半个留白，相邻扇区之间隔着一条缝 */
   path: string;
-  /**
-   * 垫在扇区下面的留白，比扇区大一圈。留白只占自己的地方、不伸进隔壁，
-   * 再窄的扇区也不会被邻居的留白盖住，鼠标点得到
-   */
-  base: string;
-  /** 留白的宽度（一圈各占一半）。窄扇区收窄，免得被留白吃掉 */
+  /** 这条缝的宽度。窄扇区收窄，免得被缝吃掉 */
   gap: number;
   /** 扇区正中间的一点（图内坐标）：键盘聚焦时提示卡停在这里 */
   anchor: Point;
@@ -104,7 +99,7 @@ interface ArcSlice extends HoldingsSlice {
 }
 
 const RING_MAX_RADIUS = 154;
-/** 圆环上下各留的余量：容纳扇区之间的描边 */
+/** 圆环上下各留的余量：容纳键盘聚焦时露在扇区外侧的那一圈描边 */
 const RING_VERTICAL_MARGIN = 8;
 /** 一栏刚好达到门槛宽度时，外侧标签里名称能占的宽度 */
 const CALLOUT_NAME_BUDGET = 78;
@@ -125,6 +120,13 @@ const LEADER_STEP = 2;
 const LABEL_TEXT_GAP = 6;
 const LABEL_SLOT = 38;
 const LABEL_SLOT_TIGHT = 36;
+/**
+ * 标签环的余弦最多到这儿，不到 1：标签环的半径取「上下边界到圆心的距离」除以它。
+ * 左右两侧最靠上（或最靠下）的标签会被推到同一条边界上，余弦要是到了 1，两条引导线的最后一段
+ * 就都落在 12 点（或 6 点）方向、重合成一条。半径放大这一点，标签还落在原来那一行上，
+ * 角度却留出了余量，两侧各走各的半边
+ */
+const LABEL_COSINE_LIMIT = 0.995;
 const FULL_TURN = Math.PI * 2;
 
 function pointAt(geom: Pick<RingGeometry, 'cx' | 'cy'>, distance: number, angle: number): Point {
@@ -225,7 +227,10 @@ export function layoutHoldingsRing(
     center: [geom.cx, geom.cy],
     segments: arcs.map((slice) => toRingSegment(slice, geom)),
     callouts: withCallouts
-      ? placeCallouts(arcs, geom, { labelRadius: geom.cy - LABEL_TOP, height })
+      ? placeCallouts(arcs, geom, {
+          labelRadius: (geom.cy - LABEL_TOP) / LABEL_COSINE_LIMIT,
+          height,
+        })
       : [],
   };
 }
@@ -244,28 +249,36 @@ function toArcSlices(slices: readonly HoldingsSlice[]): ArcSlice[] {
 function toRingSegment(slice: ArcSlice, geom: RingGeometry): HoldingsRingSegment {
   const arc = ((slice.end - slice.start) / FULL_TURN) * Math.PI * (geom.radius + geom.inner);
   const ideal = arc >= 28 ? 2.5 : arc >= 10 ? 1.2 : 0.5;
+  // 缝的两边各归相邻的扇区出一半：这一条缝就是两个扇区各自的 gap 相加的一半
   const gap = Math.min(ideal, arc * 0.4);
   return {
     slice,
-    path: ringSlicePath(slice, geom, geom.radius, geom.inner),
-    base: ringSlicePath(slice, geom, geom.radius + gap / 2, geom.inner - gap / 2),
+    path: ringSlicePath(slice, geom, geom.radius, geom.inner, gap / 2),
     gap,
     anchor: pointAt(geom, (geom.radius + geom.inner) / 2, slice.mid),
   };
 }
 
-/** 以 inner 到 outer 为内外半径画一个扇区：外弧、一条径向边、内弧、另一条径向边。 */
+/**
+ * 以 inner 到 outer 为内外半径画一个扇区：外弧、一条径向边、内弧、另一条径向边。
+ * 两条径向边各往里收 pad（像素）：收的角度按「边线平行地往扇区里面挪 pad」换算，
+ * 外沿和内沿让出来的一样宽，相邻扇区之间就是一条等宽的缝。
+ * 窄扇区的 pad 跟着它的缝收窄，自己始终留得下六成，鼠标点得到。
+ */
 function ringSlicePath(
   slice: ArcSlice,
   geom: Pick<RingGeometry, 'cx' | 'cy'>,
   outer: number,
-  inner: number
+  inner: number,
+  pad: number
 ): string {
-  const [x0, y0] = pointAt(geom, outer, slice.start);
-  const [x1, y1] = pointAt(geom, outer, slice.end);
-  const [x2, y2] = pointAt(geom, inner, slice.end);
-  const [x3, y3] = pointAt(geom, inner, slice.start);
-  const large = slice.end - slice.start > Math.PI ? 1 : 0;
+  const outerTilt = Math.asin(Math.min(1, pad / outer));
+  const innerTilt = Math.asin(Math.min(1, pad / inner));
+  const [x0, y0] = pointAt(geom, outer, slice.start + outerTilt);
+  const [x1, y1] = pointAt(geom, outer, slice.end - outerTilt);
+  const [x2, y2] = pointAt(geom, inner, slice.end - innerTilt);
+  const [x3, y3] = pointAt(geom, inner, slice.start + innerTilt);
+  const large = slice.end - outerTilt - (slice.start + outerTilt) > Math.PI ? 1 : 0;
   return (
     `M${fixed(x0)} ${fixed(y0)}A${fixed(outer)} ${fixed(outer)} 0 ${large} 1 ${fixed(x1)} ${fixed(y1)}` +
     `L${fixed(x2)} ${fixed(y2)}A${fixed(inner)} ${fixed(inner)} 0 ${large} 0 ${fixed(x3)} ${fixed(y3)}Z`
@@ -310,17 +323,16 @@ function layoutSide(
   // 标签多到按正常间距放不下时，间距收到「刚好放得下」，上下边界始终成立
   const slot = Math.min(ideal, (bottom - LABEL_TOP) / (count - 1));
   const rows = spreadRows(list.map((slice) => slice.anchorY), slot, LABEL_TOP, bottom);
+  // 标签行换算成角度时用到的余弦。标签环的半径放大过，上下边界上的余弦也到不了正负 1
+  const cosines = rows.map((y) => clamp((geom.cy - y) / box.labelRadius, -1, 1));
   // 被往上挪的（标签落在出发点上方）走内侧的几圈。
   // 起止角换算到同一半径上比：标签所在位置的余弦比扇区自己的大，就是往上走。
   // 不能拿「圆环外 10px 处的出发点高度」直接和标签行比：两处半径不同，
   // 靠近顶部的标签会被判反，弧线的圈数分错，引导线交叉
-  const raised = rows.map((y, index) => {
-    const cosine = clamp((geom.cy - y) / box.labelRadius, -1, 1);
-    return cosine > Math.cos(list[index].mid);
-  });
+  const raised = cosines.map((cosine, index) => cosine > Math.cos(list[index].mid));
   const upCount = raised.filter(Boolean).length;
   return list.map((slice, index) => {
-    const cosine = clamp((geom.cy - rows[index]) / box.labelRadius, -1, 1);
+    const cosine = cosines[index];
     const phi = dir > 0 ? Math.acos(cosine) : FULL_TURN - Math.acos(cosine);
     const above = raised.slice(0, index).filter(Boolean).length;
     const below = index - above;

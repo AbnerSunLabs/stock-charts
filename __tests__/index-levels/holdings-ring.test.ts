@@ -60,17 +60,19 @@ function expectRowsSpread(layout: ReturnType<typeof layoutHoldingsRing>, anchor:
   });
 }
 
-/** 从扇区路径里读出外弧的起点、终点。 */
-function outerArc(path: string) {
-  const match = /^M(-?[\d.]+) (-?[\d.]+)A[\d.]+ [\d.]+ 0 ([01]) 1 (-?[\d.]+) (-?[\d.]+)L/.exec(path);
-  if (!match) throw new Error(`无法识别的扇区路径：${path}`);
-  return {
-    x0: Number(match[1]),
-    y0: Number(match[2]),
-    large: Number(match[3]),
-    x1: Number(match[4]),
-    y1: Number(match[5]),
-  };
+/**
+ * 从扇区路径里读出四个角点：外弧起点、外弧终点、内弧终点、内弧起点。
+ * 路径是 M x0 y0 A … x1 y1 L x2 y2 A … x3 y3 Z，四个点依次是第 1、2、8、9、10、11、17、18 个数。
+ */
+function sliceCorners(path: string): [Point, Point, Point, Point] {
+  const numbers = (path.match(/-?[\d.]+/g) ?? []).map(Number);
+  const point = (x: number, y: number): Point => [numbers[x], numbers[y]];
+  return [point(0, 1), point(7, 8), point(9, 10), point(16, 17)];
+}
+
+/** 外弧那段用不用「大弧」画（跨过半圈才用）。 */
+function outerArcIsLarge(path: string): boolean {
+  return Number((path.match(/-?[\d.]+/g) ?? [])[5]) === 1;
 }
 
 /** 以圆心为原点，把一点换成「从 12 点起、顺时针为正」的角度。 */
@@ -79,10 +81,29 @@ function angleAt(center: [number, number], x: number, y: number): number {
   return angle < -1e-6 ? angle + FULL_TURN : angle;
 }
 
-/** 两个角度在「转满一圈算重合」的意义上相等。 */
+/** 两个角度在「转满一圈算重合」的意义上相等（路径坐标只保留两位小数，角度留一点误差）。 */
 function expectSameAngle(actual: number, expected: number): void {
   const delta = Math.abs(((actual - expected) % FULL_TURN + FULL_TURN) % FULL_TURN);
-  expect(Math.min(delta, FULL_TURN - delta)).toBeLessThan(1e-9);
+  expect(Math.min(delta, FULL_TURN - delta)).toBeLessThan(1e-3);
+}
+
+/** 一段扇区外弧的起止角（从 12 点起、顺时针为正）和它扫过的角度。 */
+function outerSpan(layout: ReturnType<typeof layoutHoldingsRing>, path: string) {
+  const [outerStart, outerEnd] = sliceCorners(path);
+  const start = angleAt(layout.center, outerStart[0], outerStart[1]);
+  const end = angleAt(layout.center, outerEnd[0], outerEnd[1]);
+  return { start, end, sweep: (end - start + FULL_TURN) % FULL_TURN };
+}
+
+/** 一段扇区两条径向边各自离圆心多远（垂直距离）：就是它每侧让出来的那半个缝。 */
+function edgeOffsets(layout: ReturnType<typeof layoutHoldingsRing>, path: string): [number, number] {
+  const [outerStart, outerEnd, innerEnd, innerStart] = sliceCorners(path);
+  const distance = (outer: Point, inner: Point): number => {
+    const [ax, ay] = [outer[0] - layout.center[0], outer[1] - layout.center[1]];
+    const [bx, by] = [inner[0] - layout.center[0], inner[1] - layout.center[1]];
+    return Math.abs(ax * by - ay * bx) / Math.hypot(bx - ax, by - ay);
+  };
+  return [distance(outerStart, innerStart), distance(outerEnd, innerEnd)];
 }
 
 describe('前十大持仓的扇区', () => {
@@ -113,28 +134,53 @@ describe('前十大持仓的扇区', () => {
   it.each([
     ['集中的', CONCENTRATED_WEIGHTS],
     ['分散的', DIFFUSE_WEIGHTS],
-  ])('%s指数：扇区从 12 点起首尾相接铺满一整圈，每段弧长与权重成正比', (_label, weights) => {
+  ])('%s指数：扇区从 12 点起按权重排满一圈，相邻之间隔着一条等宽的缝', (_label, weights) => {
     const total = 100;
     const layout = layoutHoldingsRing(toHoldingsSlices(topHoldings(weights)), 640);
-    const arcs = layout.segments.map((segment) => outerArc(segment.path));
+    const radius = layout.radius;
+    const inner = Math.round(radius * 0.7);
 
-    let previousEnd = 0;
+    let previousGridEnd = 0;
+    let previousOuterEnd = 0;
+    let previousInnerEnd = 0;
+    let previousPad = 0;
     let covered = 0;
     layout.segments.forEach((segment, index) => {
-      const start = angleAt(layout.center, arcs[index].x0, arcs[index].y0);
-      const end = angleAt(layout.center, arcs[index].x1, arcs[index].y1);
-      if (index === 0) expect(start).toBeLessThan(1e-9);
-      else expectSameAngle(start, previousEnd);
-      const sweep = (end - start + FULL_TURN) % FULL_TURN;
-      expect(sweep).toBeCloseTo((segment.slice.weight / total) * FULL_TURN, 3);
-      expect(arcs[index].large).toBe(sweep > Math.PI ? 1 : 0);
-      covered += sweep;
-      previousEnd = end;
+      const pad = segment.gap / 2;
+      const [outerStart, outerEnd, innerEnd, innerStart] = sliceCorners(segment.path);
+      const { start, end } = outerSpan(layout, segment.path);
+      // 两侧各让出半个缝之后原来的位置：起点和前一段原来的终点相接
+      const gridStart = start - Math.asin(pad / radius);
+      const gridEnd = end + Math.asin(pad / radius);
+      if (index === 0) expect(Math.abs(gridStart)).toBeLessThan(1e-4);
+      else expectSameAngle(gridStart, previousGridEnd);
+      const gridSweep = (gridEnd - gridStart + FULL_TURN) % FULL_TURN;
+      expect(gridSweep).toBeCloseTo((segment.slice.weight / total) * FULL_TURN, 3);
+      expect(outerArcIsLarge(segment.path)).toBe(gridSweep > Math.PI);
+
+      // 和前一段之间的缝：外沿、内沿一样宽，等于两段各让出的半个缝相加
+      const outerSeam = (start - previousOuterEnd + FULL_TURN) % FULL_TURN;
+      const innerSeam =
+        (angleAt(layout.center, innerStart[0], innerStart[1]) - previousInnerEnd + FULL_TURN) % FULL_TURN;
+      if (index > 0) {
+        expect(radius * Math.sin(outerSeam)).toBeCloseTo(previousPad + pad, 1);
+        expect(inner * Math.sin(innerSeam)).toBeCloseTo(previousPad + pad, 1);
+      }
+      // 让缝的时候角平分线没动：引导线从扇区的正中间出来
+      expect(Math.abs(start + end - (gridStart + gridEnd))).toBeLessThan(1e-9);
+
+      covered += gridSweep;
+      previousGridEnd = gridEnd;
+      previousOuterEnd = end;
+      previousInnerEnd = angleAt(layout.center, innerEnd[0], innerEnd[1]);
+      previousPad = pad;
     });
+    // 一圈排满：最后一段让出半个缝之后，原来的终点回到 12 点，和第一段之间同样隔着一条缝
     expect(covered).toBeCloseTo(FULL_TURN, 2);
+    expect(Math.abs(previousGridEnd - FULL_TURN)).toBeLessThan(1e-3);
   });
 
-  it('窄扇区之间的留白跟着收窄，每一段至少留得出六成的弧长', () => {
+  it('窄扇区之间的缝跟着收窄，每一段自己至少留得下六成的弧长', () => {
     const slices = toHoldingsSlices(topHoldings(DIFFUSE_WEIGHTS));
     const layout = layoutHoldingsRing(slices, 640);
     const midRadius = (layout.radius + Math.round(layout.radius * 0.7)) / 2;
@@ -143,10 +189,44 @@ describe('前十大持仓的扇区', () => {
       const arc = (slices[index].weight / 100) * FULL_TURN * midRadius;
       expect(segment.gap).toBeLessThanOrEqual(2.5);
       expect(segment.gap).toBeLessThanOrEqual(arc * 0.4 + 1e-9);
+      // 让缝的是一条和原来的径向边平行的线，离它正好半个缝：所以从内沿到外沿，缝一样宽
+      //（路径坐标只保留两位小数，量出来有一点误差）
+      expect(edgeOffsets(layout, segment.path)).toEqual([
+        expect.closeTo(segment.gap / 2, 1),
+        expect.closeTo(segment.gap / 2, 1),
+      ]);
+      // 画出来的那一段（量外沿）：原来的弧长减去两侧让出去的缝
+      const outerArcLength = (slices[index].weight / 100) * FULL_TURN * layout.radius;
+      expect(outerSpan(layout, segment.path).sweep * layout.radius).toBeCloseTo(
+        outerArcLength - segment.gap,
+        1
+      );
     });
-    // 「其他」占九成以上，用最宽的留白；中证500 自己那十段每段不到 11px
+    // 「其他」占九成以上，用最宽的缝；中证500 自己那十段每段不到 11px
     expect(layout.segments[10].gap).toBe(2.5);
     expect(Math.max(...layout.segments.slice(0, 10).map((segment) => segment.gap))).toBe(1.2);
+  });
+
+  it('权重只有 0.1% 的扇区也留得下能点的那一条：缝跟着收到 0.3px，自己还剩六成', () => {
+    const layout = layoutHoldingsRing(
+      toHoldingsSlices(topHoldings([20, 20, 20, 20, 19.5, 0.1, 0.1, 0.1, 0.1, 0.1])),
+      378
+    );
+    const radius = layout.radius;
+    const midRadius = (radius + Math.round(radius * 0.7)) / 2;
+
+    layout.segments.slice(5, 10).forEach((segment) => {
+      const arc = (0.1 / 100) * FULL_TURN * midRadius;
+      expect(segment.gap).toBeCloseTo(arc * 0.4, 6);
+      expect(edgeOffsets(layout, segment.path)).toEqual([
+        expect.closeTo(segment.gap / 2, 1),
+        expect.closeTo(segment.gap / 2, 1),
+      ]);
+      // 外沿上这一段还剩：原来的弧长减去缝，比原来的一半还多
+      const visible = outerSpan(layout, segment.path).sweep * radius;
+      expect(visible).toBeCloseTo((0.1 / 100) * FULL_TURN * radius - segment.gap, 2);
+      expect(visible).toBeGreaterThan(0.15);
+    });
   });
 });
 
@@ -236,7 +316,7 @@ describe('审查退回的问题不再复发', () => {
   it('矮图里圆环的半径同时受高度约束，上下不会被裁（图宽 340 到 399 的高只有 300）', () => {
     for (const width of [340, 350, 399]) {
       const layout = layoutHoldingsRing(toHoldingsSlices(topHoldings(DIFFUSE_WEIGHTS)), width);
-      // 扇区之间有描边，直径加上描边也要收在图内
+      // 键盘聚焦时描边露在扇区外侧，直径加上它也要收在图内
       expect(layout.height).toBe(300);
       expect(layout.radius * 2 + 2.5).toBeLessThanOrEqual(layout.height);
       expect(layout.radius * 2 + 2.5).toBeLessThanOrEqual(layout.width);
@@ -292,7 +372,7 @@ describe('审查退回的问题不再复发', () => {
     expect(fitsHoldingsTwoColumns(HOLDINGS_TWO_COLUMN_REST + 559, 560)).toBe(false);
     // 同样的宽度，名称长三个汉字（门槛抬到 586）就放不下
     expect(fitsHoldingsTwoColumns(HOLDINGS_TWO_COLUMN_REST + 560, 586)).toBe(false);
-    // 还没量到宽度时按放得下处理，和样式按窗口宽度给出的默认排布一致
+    // 还没量到宽度时按放得下处理，和样式的默认排布（两栏）一致
     expect(fitsHoldingsTwoColumns(0, 700)).toBe(true);
   });
 });
@@ -314,50 +394,84 @@ function leaderPolyline(leader: string, center: [number, number]): Point[] {
   const end: Point = [Number(match[9]), Number(match[10])];
   const from = angleAt(center, arcStart[0], arcStart[1]);
   const to = angleAt(center, arcEnd[0], arcEnd[1]);
-  // 图里 sweep 为 1 是顺时针，和「从 12 点起、顺时针为正」是同一个方向
-  const delta = clockwise
-    ? (to - from + FULL_TURN) % FULL_TURN
-    : -(((from - to) % FULL_TURN) + FULL_TURN) % FULL_TURN;
-  const steps = Math.max(1, Math.ceil((Math.abs(delta) * ring) / 2));
+  // 图里 sweep 为 1 是顺时针，和「从 12 点起、顺时针为正」是同一个方向。
+  // 弧的起点和终点是同一个点（标签就落在出发的角度上）时这条弧不用画：
+  // 不能去算两个角度的差，坐标只保留两位小数，差出来的正负可能是反的，会被当成绕了将近一整圈
+  const full = samePoint(arcStart, arcEnd)
+    ? 0
+    : clockwise
+      ? (to - from + FULL_TURN) % FULL_TURN
+      : -(((from - to) % FULL_TURN) + FULL_TURN) % FULL_TURN;
+  const steps = Math.max(1, Math.ceil((Math.abs(full) * ring) / 2));
   const points: Point[] = [start, arcStart];
   for (let step = 1; step < steps; step += 1) {
-    const angle = from + (delta * step) / steps;
+    const angle = from + (full * step) / steps;
     points.push([center[0] + ring * Math.sin(angle), center[1] - ring * Math.cos(angle)]);
   }
   return [...points, arcEnd, end];
 }
 
-/** 两段线段是否严格相交（端点相触不算）。 */
-function segmentsCross(a: Point, b: Point, c: Point, d: Point): boolean {
-  const turn = (p: Point, q: Point, r: Point) =>
-    (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
-  const first = turn(c, d, a) * turn(c, d, b);
-  const second = turn(a, b, c) * turn(a, b, d);
-  return first < -1e-9 && second < -1e-9;
+/** 两个点是不是重合在一起（路径坐标只保留两位小数，留一点误差）。 */
+const samePoint = (a: Point, b: Point): boolean =>
+  Math.abs(a[0] - b[0]) < 0.02 && Math.abs(a[1] - b[1]) < 0.02;
+
+/** 点 p 是不是落在线段 ab 上（含端点；离线不到 0.05px 也算落在上面）。 */
+function pointOnSegment(p: Point, a: Point, b: Point): boolean {
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (length < 1e-9) return samePoint(p, a);
+  const offset = ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / length;
+  if (Math.abs(offset) > 0.05) return false;
+  const along = ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / length;
+  return along >= -0.05 && along <= length + 0.05;
 }
 
-function polylinesCross(left: Point[], right: Point[]): boolean {
+const turn = (p: Point, q: Point, r: Point): number =>
+  (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+
+/** 两段线段有没有碰到一起：穿过、端点相触、叠在同一条线上，都算。 */
+function segmentsTouch(a: Point, b: Point, c: Point, d: Point): boolean {
+  const crosses = turn(c, d, a) * turn(c, d, b) < 0 && turn(a, b, c) * turn(a, b, d) < 0;
+  return (
+    crosses ||
+    pointOnSegment(a, c, d) ||
+    pointOnSegment(b, c, d) ||
+    pointOnSegment(c, a, b) ||
+    pointOnSegment(d, a, b)
+  );
+}
+
+function polylinesTouch(left: Point[], right: Point[]): boolean {
   for (let i = 1; i < left.length; i += 1) {
     for (let j = 1; j < right.length; j += 1) {
-      if (segmentsCross(left[i - 1], left[i], right[j - 1], right[j])) return true;
+      if (segmentsTouch(left[i - 1], left[i], right[j - 1], right[j])) return true;
     }
   }
   return false;
 }
 
-/** 同侧的引导线两两是否相交。返回相交的引导线对，按扇区的名次。 */
-function crossedLeaders(layout: ReturnType<typeof layoutHoldingsRing>): string[] {
-  const crossed: string[] = [];
-  for (const anchor of ['start', 'end'] as const) {
-    const leaders = layout.callouts.filter((callout) => callout.anchor === anchor);
-    const lines = leaders.map((callout) => leaderPolyline(callout.leader, layout.center));
-    for (let i = 0; i < leaders.length; i += 1) {
-      for (let j = i + 1; j < leaders.length; j += 1) {
-        if (polylinesCross(lines[i], lines[j])) crossed.push(`${leaders[i].key}×${leaders[j].key}`);
+/**
+ * 引导线的毛病的清单，没有毛病就是空数组：
+ * - 任意两条（不分左右）碰到了一起，记成「名次×名次」；
+ * - 右侧的线跑到了圆心左边，或者左侧的跑到了右边，记成「越线 名次」。
+ *   两侧各走各的半边，才不会在 12 点或 6 点方向挤成一条
+ */
+function leaderProblems(layout: ReturnType<typeof layoutHoldingsRing>): string[] {
+  const [cx] = layout.center;
+  const lines = layout.callouts.map((callout) => leaderPolyline(callout.leader, layout.center));
+  const problems: string[] = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    for (let j = i + 1; j < lines.length; j += 1) {
+      if (polylinesTouch(lines[i], lines[j])) {
+        problems.push(`${layout.callouts[i].key}×${layout.callouts[j].key}`);
       }
     }
+    const xs = lines[i].map(([x]) => x);
+    const rightSide = layout.callouts[i].anchor === 'start';
+    if (rightSide ? Math.min(...xs) < cx - 0.05 : Math.max(...xs) > cx + 0.05) {
+      problems.push(`越线 ${layout.callouts[i].key}`);
+    }
   }
-  return crossed;
+  return problems;
 }
 
 /** 固定种子的伪随机数：每次跑出来的分布都一样，失败了能照着复现。 */
@@ -372,30 +486,36 @@ function seededRandom(seed: number): () => number {
 describe('引导线不交叉', () => {
   const calloutWidths = [HOLDINGS_RING_CALLOUT_WIDTH, 580, 640, 760, 1100];
 
-  it.each(calloutWidths)('图宽 %ipx：样稿里 16 只指数的真实权重，同侧引导线两两不相交', (width) => {
+  it.each(calloutWidths)('图宽 %ipx：样稿里 16 只指数的真实权重，任意两条引导线不碰到一起', (width) => {
     SAMPLE_HOLDINGS.forEach((holdings) => {
       const layout = layoutHoldingsRing(toHoldingsSlices(holdings), width);
-      expect({ code: holdings.indexCode, crossed: crossedLeaders(layout) }).toEqual({
+
+      expect({ code: holdings.indexCode, problems: leaderProblems(layout) }).toEqual({
         code: holdings.indexCode,
-        crossed: [],
+        problems: [],
       });
     });
   });
 
-  it('第一名很大、其余九只都很小时（图宽 640，第一名 19%，其余各 0.15%）引导线不相交', () => {
-    const layout = layoutHoldingsRing(
-      toHoldingsSlices(topHoldings([19, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15])),
-      640
-    );
+  it.each([
+    ['第一名 19%、其余九只各 0.15%', [19, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15]],
+    ['前三各 12%、其余七只各 0.5%', [12, 12, 12, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]],
+    // 下面两组左右两侧靠近 6 点方向都挤着好几个小扇区，两侧最后一条引导线会被推到同一条底边上
+    ['两侧都挤到 6 点方向的（一）', [20, 12, 8, 6, 2, 2, 2, 2, 1, 1]],
+    ['两侧都挤到 6 点方向的（二）', [35, 6, 5, 4, 3.5, 3, 2.5, 2, 1.5, 1.5]],
+  ])('%s：引导线不碰到一起，左右两侧各走各的半边', (_label, weights) => {
+    const layout = layoutHoldingsRing(toHoldingsSlices(topHoldings(weights)), 640);
 
     expect(layout.callouts).toHaveLength(11);
-    expect(crossedLeaders(layout)).toEqual([]);
+    expect(leaderProblems(layout)).toEqual([]);
+    for (const anchor of ['start', 'end'] as const) expectRowsSpread(layout, anchor);
   });
 
-  it('随机的两百种权重分布、各种图宽下，引导线都不相交，标签也都收在图内', () => {
+  it('随机的两百种权重分布、各种图宽下，引导线都不碰到一起，左右各走各的半边，标签也都收在图内', () => {
     const random = seededRandom(20261207);
     for (let round = 0; round < 200; round += 1) {
-      // 权重越集中，指数越大：十个数各自取随机数的 shape 次方，再整体缩放到随机的「前十合计」
+      // 权重越集中，指数越大：十个数各自取随机数的 shape 次方，再整体缩放到随机的「前十合计」。
+      // 最小收到 0.1%：真实数据里最小的是 0.35%，再小的相邻两个扇区本来就不到 1px 宽，线挨在一起是正常的
       const shape = 0.3 + random() * 6;
       const top10Sum = 3 + random() * 93;
       const raw = Array.from({ length: 10 }, () => Math.pow(random(), shape));
@@ -403,39 +523,13 @@ describe('引导线不交叉', () => {
       const weights = raw
         .map((value) => (value / rawTotal) * top10Sum)
         .sort((left, right) => right - left)
-        .map((value) => Math.max(0.01, Math.round(value * 100) / 100));
+        .map((value) => Math.max(0.1, Math.round(value * 100) / 100));
       const width = 560 + Math.floor(random() * 601);
       const layout = layoutHoldingsRing(toHoldingsSlices(topHoldings(weights)), width);
 
-      expect({ round, width, weights, crossed: crossedLeaders(layout) }).toEqual({
-        round,
-        width,
-        weights,
-        crossed: [],
-      });
+      const context = { round, width, weights };
+      expect({ ...context, problems: leaderProblems(layout) }).toEqual({ ...context, problems: [] });
       for (const anchor of ['start', 'end'] as const) expectRowsSpread(layout, anchor);
     }
-  });
-
-  it('留白垫在各自的扇区下面、大一圈：扇区本身画在内沿到外沿之间，留白各宽出半个留白', () => {
-    const layout = layoutHoldingsRing(toHoldingsSlices(topHoldings(DIFFUSE_WEIGHTS)), 640);
-    const inner = Math.round(layout.radius * 0.7);
-
-    layout.segments.forEach((segment) => {
-      const slice = /^M[\d.-]+ [\d.-]+A([\d.]+) [\d.]+ 0 [01] 1 [\d.-]+ [\d.-]+L[\d.-]+ [\d.-]+A([\d.]+) /.exec(
-        segment.path
-      );
-      const base = /^M[\d.-]+ [\d.-]+A([\d.]+) [\d.]+ 0 [01] 1 [\d.-]+ [\d.-]+L[\d.-]+ [\d.-]+A([\d.]+) /.exec(
-        segment.base
-      );
-      // 扇区本身：[内沿, 外沿]，和引导线的起点、圆心文字对得上
-      expect(slice).not.toBeNull();
-      expect(Number(slice?.[1])).toBe(layout.radius);
-      expect(Number(slice?.[2])).toBe(inner);
-      // 留白垫在它下面：各宽出半个留白，颜色是页面底色，看上去就是扇区之间隔着一条缝
-      expect(base).not.toBeNull();
-      expect(Number(base?.[1])).toBeCloseTo(layout.radius + segment.gap / 2, 6);
-      expect(Number(base?.[2])).toBeCloseTo(inner - segment.gap / 2, 6);
-    });
   });
 });

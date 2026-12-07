@@ -78,6 +78,13 @@ export function IndexHoldingsBlock({ code }: { code: string }) {
   // 首次读取不占位（没有持仓的指数不必先闪一下读取指示），手动重试时才显示。
   // 记下是给哪只指数按的重试：等待时切到别的指数，读取指示不会带到新指数的首次读取上
   const [retryCode, setRetryCode] = useState<string | null>(null);
+  const retryOwnerRef = useRef(code);
+  // 换了指数就把上一只的重试标记清掉。上一只的重试还没返回时切走、再快速切回来，
+  // 这一轮是新的首次读取，不该被当成那次重试（占位，失败了还抢焦点）
+  if (retryOwnerRef.current !== code) {
+    retryOwnerRef.current = code;
+    if (retryCode !== null) setRetryCode(null);
+  }
   useEffect(() => {
     if (phase !== 'loading') setRetryCode(null);
   }, [phase]);
@@ -365,9 +372,8 @@ function HoldingsChart({
       setFocusPoint(null);
       return;
     }
-    const box = svg.getBoundingClientRect();
-    const scale = layout.width > 0 ? box.width / layout.width : 1;
-    setFocusPoint(toLocal(box.left + anchor[0] * scale, box.top + anchor[1] * scale));
+    const [clientX, clientY] = svgPointToClient(svg, layout.width, layout.height, anchor);
+    setFocusPoint(toLocal(clientX, clientY));
   }, [focusedKey, hostWidth, layout, toLocal]);
 
   const point = tipByPointer ? pointerPoint : focusPoint;
@@ -405,7 +411,38 @@ function HoldingsChart({
 }
 
 /**
- * 提示卡贴着锚点放：靠右就翻到左侧，上下收在图内。
+ * 图内坐标的一点换算到页面上。交给浏览器算：图比它的视口框窄时会等比缩小、上下留白
+ * （320px 的手机屏就是这样），自己按宽度比例乘会漏掉这段留白，提示卡就偏上。
+ * 没有这个接口的环境（测试）按同样的规则手算。
+ */
+function svgPointToClient(
+  svg: SVGSVGElement,
+  width: number,
+  height: number,
+  point: readonly [number, number]
+): Point {
+  const matrix = typeof svg.getScreenCTM === 'function' ? svg.getScreenCTM() : null;
+  if (matrix) {
+    return [
+      matrix.a * point[0] + matrix.c * point[1] + matrix.e,
+      matrix.b * point[0] + matrix.d * point[1] + matrix.f,
+    ];
+  }
+  const box = svg.getBoundingClientRect();
+  const scale = width > 0 && height > 0 ? Math.min(box.width / width, box.height / height) : 1;
+  return [
+    box.left + (box.width - width * scale) / 2 + point[0] * scale,
+    box.top + (box.height - height * scale) / 2 + point[1] * scale,
+  ];
+}
+
+/** 系统有没有关掉动效。关了的话提示卡的淡出是瞬间完成的，不用等它淡完。 */
+const prefersNoMotion = (): boolean =>
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * 提示卡贴着锚点放：靠右就翻到左侧，左右上下都收在图内。
  * 内容换过以后尺寸才对，所以放在布局效果里量；直接写 transform，不为此再渲染一次。
  * 收起后等淡出结束就把位置清掉：看不见的卡片带着旧坐标，窗口变窄后仍会把页面撑宽。
  */
@@ -416,25 +453,35 @@ function useHoldingsTipPosition(
   point: Point | null,
   hostWidth: number
 ): void {
+  // 提示卡收起那一刻图的宽度。之后宽度一变就是用户在缩放窗口，不等淡出、马上清位置
+  const hiddenAtWidthRef = useRef<number | null>(null);
   useLayoutEffect(() => {
     const tip = tipRef.current;
     const host = hostRef.current;
     if (!tip || !host) return undefined;
     if (!tipKey || !point) {
+      if (hiddenAtWidthRef.current === null) hiddenAtWidthRef.current = hostWidth;
+      if (hostWidth !== hiddenAtWidthRef.current || prefersNoMotion()) {
+        tip.style.transform = '';
+        return undefined;
+      }
       const timer = window.setTimeout(() => {
         tip.style.transform = '';
       }, TIP_FADE_MS);
       return () => window.clearTimeout(timer);
     }
+    hiddenAtWidthRef.current = null;
     const [x, y] = point;
+    // 图比提示卡还窄时，至少留出左边的边距
     const rightEdge = Math.max(TIP_EDGE, host.clientWidth - tip.offsetWidth - TIP_EDGE);
     let left = x + TIP_OFFSET;
     if (left > rightEdge) left = x - tip.offsetWidth - TIP_OFFSET;
+    left = Math.min(rightEdge, Math.max(TIP_EDGE, left));
     const top = Math.min(
       Math.max(TIP_EDGE, y - tip.offsetHeight / 2),
       Math.max(TIP_EDGE, host.clientHeight - tip.offsetHeight - TIP_EDGE)
     );
-    tip.style.transform = `translate3d(${Math.max(TIP_EDGE, left)}px, ${top}px, 0)`;
+    tip.style.transform = `translate3d(${left}px, ${top}px, 0)`;
     return undefined;
   }, [tipRef, hostRef, tipKey, point, hostWidth]);
 }
@@ -485,21 +532,17 @@ function HoldingsRing({
       role="group"
       aria-label={`${indexName}前十大持仓环形图`}
     >
-      {/* 留白垫在各自扇区的下面，先画完所有留白再画扇区：扇区永远在自己的留白之上，
-          邻居的留白压不到它，再窄的扇区鼠标也点得到 */}
-      <g className="slice-bases">
-        {layout.segments.map(({ slice, base }) => (
-          <path key={slice.key} className="slice-base" d={base} />
-        ))}
-      </g>
       <g>
-        {layout.segments.map(({ slice, path }) => (
+        {layout.segments.map(({ slice, path, gap }) => (
           <path
             key={slice.key}
             className={stateClass('slice', active, slice.key)}
             data-key={slice.key}
             d={path}
             fill={slice.color}
+            // 平时不描边。键盘聚焦时的描边和这条缝一样宽、画在填充的下面，
+            // 露出来的正好是它自己让出的那半个缝，压不到隔壁的扇区
+            strokeWidth={gap}
             tabIndex={0}
             role="img"
             aria-label={`${slice.name} ${pctText(slice.weight)}`}
@@ -592,7 +635,12 @@ function useMeasuredWidths(
       );
     };
     measure();
-    if (typeof ResizeObserver === 'undefined') return undefined;
+    if (typeof ResizeObserver === 'undefined') {
+      // 没有尺寸观察的旧内核：窗口大小变了就重量一次。排布只认量到的宽度，
+      // 不跟着窗口重量的话，缩窄之后还停在打开时的三栏，图被挤成一小块
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
     const observer = new ResizeObserver(measure);
     observer.observe(body);
     observer.observe(chart);

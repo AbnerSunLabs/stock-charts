@@ -225,6 +225,7 @@ export function ResearchShell({ children }: { children: ReactNode }) {
   // - 被盖住的内容整块设为 inert，点不到、也拿不到焦点，页面里的代码把焦点移过去也不生效；
   // - 打开时焦点移进侧栏，Tab 只在侧栏里循环；
   // - Esc 只由它处理（在捕获阶段拦下），页面里别的浮层不会跟着一起关。
+  //   例外是侧栏打开之后页面又弹出来、盖在它上面的窗口（登录窗）：键盘归那个窗口。
   useEffect(() => {
     if (!drawer) return undefined;
     const rail = railRef.current;
@@ -234,6 +235,16 @@ export function ResearchShell({ children }: { children: ReactNode }) {
     stage?.setAttribute('inert', '');
     closeRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
+      // 焦点在侧栏和被盖住的内容以外的地方：比如侧栏打开之后页面又弹出来一个登录窗口
+      // （挂在页面主体下，不在被隔离的内容里）。键盘归那个更上面的浮层，侧栏不抢它的 Tab 和 Esc
+      const active = document.activeElement;
+      const inOtherLayer =
+        active !== null &&
+        active !== document.body &&
+        active !== document.documentElement &&
+        !rail?.contains(active) &&
+        !stage?.contains(active);
+      if (inOtherLayer) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -247,10 +258,12 @@ export function ResearchShell({ children }: { children: ReactNode }) {
       document.removeEventListener('keydown', onKey, true);
       // 先解除隔离，再把焦点交还折叠按钮：隔离没解除时它拿不到焦点
       stage?.removeAttribute('inert');
-      // 关闭按钮随收起卸载，焦点会丢：这次是用户自己关的，或者窗口刚跨过断点，都交还给折叠按钮。
+      // 用户自己关的（关闭按钮、遮罩、Esc、点菜单项）：交还。
+      // 窗口跨过断点引起的收起：关闭按钮跟着卸载、焦点丢了才交还；焦点在菜单项上（它还在）就不动它。
       // 路由变化引起的收起不抢焦点
       const crossedBreakpoint = narrowNowRef.current !== narrow;
-      if (returnFocusRef.current || crossedBreakpoint) toggle?.focus();
+      const focusLost = document.activeElement === document.body;
+      if (returnFocusRef.current || (crossedBreakpoint && focusLost)) toggle?.focus();
       returnFocusRef.current = false;
     };
   }, [drawer, closeDrawer, narrow]);

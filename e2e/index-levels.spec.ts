@@ -246,9 +246,15 @@ test.describe('指数点位跟踪 · 前十大持仓', () => {
     await page.goto('/view/index-levels?index=399989.SZ');
     const body = page.locator('.holdings-body');
 
-    for (const width of [1249, 1250, 1300]) {
+    // 两栏里图放得下外侧标签就用两栏；窄到放不下（哪怕只差 1px）就让图占整行。两种排布下外侧标签都在，
+    // 不会因为窗口宽度变了就消失。宽度从宽到窄逐个试，每一步都要求排布真的换过去
+    for (const [width, layout] of [
+      [1300, 'two'],
+      [1250, 'stacked'],
+      [1249, 'stacked'],
+    ] as const) {
       await page.setViewportSize({ width, height: 1500 });
-      await expect(body).toHaveAttribute('data-layout', 'stacked');
+      await expect(body).toHaveAttribute('data-layout', layout);
       await expect(body).toHaveAttribute('data-callouts', 'true');
       await expect(page.locator('section[aria-label="前十大持仓"] .holdings-callout')).toHaveCount(11);
     }
@@ -381,7 +387,7 @@ test.describe('指数点位跟踪 · 前十大持仓', () => {
     await expect.poll(() => tip.evaluate(el => el.style.transform)).not.toBe(resting);
   });
 
-  test('权重只有 0.1% 的扇区也点得到：不会被旁边「其他」的留白盖住', async ({ page }) => {
+  test('扇区之间留得出缝：相邻扇区量得出分隔，0.1% 的窄扇区点得到，「其他」聚焦时也盖不住它', async ({ page }) => {
     const thin = MEDICAL_HOLDINGS_ROWS.map((row, index) =>
       index < 5 ? row : { ...row, weight_pct: 0.1, precise_weight: 0.1 }
     );
@@ -394,27 +400,69 @@ test.describe('指数点位跟踪 · 前十大持仓', () => {
     await expect(ring.locator('.slice')).toHaveCount(11);
     await ring.scrollIntoViewIfNeeded();
 
-    // 第十个扇区：沿它的中线、从内沿到外沿取三个位置，每个位置最上面画的都是它自己
-    const hits = await ring.evaluate((svg) => {
-      const path = svg.querySelector('.slice[data-key="10"]') as SVGPathElement;
-      // 路径是 M x0 y0 A … x1 y1 L x2 y2 A … x3 y3 Z：四个角点依次是第 1、2、8、9、10、11、17、18 个数
-      const numbers = (path.getAttribute('d') ?? '').match(/-?[\d.]+/g)!.map(Number);
-      const [x0, y0, x1, y1, x2, y2, x3, y3] = [numbers[0], numbers[1], numbers[7], numbers[8], numbers[9], numbers[10], numbers[16], numbers[17]];
-      const outerX = (x0 + x1) / 2;
-      const outerY = (y0 + y1) / 2;
-      const innerX = (x3 + x2) / 2;
-      const innerY = (y3 + y2) / 2;
-      const box = svg.getBoundingClientRect();
-      const scale = box.width / (svg as SVGSVGElement).viewBox.baseVal.width;
-      return [0.25, 0.5, 0.75].map((share) => {
-        const x = box.left + (innerX + (outerX - innerX) * share) * scale;
-        const y = box.top + (innerY + (outerY - innerY) * share) * scale;
-        const hit = document.elementFromPoint(x, y);
-        return hit?.getAttribute('data-key') ?? hit?.tagName.toLowerCase() ?? 'nothing';
+    // 相邻扇区之间都量得出一条缝：后一个的起点在前一个的终点之后，度数大于 0。
+    // 宽扇区之间在外沿上约 2.5px；窄扇区的缝跟着弧长收窄，之间约 0.26px
+    const seams = await ring.evaluate((svg) => {
+      const viewBox = (svg as SVGSVGElement).viewBox.baseVal;
+      const center = [viewBox.width / 2, viewBox.height / 2];
+      const angle = (x: number, y: number) => {
+        const value = Math.atan2(x - center[0], -(y - center[1]));
+        return value < -1e-6 ? value + Math.PI * 2 : value;
+      };
+      const spans = Array.from(svg.querySelectorAll('.slice')).map((node) => {
+        const numbers = (node.getAttribute('d') ?? '').match(/-?[\d.]+/g)!.map(Number);
+        return {
+          key: node.getAttribute('data-key') ?? '',
+          radius: Math.hypot(numbers[0] - center[0], numbers[1] - center[1]),
+          start: angle(numbers[0], numbers[1]),
+          end: angle(numbers[7], numbers[8]),
+        };
       });
+      return spans.slice(1).map((item, index) => ({
+        pair: `${spans[index].key}→${item.key}`,
+        px: item.radius * Math.sin(item.start - spans[index].end),
+      }));
     });
+    expect(seams).toHaveLength(10);
+    seams.forEach((seam) => expect(seam.px).toBeGreaterThan(0.2));
+    for (const pair of ['1→2', '2→3', '3→4', '4→5']) {
+      expect(seams.find((seam) => seam.pair === pair)?.px).toBeCloseTo(2.5, 1);
+    }
+    for (const pair of ['6→7', '7→8', '8→9', '9→10']) {
+      expect(seams.find((seam) => seam.pair === pair)?.px).toBeCloseTo(0.26, 1);
+    }
 
-    expect(hits).toEqual(['10', '10', '10']);
+    /** 第十个扇区：沿它的中线、从内沿到外沿取三个位置，返回每个位置最上面画的是哪个扇区。 */
+    const sampleHits = () =>
+      ring.evaluate((svg) => {
+        const path = svg.querySelector('.slice[data-key="10"]') as SVGPathElement;
+        // 路径是 M x0 y0 A … x1 y1 L x2 y2 A … x3 y3 Z：四个角点依次是第 1、2、8、9、10、11、17、18 个数
+        const numbers = (path.getAttribute('d') ?? '').match(/-?[\d.]+/g)!.map(Number);
+        const [x0, y0, x1, y1, x2, y2, x3, y3] = [
+          numbers[0], numbers[1], numbers[7], numbers[8], numbers[9], numbers[10], numbers[16], numbers[17],
+        ];
+        const outerX = (x0 + x1) / 2;
+        const outerY = (y0 + y1) / 2;
+        const innerX = (x3 + x2) / 2;
+        const innerY = (y3 + y2) / 2;
+        const box = svg.getBoundingClientRect();
+        const scale = box.width / (svg as SVGSVGElement).viewBox.baseVal.width;
+        return [0.25, 0.5, 0.75].map((share) => {
+          const x = box.left + (innerX + (outerX - innerX) * share) * scale;
+          const y = box.top + (innerY + (outerY - innerY) * share) * scale;
+          const hit = document.elementFromPoint(x, y);
+          return hit?.getAttribute('data-key') ?? hit?.tagName.toLowerCase() ?? 'nothing';
+        });
+      });
+
+    expect(await sampleHits()).toEqual(['10', '10', '10']);
+
+    // 键盘焦点落在后画的「其他」上：它的聚焦描边开了，也只画在它自己让出的缝里，盖不住这一条
+    const other = ring.locator('.slice[data-key="other"]');
+    await page.keyboard.press('Tab');
+    await other.focus();
+    expect(await other.evaluate((node) => getComputedStyle(node).stroke)).toBe('rgb(48, 51, 75)');
+    expect(await sampleHits()).toEqual(['10', '10', '10']);
   });
 
   test('最窄的屏幕（320px）：整页不横向滚动，时间范围控件放得下，长行业名在提示卡里换行', async ({ page }) => {
@@ -450,7 +498,38 @@ test.describe('指数点位跟踪 · 前十大持仓', () => {
         return el.scrollWidth <= el.clientWidth && box.right <= host.right + 0.5 && box.left >= host.left - 0.5;
       })
     ).toBe(true);
+    // 提示卡对着聚焦的那个扇区：上下居中在扇区中心附近。
+    // 这么窄的时候图比它的视口框小，浏览器等比缩小、上下留白，这段留白也要算进去
+    const offset = await block.evaluate((node) => {
+      const tipBox = node.querySelector('.holdings-tip')!.getBoundingClientRect();
+      const slice = node.querySelector('.slice[data-key="1"]')!.getBoundingClientRect();
+      return Math.abs((tipBox.top + tipBox.bottom) / 2 - (slice.top + slice.bottom) / 2);
+    });
+    expect(offset).toBeLessThan(12);
     expect(await fitsPage()).toBe(true);
+  });
+
+  test('提示卡还显示着的时候把窗口缩到手机宽度：提示卡收在图里，页面不被撑宽', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1500 });
+    await page.goto('/view/index-levels?index=399989.SZ');
+    const ring = page.locator('section[aria-label="前十大持仓"] .holdings-ring');
+    await expect(ring.locator('.slice')).toHaveCount(11);
+    await ring.locator('.slice[data-key="2"]').hover();
+    const tip = page.locator('.holdings-tip');
+    await expect(tip).toHaveAttribute('data-show', 'true');
+
+    // 鼠标不动，窗口缩窄：提示卡记下的还是宽屏时的坐标
+    await page.setViewportSize({ width: 390, height: 844 });
+    const content = page.locator('.research-content');
+    await expect.poll(() => content.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    // 提示卡如果还显示着，整个在图里
+    const inside = await tip.evaluate((el) => {
+      if (el.getAttribute('data-show') !== 'true') return true;
+      const box = el.getBoundingClientRect();
+      const host = el.parentElement!.getBoundingClientRect();
+      return box.right <= host.right + 0.5 && box.left >= host.left - 0.5;
+    });
+    expect(inside).toBe(true);
   });
 });
 
@@ -622,5 +701,44 @@ test.describe('投研外壳 · 窄屏侧栏', () => {
       .poll(() => page.locator('.research-rail').evaluate(el => Math.round(el.getBoundingClientRect().width)))
       .toBe(56);
     await expect(link).toBeFocused();
+
+    // 窄屏菜单开着、焦点在菜单项上时窗口变宽：菜单收起，菜单项还在，焦点不挪到折叠按钮上
+    await page.locator('.research-rail-toggle').click();
+    await expect(page.locator('.rail-backdrop')).toBeVisible();
+    await link.focus();
+    await page.setViewportSize({ width: 721, height: 844 });
+    await expect(page.locator('.rail-backdrop')).toHaveCount(0);
+    await expect(link).toBeFocused();
+  });
+
+  test('侧栏开着时页面又弹出登录窗口：Tab 和 Esc 归登录窗口，侧栏不抢', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/view/grid');
+    const libraryButton = page.locator('button', { hasText: '我的策略' }).first();
+    await expect(libraryButton).toBeVisible();
+
+    await page.locator('.research-rail-toggle').click();
+    await expect(page.locator('.rail-backdrop')).toBeVisible();
+    // 登录窗口是侧栏打开之后才弹出来的（比如鉴权返回得晚）。盖着的内容已经点不动，
+    // 对读屏也隐藏了（按角色找不到那个按钮），这里直接在按钮上触发一次点击
+    await libraryButton.dispatchEvent('click');
+    const login = page.getByRole('dialog', { name: '登录以查看我的策略' });
+    await expect(login).toBeVisible();
+
+    // 在登录窗口里按 Tab：焦点留在登录窗口里，不会被拉回侧栏的关闭按钮
+    const loginButton = login.getByRole('button', { name: /GitHub 登录/ });
+    await loginButton.focus();
+    await page.keyboard.press('Tab');
+    expect(
+      await page.evaluate(() => Boolean(document.activeElement?.closest('.ant-modal')))
+    ).toBe(true);
+    await expect(page.locator('.research-rail-close')).not.toBeFocused();
+
+    // 在登录窗口里按 Esc：关的是登录窗口，侧栏还开着
+    await loginButton.focus();
+    await page.keyboard.press('Escape');
+    await expect(login).toBeHidden();
+    await expect(page.locator('.rail-backdrop')).toBeVisible();
+    await expect(page.locator('.research-rail')).toHaveClass(/is-mobile-open/);
   });
 });

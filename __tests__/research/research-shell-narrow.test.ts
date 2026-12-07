@@ -66,11 +66,17 @@ describe('投研外壳的侧栏', () => {
     jest.clearAllMocks();
   });
 
+  /** 页面内容里的一个控件：被盖住的内容里本来就有拿得到焦点的东西。 */
+  const contentControl = () =>
+    container.querySelector<HTMLButtonElement>('.research-content button');
+
   /** 按给定的窗口宽度挂载（或按当前路由重渲染）外壳。 */
   async function mount(narrow: boolean): Promise<void> {
     mockedUseMediaQuery.mockImplementation((query: string) => query === NARROW_QUERY && narrow);
     await act(async () => {
-      root.render(createElement(ResearchShell, null, createElement('p', null, '内容')));
+      root.render(
+        createElement(ResearchShell, null, createElement('button', { type: 'button' }, '内容'))
+      );
       for (let tick = 0; tick < 4; tick += 1) await Promise.resolve();
     });
   }
@@ -183,35 +189,67 @@ describe('投研外壳的侧栏', () => {
     expect(document.activeElement).toBe(toggle());
   });
 
-  it('焦点被移到侧栏外面时按 Tab：拉回侧栏里，往后走回到第一项，往前走回到最后一项', async () => {
+  it('焦点被移到被盖住的内容里时按 Tab：拉回侧栏里，往后走回到第一项，往前走回到最后一项', async () => {
     await openDrawer();
-    const outside = document.createElement('button');
-    document.body.appendChild(outside);
+    expect(stage()?.hasAttribute('inert')).toBe(true);
+    // 真实浏览器里 inert 让内容拿不到焦点；这里模拟「页面里的代码把焦点挪了过去」
+    await act(async () => {
+      contentControl()?.focus();
+    });
+    expect(document.activeElement).toBe(contentControl());
+
+    expect(await press('Tab')).toBe(true);
+    expect(document.activeElement).toBe(closeButton());
+
+    await act(async () => {
+      contentControl()?.focus();
+    });
+    expect(await press('Tab', true)).toBe(true);
+    expect(document.activeElement).toBe(links()[2]);
+  });
+
+  it('侧栏开着时页面又弹出一个挂在页面主体下的窗口（比如登录窗）：键盘归它，侧栏不抢 Tab 和 Esc', async () => {
+    await openDrawer();
+    expect(document.activeElement).toBe(closeButton());
+    // 弹窗挂在外壳之外、盖在侧栏上面，焦点已经进了弹窗
+    const overlay = document.createElement('div');
+    overlay.setAttribute('role', 'dialog');
+    overlay.innerHTML = '<button type="button">使用 GitHub 登录</button>';
+    document.body.appendChild(overlay);
+    const overlayButton = overlay.querySelector('button');
     try {
       await act(async () => {
-        outside.focus();
+        overlayButton?.focus();
       });
-      expect(document.activeElement).toBe(outside);
 
-      expect(await press('Tab')).toBe(true);
-      expect(document.activeElement).toBe(closeButton());
-
+      // 从弹窗里按 Tab：侧栏不拦，焦点不会被拉回关闭按钮
+      const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
       await act(async () => {
-        outside.focus();
+        overlayButton?.dispatchEvent(tab);
       });
-      expect(await press('Tab', true)).toBe(true);
-      expect(document.activeElement).toBe(links()[2]);
+      expect(tab.defaultPrevented).toBe(false);
+      expect(document.activeElement).toBe(overlayButton);
+
+      // 从弹窗里按 Esc：侧栏不动，留给弹窗自己处理
+      const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      await act(async () => {
+        overlayButton?.dispatchEvent(escape);
+      });
+      expect(escape.defaultPrevented).toBe(false);
+      expect(backdrop()).not.toBeNull();
+      expect(rail()?.className).toBe('research-rail is-mobile-open');
     } finally {
-      outside.remove();
+      overlay.remove();
     }
   });
 
   it('侧栏开着时按 Esc 只关侧栏：页面里别的浮层挂在 document 上的 Esc 处理不会跟着触发', async () => {
-    await openDrawer();
-    // 页面里的浮层（比如指数选择器的下拉）把自己的 Esc 处理挂在 document 上
+    // 页面里的浮层（比如指数选择器的下拉）把自己的 Esc 处理挂在 document 上，而且比侧栏先挂上：
+    // 侧栏要是只在冒泡阶段处理，就算它先喊停也拦不住这个先注册的监听器
     const pageEsc = jest.fn();
     document.addEventListener('keydown', pageEsc);
     try {
+      await openDrawer();
       await act(async () => {
         closeButton()?.dispatchEvent(
           new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
@@ -313,6 +351,20 @@ describe('投研外壳的侧栏', () => {
     expect(closeButton()).toBeNull();
     expect(stage()?.hasAttribute('inert')).toBe(false);
     expect(document.activeElement).toBe(toggle());
+  });
+
+  it('侧栏开着、焦点在菜单项上时窗口变宽：菜单项还在，焦点不挪走', async () => {
+    await openDrawer();
+    const link = links()[1];
+    await act(async () => {
+      link.focus();
+    });
+
+    await mount(false);
+
+    expect(closeButton()).toBeNull();
+    expect(links()[1]).toBe(link);
+    expect(document.activeElement).toBe(link);
   });
 
   it('宽屏时焦点在菜单项上、窗口变窄：链接还是原来那个节点，焦点不丢', async () => {

@@ -135,11 +135,30 @@ describe('toIndexTopHoldings', () => {
     expect(toIndexTopHoldings(rows, '000905.SH')).toBeNull();
   });
 
-  it('十条权重各自四舍五入后合计略高于 100%（不超过十个半个末位）仍然接受', () => {
-    // 前十已经占满整只指数：十条各写 10.005，相加 100.05
-    const full = CSI_ROWS.map((row) => ({ ...row, weight_pct: 10.005, precise_weight: 10.005 }));
+  it('十条两位小数的权重相加正好是 100.05%（在舍入容差里）仍然接受，不被小数运算的误差误拒', () => {
+    // 十进制相加是 100.05，二进制浮点相加会得到 100.05000000000001
+    const weights = [25.43, 14.53, 13.29, 12.42, 11.15, 8.19, 7.32, 4.35, 2.25, 1.12];
+    const full = CSI_ROWS.map((row, index) => ({
+      ...row,
+      weight_pct: weights[index],
+      precise_weight: undefined,
+    }));
 
+    expect(weights.reduce((sum, weight) => sum + weight, 0)).toBeGreaterThan(100.05);
     expect(toIndexTopHoldings(full, '000905.SH')?.top10Sum).toBe(100.05);
+  });
+
+  it('画在标签上的公布权重合计超过 100% 时也当作没有数据，哪怕未取整的权重合计没超', () => {
+    // 标签会各写 11%，合计却写 90%：两个口径都要查
+    const shown = CSI_ROWS.map((row) => ({ ...row, weight_pct: 11, precise_weight: 9 }));
+
+    expect(toIndexTopHoldings(shown, '000905.SH')).toBeNull();
+  });
+
+  it('十条完整的主来源之外又多出一行同日异源的，整份当作没有数据', () => {
+    const mixed: IndexTopHoldingRow = { ...CSI_ROWS[0], holding_rank: 11, source: 'cnindex' };
+
+    expect(toIndexTopHoldings([...CSI_ROWS, mixed], '000905.SH')).toBeNull();
   });
 });
 

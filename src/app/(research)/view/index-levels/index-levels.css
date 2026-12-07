@@ -1311,20 +1311,16 @@
 .index-levels .holdings-ring .slice {
   cursor: pointer;
   outline: none;
+  /* 扇区之间的缝是每个扇区自己两侧各让出来的一条，透出面板底色；平时不描边 */
+  stroke: none;
   transition: opacity var(--motion-duration-micro) var(--motion-ease-out);
 }
-/* 键盘聚焦：深色描边画在填充的下面，露在扇区外侧，不吃掉扇区自己的颜色 */
+/* 键盘聚焦：深色描边画在填充的下面，宽度由组件按这条缝给定，
+   露出来的正好是它自己让出的那半个缝，不吃掉自己的颜色，也压不到隔壁 */
 .index-levels .holdings-ring .slice:focus-visible {
   stroke: #30334b;
-  stroke-width: 2;
   stroke-linejoin: round;
   paint-order: stroke;
-}
-/* 扇区之间的留白：每块垫在各自扇区的下面、大一圈，颜色是面板底色。
-   留白只占自己的地方，不伸进隔壁，再窄的扇区也不会被邻居的留白盖住 */
-.index-levels .holdings-ring .slice-base {
-  fill: #f8fafc;
-  pointer-events: none;
 }
 .index-levels .holdings-callout {
   pointer-events: none;

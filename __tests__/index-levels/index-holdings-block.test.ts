@@ -41,9 +41,19 @@ function pointerTo(node: Element | null, type: 'over' | 'out') {
   );
 }
 
-/** 图这么宽时，键盘聚焦第一个扇区的提示卡该停的位置：扇区中心往右 16px，上下收在图内（测试里图高 420）。 */
-function restingTipTransform(width: number): string {
-  const [x, y] = layoutHoldingsRing(toHoldingsSlices(HOLDINGS), width).segments[0].anchor;
+/**
+ * 图这么宽时，键盘聚焦第一个扇区的提示卡该停的位置：扇区中心往右 16px，上下收在图内（测试里图高 420）。
+ * 图在页面上的外框默认和视口框一样大；比视口框窄时（320px 的手机屏）浏览器会等比缩小、居中留白，照这个规则算。
+ */
+function restingTipTransform(
+  width: number,
+  frame: { width: number; height: number } = { width, height: 420 }
+): string {
+  const layout = layoutHoldingsRing(toHoldingsSlices(HOLDINGS), width);
+  const [anchorX, anchorY] = layout.segments[0].anchor;
+  const scale = Math.min(frame.width / layout.width, frame.height / layout.height);
+  const x = (frame.width - layout.width * scale) / 2 + anchorX * scale;
+  const y = (frame.height - layout.height * scale) / 2 + anchorY * scale;
   return `translate3d(${x + 16}px, ${Math.min(Math.max(8, y), 420 - 8)}px, 0)`;
 }
 
@@ -290,12 +300,43 @@ describe('前十大持仓区块', () => {
     await settle('000905.SH');
     expect(block()).toBeNull();
 
-    // 中证500 的首次读取失败了：焦点在哪就还在哪，不被拽到重试按钮上
-    const elsewhere = await focusElsewhere();
+    // 中证500 的首次读取失败了。这时候焦点是空的（上一个按钮卸载时丢的）：
+    // 只要把焦点拉到新的「重新加载」上，就说明 A 的重试标记漏给了 B
+    expect(document.activeElement).toBe(document.body);
     await failFirstLoadOfB(new Error('B failed'));
     expect(block()?.textContent).toContain('持仓暂时无法读取');
-    expect(document.activeElement).toBe(elsewhere);
-    elsewhere.remove();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('A 的重试没返回时切到 B、再快速切回 A：A 新的一轮读取是首次读取，不占位，失败了也不抢焦点', async () => {
+    mockedFetch.mockRejectedValueOnce(new Error('first'));
+    await settle('399989.SZ');
+    // 中证医疗的重试停在半路，一直到这个用例结束都不返回
+    holdNextLoad();
+    await clickRetry();
+    expect(block()?.textContent).toContain('正在读取持仓');
+
+    // 切到中证500，它的首次读取也停在半路
+    holdNextLoad();
+    await settle('000905.SH');
+    expect(block()).toBeNull();
+
+    // 又切回中证医疗：阶段一直停在读取中，上一次的重试标记还在。新一轮是首次读取，不该出现读取指示
+    const failReloadOfA = holdNextLoad();
+    await settle('399989.SZ');
+    expect(block()).toBeNull();
+
+    // 这一轮失败了：不抢焦点
+    expect(document.activeElement).toBe(document.body);
+    await failReloadOfA(new Error('A again'));
+    expect(block()?.textContent).toContain('持仓暂时无法读取');
+    expect(document.activeElement).toBe(document.body);
+
+    // 用户自己按了「重新加载」又失败：焦点照常交还给新按钮
+    const failRetry = holdNextLoad();
+    await clickRetry();
+    await failRetry(new Error('A third'));
+    expect(document.activeElement).toBe(container.querySelector('.chart-retry'));
   });
 
   it('悬停某个扇区：其余扇区、引导线、外侧文字、图例退后，对应的一行点亮，并出现提示卡', async () => {
@@ -434,6 +475,105 @@ describe('前十大持仓区块', () => {
     const after = restingTipTransform(360);
     expect(after).not.toBe(before);
     expect(tip()?.style.transform).toBe(after);
+  });
+
+  it('图比它的视口框还窄时（320px 的手机屏，图 202px）：浏览器把图等比缩小、上下留白，提示卡仍然对准扇区', async () => {
+    // 视口框最小 260 宽、高 300；图只有 202px 宽，所以图缩到 202×233、上下各留 33.5px
+    jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(202);
+    jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const width = this.tagName.toLowerCase() === 'svg' ? 202 : 640;
+      const height = this.tagName.toLowerCase() === 'svg' ? 300 : 420;
+      return { x: 0, y: 0, left: 0, top: 0, right: width, bottom: height, width, height, toJSON: () => ({}) };
+    });
+
+    await settle();
+    const slice = container.querySelector<SVGPathElement>('.slice[data-key="1"]');
+    act(() => {
+      slice?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    });
+
+    const expected = restingTipTransform(202, { width: 202, height: 300 });
+    // 留白的那 33.5px 算进去了：位置比「只按宽度比例乘」要靠下
+    expect(expected).not.toBe(restingTipTransform(202));
+    expect(tip()?.style.transform).toBe(expected);
+    const top = Number(/,\s*(-?[\d.]+)px/.exec(expected)?.[1]);
+    expect(top).toBeGreaterThan(33);
+  });
+
+  it('提示卡收起之后图变窄了：马上把位置清掉，不等淡出，看不见的卡片不撑宽页面', async () => {
+    jest.useFakeTimers();
+    try {
+      await settle();
+      const slice = container.querySelector<SVGPathElement>('.slice[data-key="2"]');
+      act(() => {
+        slice?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      });
+      act(() => {
+        slice?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      });
+      expect(tip()?.style.transform).not.toBe('');
+
+      // 淡出还没结束，用户把窗口缩窄了
+      jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(320);
+      await act(async () => {
+        jest.advanceTimersByTime(20);
+        notifyResize();
+      });
+
+      expect(tip()?.style.transform).toBe('');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('系统关了动效时提示卡收起：淡出是瞬间的，位置也马上清掉', async () => {
+    jest.useFakeTimers();
+    // 测试环境本来没有 matchMedia：临时装一个，报告「用户关掉了动效」
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: () => ({ matches: true }) as unknown as MediaQueryList,
+    });
+    try {
+      await settle();
+      const slice = container.querySelector<SVGPathElement>('.slice[data-key="2"]');
+      act(() => {
+        slice?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      });
+      act(() => {
+        slice?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      });
+
+      expect(tip()?.style.transform).toBe('');
+    } finally {
+      Reflect.deleteProperty(window, 'matchMedia');
+      jest.useRealTimers();
+    }
+  });
+
+  it('浏览器没有尺寸观察（旧内核）：窗口大小变了也重量一次，排布跟着变', async () => {
+    // 整块内容 1176px、图 800px 时是三栏
+    let bodyWidth = 1176;
+    jest
+      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains('holdings-body') ? bodyWidth : 800;
+      });
+    jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const width = this.tagName.toLowerCase() === 'span' ? 56 : 800;
+      return { x: 0, y: 0, left: 0, top: 0, right: width, bottom: 420, width, height: 420, toJSON: () => ({}) };
+    });
+    global.ResizeObserver = undefined as unknown as typeof ResizeObserver;
+    await settle();
+    expect(body()?.dataset.layout).toBe('three');
+
+    // 窗口缩窄：没有尺寸观察来叫，改由窗口的 resize 事件触发重量
+    bodyWidth = 700;
+    await act(async () => {
+      window.dispatchEvent(new Event('resize'));
+    });
+
+    expect(body()?.dataset.layout).toBe('stacked');
   });
 
   it('键盘聚焦一个扇区时去悬停图例的另一行：高亮换到那一行，提示卡收起，不说两只股票', async () => {

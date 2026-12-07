@@ -73,8 +73,14 @@ export interface IndexTopHoldingRow {
 const HOLDING_COUNT = 10;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const SOURCES: readonly IndexHoldingsSource[] = ['csindex', 'cnindex'];
-/** 十条权重各自保留两位小数，相加最多比真实值多出十个「半个末位」；再多就是数据写坏了 */
+/**
+ * 合计的容差：十条权重各自保留两位小数，相加最多比真实值多出十个「半个末位」，也就是 0.05。
+ * 公布的权重按整数（百分之一的百分点）加，这个数就是 5；未取整的权重是小数，用 0.05 来比
+ */
 const TOTAL_SLACK = HOLDING_COUNT * 0.005;
+const TOTAL_SLACK_HUNDREDTHS = HOLDING_COUNT / 2;
+/** 小数相加的误差：容差正好卡在边界上的合法快照（合计 100.05%）不能被这点误差误拒 */
+const FLOAT_EPSILON = 1e-9;
 
 /** 交易所简称里用来对齐的空格（如「五 粮 液」）和首尾空白都不带到界面上。 */
 export function tidySecurityName(name: string): string {
@@ -128,16 +134,19 @@ export function toIndexTopHoldings(
 
   const byRank = new Map<number, IndexHolding>();
   let total = 0;
+  // 画在标签上的十个公布权重，按整数加
+  let shownHundredths = 0;
   for (const row of rows) {
     if (String(row.as_of_date ?? '').slice(0, 10) !== asOf) continue;
-    // 一只指数只有一个来源，同一天混进别家来源的行是写坏了
-    if (readSource(row.source) !== source) continue;
+    // 一只指数只有一个来源。同一天混进别家来源的行，这份快照就是写坏了
+    if (readSource(row.source) !== source) return null;
     const weight = readWeight(row.weight_pct);
     const rank = readRank(row.holding_rank);
     const code = readText(row.security_code);
     const name = tidySecurityName(readText(row.security_name));
     if (weight == null || rank == null || !code || !name || byRank.has(rank)) continue;
     byRank.set(rank, { rank, code, name, weight, industry: readText(row.industry_name) });
+    shownHundredths += Math.round(weight * 100);
     // 中证另外给了未取整的权重，相加才对得上官网的合计；国证只有两位小数。
     // 未取整的权重超出 (0, 100] 说明这一列写坏了，合计退回用公布的权重
     const precise = readWeight(row.precise_weight);
@@ -151,7 +160,9 @@ export function toIndexTopHoldings(
     items.push(item);
   }
   // 前十合计不可能超过整只指数。逐行看都合规、加起来却超过 100% 的快照不能画：
-  // 标签各写各的权重，扇区却会被拉平铺满一整圈，读出来是错的
-  if (total > 100 + TOTAL_SLACK) return null;
+  // 标签各写各的权重，扇区却会被拉平铺满一整圈，读出来是错的。
+  // 画在图上的是公布的权重，写「前十合计」的是未取整的权重，两个都要查
+  if (shownHundredths > 10000 + TOTAL_SLACK_HUNDREDTHS) return null;
+  if (total > 100 + TOTAL_SLACK + FLOAT_EPSILON) return null;
   return { indexCode, source, asOf, top10Sum: round2(total), items };
 }
