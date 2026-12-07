@@ -1,0 +1,28 @@
+src/lib/index-levels/holdings-ring.ts
+  s_07ef7e0e450822::t_20af2b98695e7c 281-284,286-287
+__tests__/index-levels/index-holdings-block.test.ts
+  s_07ef7e0e450822::t_4a74c0182e674f 503-531
+__tests__/index-levels/holdings-ring.test.ts
+  s_07ef7e0e450822::t_b91f6026c8f6c4 160-168
+  s_07ef7e0e450822::t_6b815e3a73eb59 73-76
+  s_07ef7e0e450822::t_7a2c20b9e52db4 152
+  s_07ef7e0e450822::t_3ed0edde221b0f 192-218
+src/components/index-levels/index-holdings-block.tsx
+  s_07ef7e0e450822::t_3588af2ecb2b9d 81,83-86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "42d6f2eaa22a79e0d8e407126587dae6b11e4740",
+  "prompts": {},
+  "sessions": {
+    "s_07ef7e0e450822": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "8237ba10-dc1a-4a63-a142-8b214ec60119",
+        "model": "grok-4.7"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
