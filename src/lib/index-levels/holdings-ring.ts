@@ -278,10 +278,13 @@ function ringSlicePath(
   const [x1, y1] = pointAt(geom, outer, slice.end - outerTilt);
   const [x2, y2] = pointAt(geom, inner, slice.end - innerTilt);
   const [x3, y3] = pointAt(geom, inner, slice.start + innerTilt);
-  const large = slice.end - outerTilt - (slice.start + outerTilt) > Math.PI ? 1 : 0;
+  // 内沿半径更小，同样宽的缝让掉的角度更大。半圈附近外弧还跨过半圈、内弧已经不到，
+  // 两条弧必须各自判断；共用一个标志时，内弧会按大弧反方向绕过圆心。
+  const outerLarge = slice.end - slice.start - 2 * outerTilt > Math.PI ? 1 : 0;
+  const innerLarge = slice.end - slice.start - 2 * innerTilt > Math.PI ? 1 : 0;
   return (
-    `M${fixed(x0)} ${fixed(y0)}A${fixed(outer)} ${fixed(outer)} 0 ${large} 1 ${fixed(x1)} ${fixed(y1)}` +
-    `L${fixed(x2)} ${fixed(y2)}A${fixed(inner)} ${fixed(inner)} 0 ${large} 0 ${fixed(x3)} ${fixed(y3)}Z`
+    `M${fixed(x0)} ${fixed(y0)}A${fixed(outer)} ${fixed(outer)} 0 ${outerLarge} 1 ${fixed(x1)} ${fixed(y1)}` +
+    `L${fixed(x2)} ${fixed(y2)}A${fixed(inner)} ${fixed(inner)} 0 ${innerLarge} 0 ${fixed(x3)} ${fixed(y3)}Z`
   );
 }
 

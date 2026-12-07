@@ -70,9 +70,10 @@ function sliceCorners(path: string): [Point, Point, Point, Point] {
   return [point(0, 1), point(7, 8), point(9, 10), point(16, 17)];
 }
 
-/** 外弧那段用不用「大弧」画（跨过半圈才用）。 */
-function outerArcIsLarge(path: string): boolean {
-  return Number((path.match(/-?[\d.]+/g) ?? [])[5]) === 1;
+/** 外弧、内弧各自用不用「大弧」画（自己扫过的角度跨过半圈才用）。 */
+function arcIsLarge(path: string): { outer: boolean; inner: boolean } {
+  const numbers = path.match(/-?[\d.]+/g) ?? [];
+  return { outer: Number(numbers[5]) === 1, inner: Number(numbers[14]) === 1 };
 }
 
 /** 以圆心为原点，把一点换成「从 12 点起、顺时针为正」的角度。 */
@@ -148,7 +149,7 @@ describe('前十大持仓的扇区', () => {
     layout.segments.forEach((segment, index) => {
       const pad = segment.gap / 2;
       const [outerStart, outerEnd, innerEnd, innerStart] = sliceCorners(segment.path);
-      const { start, end } = outerSpan(layout, segment.path);
+      const { start, end, sweep } = outerSpan(layout, segment.path);
       // 两侧各让出半个缝之后原来的位置：起点和前一段原来的终点相接
       const gridStart = start - Math.asin(pad / radius);
       const gridEnd = end + Math.asin(pad / radius);
@@ -156,7 +157,15 @@ describe('前十大持仓的扇区', () => {
       else expectSameAngle(gridStart, previousGridEnd);
       const gridSweep = (gridEnd - gridStart + FULL_TURN) % FULL_TURN;
       expect(gridSweep).toBeCloseTo((segment.slice.weight / total) * FULL_TURN, 3);
-      expect(outerArcIsLarge(segment.path)).toBe(gridSweep > Math.PI);
+      const innerSweep =
+        (angleAt(layout.center, innerEnd[0], innerEnd[1]) -
+          angleAt(layout.center, innerStart[0], innerStart[1]) +
+          FULL_TURN) %
+        FULL_TURN;
+      const flags = arcIsLarge(segment.path);
+      // 对的是画出来的那一段，不是让缝之前的角度：半圈附近让缝之后可能已经不到半圈
+      expect(flags.outer).toBe(sweep > Math.PI);
+      expect(flags.inner).toBe(innerSweep > Math.PI);
 
       // 和前一段之间的缝：外沿、内沿一样宽，等于两段各让出的半个缝相加
       const outerSeam = (start - previousOuterEnd + FULL_TURN) % FULL_TURN;
@@ -179,6 +188,33 @@ describe('前十大持仓的扇区', () => {
     expect(covered).toBeCloseTo(FULL_TURN, 2);
     expect(Math.abs(previousGridEnd - FULL_TURN)).toBeLessThan(1e-3);
   });
+
+  it.each([
+    ['外弧仍跨过半圈、内弧已经不到', 50.3, true, false],
+    ['让缝之后外弧也不再跨过半圈', 50.1, false, false],
+  ])(
+    '「其他」占一半出头（%s）时，内外弧各自按自己扫过的角度决定大弧',
+    (_label, otherWeight, outerLarge, innerLarge) => {
+      const share = (100 - otherWeight) / 10;
+      const layout = layoutHoldingsRing(
+        toHoldingsSlices(topHoldings(Array(10).fill(share), 100 - otherWeight)),
+        640
+      );
+      const other = layout.segments.find((segment) => segment.slice.key === HOLDINGS_OTHER_KEY);
+      expect(other).toBeDefined();
+      const flags = arcIsLarge(other?.path ?? '');
+      expect(flags.outer).toBe(outerLarge);
+      expect(flags.inner).toBe(innerLarge);
+      const [, , innerEnd, innerStart] = sliceCorners(other?.path ?? '');
+      const innerSweep =
+        (angleAt(layout.center, innerEnd[0], innerEnd[1]) -
+          angleAt(layout.center, innerStart[0], innerStart[1]) +
+          FULL_TURN) %
+        FULL_TURN;
+      expect(flags.outer).toBe(outerSpan(layout, other?.path ?? '').sweep > Math.PI);
+      expect(flags.inner).toBe(innerSweep > Math.PI);
+    }
+  );
 
   it('窄扇区之间的缝跟着收窄，每一段自己至少留得下六成的弧长', () => {
     const slices = toHoldingsSlices(topHoldings(DIFFUSE_WEIGHTS));

@@ -78,11 +78,12 @@ export function IndexHoldingsBlock({ code }: { code: string }) {
   // 首次读取不占位（没有持仓的指数不必先闪一下读取指示），手动重试时才显示。
   // 记下是给哪只指数按的重试：等待时切到别的指数，读取指示不会带到新指数的首次读取上
   const [retryCode, setRetryCode] = useState<string | null>(null);
-  const retryOwnerRef = useRef(code);
+  const [retryOwner, setRetryOwner] = useState(code);
   // 换了指数就把上一只的重试标记清掉。上一只的重试还没返回时切走、再快速切回来，
-  // 这一轮是新的首次读取，不该被当成那次重试（占位，失败了还抢焦点）
-  if (retryOwnerRef.current !== code) {
-    retryOwnerRef.current = code;
+  // 这一轮是新的首次读取，不该被当成那次重试（占位，失败了还抢焦点）。
+  // 用状态记住上一只：渲染被打断丢掉的那一轮改不到状态，不会把这次清理跳过
+  if (retryOwner !== code) {
+    setRetryOwner(code);
     if (retryCode !== null) setRetryCode(null);
   }
   useEffect(() => {

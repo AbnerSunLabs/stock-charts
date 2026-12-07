@@ -500,6 +500,35 @@ describe('前十大持仓区块', () => {
     expect(top).toBeGreaterThan(33);
   });
 
+  it('悬停还在、图被缩窄时，提示卡收进新的右边界，不会停在缩窄前的坐标上', async () => {
+    await settle();
+    const slice = container.querySelector<SVGPathElement>('.slice[data-key="1"]');
+    act(() => {
+      slice?.dispatchEvent(
+        new MouseEvent('pointerover', {
+          bubbles: true,
+          clientX: 600,
+          clientY: 200,
+          relatedTarget: document.body,
+        })
+      );
+    });
+    expect(tip()?.dataset.show).toBe('true');
+    const before = Number(/translate3d\(([-\d.]+)px/.exec(tip()?.style.transform ?? '')?.[1]);
+    expect(before).toBeGreaterThan(300);
+
+    jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(320);
+    await act(async () => {
+      notifyResize();
+    });
+
+    expect(tip()?.dataset.show).toBe('true');
+    const left = Number(/translate3d\(([-\d.]+)px/.exec(tip()?.style.transform ?? '')?.[1]);
+    const rightEdge = Math.max(8, 320 - (tip()?.offsetWidth ?? 0) - 8);
+    expect(left).toBeLessThanOrEqual(rightEdge + 0.01);
+    expect(left).toBeGreaterThanOrEqual(8);
+  });
+
   it('提示卡收起之后图变窄了：马上把位置清掉，不等淡出，看不见的卡片不撑宽页面', async () => {
     jest.useFakeTimers();
     try {
