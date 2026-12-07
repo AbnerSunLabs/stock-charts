@@ -135,7 +135,7 @@ describe('投研外壳的侧栏', () => {
     expect(rail()?.classList.contains('is-mobile-open')).toBe(false);
   });
 
-  it('窄屏点开后：侧栏盖在内容上、带遮罩和关闭按钮，按对话框对待，被盖住的内容对读屏隐藏', async () => {
+  it('窄屏点开后：侧栏盖在内容上、带遮罩和关闭按钮，按对话框对待，被盖住的内容对读屏隐藏、拿不到焦点', async () => {
     await openDrawer();
 
     expect(rail()?.className).toBe('research-rail is-mobile-open');
@@ -145,6 +145,8 @@ describe('投研外壳的侧栏', () => {
     expect(backdrop()?.getAttribute('aria-label')).toBe('关闭菜单');
     expect(closeButton()?.getAttribute('aria-label')).toBe('关闭菜单');
     expect(stage()?.getAttribute('aria-hidden')).toBe('true');
+    // 整块内容设为 inert：页面里的代码把焦点移到它上面也不生效（浏览器来保证，这里只核对标记）
+    expect(stage()?.hasAttribute('inert')).toBe(true);
   });
 
   it('点开后焦点移进侧栏：落在关闭按钮上，不会留在遮罩底下的折叠按钮上', async () => {
@@ -157,6 +159,8 @@ describe('投研外壳的侧栏', () => {
   it('打开期间 Tab 只在侧栏里循环，到不了被盖住的页面内容', async () => {
     await openDrawer();
     expect(document.activeElement).toBe(closeButton());
+    // 被盖住的内容整块 inert，是浏览器在挡；这里核对侧栏自己的首尾循环
+    expect(stage()?.hasAttribute('inert')).toBe(true);
 
     // 在关闭按钮上往前走一步不该被拦：顺其自然，下一步就是侧栏里的「长流首页」
     expect(await press('Tab')).toBe(false);
@@ -175,15 +179,59 @@ describe('投研外壳的侧栏', () => {
 
     await press('Escape');
 
-    expect(document.activeElement).not.toBe(container.querySelector('.index-select, .research-content *'));
+    expect(backdrop()).toBeNull();
+    expect(document.activeElement).toBe(toggle());
   });
 
-  it('点关闭按钮、点遮罩、按 Esc 都会收起，焦点回到折叠按钮', async () => {
+  it('焦点被移到侧栏外面时按 Tab：拉回侧栏里，往后走回到第一项，往前走回到最后一项', async () => {
+    await openDrawer();
+    const outside = document.createElement('button');
+    document.body.appendChild(outside);
+    try {
+      await act(async () => {
+        outside.focus();
+      });
+      expect(document.activeElement).toBe(outside);
+
+      expect(await press('Tab')).toBe(true);
+      expect(document.activeElement).toBe(closeButton());
+
+      await act(async () => {
+        outside.focus();
+      });
+      expect(await press('Tab', true)).toBe(true);
+      expect(document.activeElement).toBe(links()[2]);
+    } finally {
+      outside.remove();
+    }
+  });
+
+  it('侧栏开着时按 Esc 只关侧栏：页面里别的浮层挂在 document 上的 Esc 处理不会跟着触发', async () => {
+    await openDrawer();
+    // 页面里的浮层（比如指数选择器的下拉）把自己的 Esc 处理挂在 document 上
+    const pageEsc = jest.fn();
+    document.addEventListener('keydown', pageEsc);
+    try {
+      await act(async () => {
+        closeButton()?.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+        );
+      });
+
+      expect(backdrop()).toBeNull();
+      expect(pageEsc).not.toHaveBeenCalled();
+    } finally {
+      document.removeEventListener('keydown', pageEsc);
+    }
+  });
+
+  it('点关闭按钮、点遮罩、按 Esc 都会收起，解除对内容的隔离，焦点回到折叠按钮', async () => {
     await openDrawer();
     await click(closeButton());
     expect(backdrop()).toBeNull();
     expect(closeButton()).toBeNull();
     expect(stage()?.getAttribute('aria-hidden')).toBeNull();
+    expect(stage()?.hasAttribute('inert')).toBe(false);
     expect(document.activeElement).toBe(toggle());
 
     await click(toggle());
@@ -254,6 +302,44 @@ describe('投研外壳的侧栏', () => {
     await mount(true);
     expect(rail()?.className).toBe('research-rail');
     expect(backdrop()).toBeNull();
+  });
+
+  it('侧栏开着时窗口变宽、跨过断点：侧栏收起、解除隔离，焦点从随之卸载的关闭按钮交还给折叠按钮', async () => {
+    await openDrawer();
+    expect(document.activeElement).toBe(closeButton());
+
+    await mount(false);
+
+    expect(closeButton()).toBeNull();
+    expect(stage()?.hasAttribute('inert')).toBe(false);
+    expect(document.activeElement).toBe(toggle());
+  });
+
+  it('宽屏时焦点在菜单项上、窗口变窄：链接还是原来那个节点，焦点不丢', async () => {
+    await mount(false);
+    const link = links()[1];
+    await act(async () => {
+      link.focus();
+    });
+
+    await mount(true);
+
+    expect(links()[1]).toBe(link);
+    expect(document.activeElement).toBe(link);
+  });
+
+  it('宽屏收起侧栏时菜单项换成只带图标的写法：链接还是原来那个节点，焦点不丢', async () => {
+    await mount(false);
+    const link = links()[1];
+    await act(async () => {
+      link.focus();
+    });
+
+    await click(toggle());
+
+    expect(rail()?.className).toBe('research-rail is-collapsed');
+    expect(links()[1]).toBe(link);
+    expect(document.activeElement).toBe(link);
   });
 
   it('窄屏收起后菜单只剩图标，但三个入口都还在、各自带着给读屏用的名称', async () => {

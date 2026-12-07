@@ -18,6 +18,7 @@ import { useAsyncSeries } from '@/hooks/use-async-series';
 import { INDEX_WATCHES } from '@/lib/index-levels/catalog';
 import {
   fitsHoldingsColumns,
+  fitsHoldingsTwoColumns,
   HOLDINGS_OTHER_KEY,
   holdingsRingCalloutWidth,
   layoutHoldingsRing,
@@ -39,6 +40,8 @@ const TIP_OFFSET = 16;
 const TIP_EDGE = 8;
 const TOP_COUNT = 3;
 const LONG_NAME_LENGTH = 7;
+/** 与 --motion-duration-micro 同值：提示卡淡出用这么久，淡完再清位置 */
+const TIP_FADE_MS = 120;
 
 type Point = [number, number];
 
@@ -72,29 +75,30 @@ export function IndexHoldingsBlock({ code }: { code: string }) {
     initialValue: EMPTY_HOLDINGS,
     load: () => fetchLatestIndexTopHoldings(createBrowserSupabaseClient(), code),
   });
-  // 首次读取不占位（没有持仓的指数不必先闪一下读取指示），手动重试时才显示
-  const [pending, setPending] = useState(false);
+  // 首次读取不占位（没有持仓的指数不必先闪一下读取指示），手动重试时才显示。
+  // 记下是给哪只指数按的重试：等待时切到别的指数，读取指示不会带到新指数的首次读取上
+  const [retryCode, setRetryCode] = useState<string | null>(null);
   useEffect(() => {
-    if (phase !== 'loading') setPending(false);
+    if (phase !== 'loading') setRetryCode(null);
   }, [phase]);
   const retry = () => {
-    setPending(true);
+    setRetryCode(code);
     reload();
   };
 
   if (!supported) return null;
-  const loading = phase === 'loading' && pending;
+  const retrying = phase === 'loading' && retryCode === code;
   const failed = phase === 'error';
   const ready = phase === 'ready' && data != null;
-  if (!loading && !failed && !ready) return null;
+  if (!retrying && !failed && !ready) return null;
   const indexName = INDEX_WATCHES.find((item) => item.code === code)?.name ?? code;
   return (
     <section className="fund-block holdings-block" aria-label="前十大持仓">
-      {loading ? (
+      {retrying ? (
         <HoldingsLoading />
       ) : failed ? (
-        // 重试又是失败时，把焦点交还给新出现的「重新加载」，键盘可以接着试
-        <HoldingsError onRetry={retry} refocus={pending} />
+        // 用户按了「重新加载」又失败的，把焦点交还给新出现的按钮，键盘可以接着试
+        <HoldingsError onRetry={retry} refocus={retryCode === code} />
       ) : data ? (
         <HoldingsReady indexName={indexName} holdings={data} />
       ) : null}
@@ -122,7 +126,9 @@ function HoldingsError({
 }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (refocus) buttonRef.current?.focus();
+    // 焦点是随上一个按钮卸载丢掉的才交还。等待期间用户把焦点挪去了别处
+    // （打开了菜单、切到别的控件）就不抢，否则会把焦点从盖在上面的菜单里拽出来
+    if (refocus && document.activeElement === document.body) buttonRef.current?.focus();
   }, [refocus]);
 
   return (
@@ -147,7 +153,9 @@ function HoldingsReady({
   const [focusKey, setFocusKey] = useState<string | null>(null);
   // 指针和键盘各记各的：指针移开不会抹掉仍在聚焦的扇区的提示卡；
   // 悬停图例时高亮换到那一行，提示卡跟着收起（它只跟扇区走），免得高亮和提示卡说的不是同一只
-  const tipKey = hover ? (hover.onSlice ? hover.key : null) : focusKey;
+  const hoveringSlice = hover?.onSlice === true;
+  // 悬停图例的某一行时提示卡收起（它只跟扇区走）；指针不在任何东西上时，回到仍在聚焦的扇区
+  const tipKey = hover ? (hoveringSlice ? hover.key : null) : focusKey;
   const active = hover?.key ?? focusKey;
   const clearHover = useCallback(() => setHover(null), []);
 
@@ -159,6 +167,11 @@ function HoldingsReady({
   // 宽屏下三栏（图 | 图例 | 结构观察）放得下才用三栏：图那一栏要够画外侧标签。
   // 图例一宽（名称长）就放不下，这时让位成两栏，图例折到图下方
   const threeColumns = fitsHoldingsColumns(measured.body, measured.legend, calloutWidth);
+  // 两栏（图 | 结构观察）里图那一栏也不够画外侧标签时，让图占整行，「结构观察」和图例并排在下。
+  // 三种排布都按实测宽度定、不看窗口宽度：只按窗口断点换排布的话，窗口宽 1px 跨过断点，
+  // 图反而变窄，外侧标签会突然消失；侧栏收起来多出的宽度也用不上
+  const stacked = !threeColumns && !fitsHoldingsTwoColumns(measured.body, calloutWidth);
+  const layoutMode = threeColumns ? 'three' : stacked ? 'stacked' : 'two';
   const layout = useMemo(
     () => layoutHoldingsRing(slices, measured.chart),
     [slices, measured.chart]
@@ -167,7 +180,6 @@ function HoldingsReady({
   const withCallouts = measured.chart > 0 ? layout.callouts.length > 0 : true;
   const holdingsOnly = slices.filter((slice) => slice.key !== HOLDINGS_OTHER_KEY);
   const top = holdingsOnly.slice(0, TOP_COUNT);
-  const bodyClass = `holdings-body${threeColumns ? '' : ' is-squeezed'}`;
 
   return (
     <>
@@ -183,18 +195,21 @@ function HoldingsReady({
       </div>
       <div
         ref={bodyRef}
-        className={bodyClass}
+        className="holdings-body"
+        data-layout={layoutMode}
         data-active={active ?? undefined}
         data-callouts={withCallouts ? 'true' : 'false'}
         onPointerLeave={clearHover}
       >
         <HoldingsChart
           hostRef={chartRef}
+          hostWidth={measured.chart}
           layout={layout}
           indexName={indexName}
           slices={slices}
           active={active}
           tipKey={tipKey}
+          tipByPointer={hoveringSlice}
           onHover={(key) => setHover(key == null ? null : { key, onSlice: true })}
           onFocus={setFocusKey}
         />
@@ -297,58 +312,93 @@ interface RingHandlers {
   onBlur: () => void;
 }
 
-/** 环形图和它的提示卡。提示卡跟着指针走，键盘聚焦时停在扇区中心。 */
+/**
+ * 环形图和它的提示卡。提示卡跟着指针走，键盘聚焦时停在扇区中心。
+ * 指针和键盘的位置各记各的，指针移开后提示卡回到仍在聚焦的扇区，而不是停在最后悬停的地方。
+ */
 function HoldingsChart({
   hostRef,
+  hostWidth,
   layout,
   indexName,
   slices,
   active,
   tipKey,
+  tipByPointer,
   onHover,
   onFocus,
 }: {
   hostRef: RefObject<HTMLDivElement>;
+  /** 图这一栏量到的宽度：变了就重新给提示卡定位，它不会停在旧位置把页面撑宽 */
+  hostWidth: number;
   layout: HoldingsRingLayout;
   indexName: string;
   slices: HoldingsSlice[];
   active: string | null;
   tipKey: string | null;
+  /** 现在的提示卡是指针悬停出来的（否则是键盘聚焦） */
+  tipByPointer: boolean;
   onHover: (key: string | null) => void;
   onFocus: (key: string | null) => void;
 }) {
   const tipRef = useRef<HTMLDivElement>(null);
-  const [tipPoint, setTipPoint] = useState<Point | null>(null);
-  useHoldingsTipPosition(tipRef, hostRef, tipKey, tipPoint);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [pointerPoint, setPointerPoint] = useState<Point | null>(null);
+  const [focusedKey, setFocusedKey] = useState<string | null>(null);
+  const [focusPoint, setFocusPoint] = useState<Point | null>(null);
 
-  const toLocal = (clientX: number, clientY: number): Point => {
-    const rect = hostRef.current?.getBoundingClientRect();
-    return rect ? [clientX - rect.left, clientY - rect.top] : [0, 0];
-  };
+  const toLocal = useCallback(
+    (clientX: number, clientY: number): Point => {
+      const rect = hostRef.current?.getBoundingClientRect();
+      return rect ? [clientX - rect.left, clientY - rect.top] : [0, 0];
+    },
+    [hostRef]
+  );
+  // 键盘聚焦的位置不记聚焦那一刻的像素，每次要用时按扇区在图里的位置现算：
+  // 窗口缩放、侧栏折叠后环形图变了大小，提示卡仍贴着那个扇区
+  useLayoutEffect(() => {
+    const svg = svgRef.current;
+    const anchor = focusedKey
+      ? layout.segments.find((segment) => segment.slice.key === focusedKey)?.anchor
+      : null;
+    if (!svg || !anchor) {
+      setFocusPoint(null);
+      return;
+    }
+    const box = svg.getBoundingClientRect();
+    const scale = layout.width > 0 ? box.width / layout.width : 1;
+    setFocusPoint(toLocal(box.left + anchor[0] * scale, box.top + anchor[1] * scale));
+  }, [focusedKey, hostWidth, layout, toLocal]);
+
+  const point = tipByPointer ? pointerPoint : focusPoint;
+  useHoldingsTipPosition(tipRef, hostRef, tipKey, point, hostWidth);
+
   const handlers: RingHandlers = {
     onEnter: (event, key) => {
       onHover(key);
-      setTipPoint(toLocal(event.clientX, event.clientY));
+      setPointerPoint(toLocal(event.clientX, event.clientY));
     },
-    onMove: (event) => setTipPoint(toLocal(event.clientX, event.clientY)),
-    onLeave: () => {
-      onHover(null);
-      setTipPoint(null);
-    },
-    onFocus: (event, key) => {
-      const box = event.currentTarget.getBoundingClientRect();
-      setTipPoint(toLocal(box.left + box.width / 2, box.top + box.height / 2));
+    onMove: (event) => setPointerPoint(toLocal(event.clientX, event.clientY)),
+    onLeave: () => onHover(null),
+    onFocus: (_event, key) => {
+      setFocusedKey(key);
       onFocus(key);
     },
     onBlur: () => {
+      setFocusedKey(null);
       onFocus(null);
-      setTipPoint(null);
     },
   };
   const tip = slices.find((slice) => slice.key === tipKey) ?? null;
   return (
     <div className="holdings-chart" ref={hostRef}>
-      <HoldingsRing layout={layout} indexName={indexName} active={active} handlers={handlers} />
+      <HoldingsRing
+        svgRef={svgRef}
+        layout={layout}
+        indexName={indexName}
+        active={active}
+        handlers={handlers}
+      />
       <HoldingsTip tipRef={tipRef} slice={tip} />
     </div>
   );
@@ -357,28 +407,36 @@ function HoldingsChart({
 /**
  * 提示卡贴着锚点放：靠右就翻到左侧，上下收在图内。
  * 内容换过以后尺寸才对，所以放在布局效果里量；直接写 transform，不为此再渲染一次。
+ * 收起后等淡出结束就把位置清掉：看不见的卡片带着旧坐标，窗口变窄后仍会把页面撑宽。
  */
 function useHoldingsTipPosition(
   tipRef: RefObject<HTMLDivElement>,
   hostRef: RefObject<HTMLDivElement>,
   tipKey: string | null,
-  point: Point | null
+  point: Point | null,
+  hostWidth: number
 ): void {
   useLayoutEffect(() => {
     const tip = tipRef.current;
     const host = hostRef.current;
-    if (!tip || !host || !point) return;
-    const [x, y] = point;
-    let left = x + TIP_OFFSET;
-    if (left + tip.offsetWidth > host.clientWidth - TIP_EDGE) {
-      left = x - tip.offsetWidth - TIP_OFFSET;
+    if (!tip || !host) return undefined;
+    if (!tipKey || !point) {
+      const timer = window.setTimeout(() => {
+        tip.style.transform = '';
+      }, TIP_FADE_MS);
+      return () => window.clearTimeout(timer);
     }
+    const [x, y] = point;
+    const rightEdge = Math.max(TIP_EDGE, host.clientWidth - tip.offsetWidth - TIP_EDGE);
+    let left = x + TIP_OFFSET;
+    if (left > rightEdge) left = x - tip.offsetWidth - TIP_OFFSET;
     const top = Math.min(
       Math.max(TIP_EDGE, y - tip.offsetHeight / 2),
       Math.max(TIP_EDGE, host.clientHeight - tip.offsetHeight - TIP_EDGE)
     );
     tip.style.transform = `translate3d(${Math.max(TIP_EDGE, left)}px, ${top}px, 0)`;
-  }, [tipRef, hostRef, tipKey, point]);
+    return undefined;
+  }, [tipRef, hostRef, tipKey, point, hostWidth]);
 }
 
 function HoldingsTip({
@@ -404,11 +462,13 @@ function HoldingsTip({
 }
 
 function HoldingsRing({
+  svgRef,
   layout,
   indexName,
   active,
   handlers,
 }: {
+  svgRef: RefObject<SVGSVGElement>;
   layout: HoldingsRingLayout;
   indexName: string;
   active: string | null;
@@ -418,21 +478,28 @@ function HoldingsRing({
   const titleClass = indexName.length >= LONG_NAME_LENGTH ? 'ring-title is-long' : 'ring-title';
   return (
     <svg
+      ref={svgRef}
       className="holdings-ring"
       viewBox={`0 0 ${layout.width} ${layout.height}`}
       height={layout.height}
       role="group"
       aria-label={`${indexName}前十大持仓环形图`}
     >
-      <g strokeLinejoin="round">
-        {layout.segments.map(({ slice, path, gap }) => (
+      {/* 留白垫在各自扇区的下面，先画完所有留白再画扇区：扇区永远在自己的留白之上，
+          邻居的留白压不到它，再窄的扇区鼠标也点得到 */}
+      <g className="slice-bases">
+        {layout.segments.map(({ slice, base }) => (
+          <path key={slice.key} className="slice-base" d={base} />
+        ))}
+      </g>
+      <g>
+        {layout.segments.map(({ slice, path }) => (
           <path
             key={slice.key}
             className={stateClass('slice', active, slice.key)}
             data-key={slice.key}
             d={path}
             fill={slice.color}
-            strokeWidth={gap}
             tabIndex={0}
             role="img"
             aria-label={`${slice.name} ${pctText(slice.weight)}`}

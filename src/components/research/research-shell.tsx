@@ -13,6 +13,7 @@ import { usePathname } from 'next/navigation';
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -78,9 +79,10 @@ function RailLink({
       <span className="research-rail-label">{item.label}</span>
     </Link>
   );
-  if (!collapsed) return link;
+  // 两种状态都包着名称提示，收起时才有内容：包装结构始终不变，收起或展开时链接节点不会被换掉，
+  // 焦点正停在链接上（比如窗口刚跨过断点）也不会丢
   return (
-    <Tooltip title={item.label} placement="right">
+    <Tooltip title={collapsed ? item.label : null} placement="right">
       {link}
     </Tooltip>
   );
@@ -182,8 +184,17 @@ export function ResearchShell({ children }: { children: ReactNode }) {
   const toggleRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const railRef = useRef<HTMLElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  // 这次收起之后要不要把焦点交还折叠按钮
+  const returnFocusRef = useRef(false);
   const expanded = narrow ? mobileOpen : !collapsed;
   const drawer = narrow && mobileOpen;
+
+  // 最新的窗口宽度，供侧栏收起的收尾逻辑对照：布局效果先于普通副作用的清理执行
+  const narrowNowRef = useRef(narrow);
+  useLayoutEffect(() => {
+    narrowNowRef.current = narrow;
+  });
 
   useEffect(() => {
     setMounted(true);
@@ -206,21 +217,43 @@ export function ResearchShell({ children }: { children: ReactNode }) {
 
   // 侧栏收起后，焦点交还给折叠按钮，不停留在只剩图标的菜单里
   const closeDrawer = useCallback(() => {
+    returnFocusRef.current = true;
     setMobileOpen(false);
-    toggleRef.current?.focus();
   }, []);
 
-  // 盖在内容上的侧栏：打开时焦点移进侧栏；Tab 只在侧栏里循环；Esc 关闭
+  // 盖在内容上的侧栏是一个对话框：
+  // - 被盖住的内容整块设为 inert，点不到、也拿不到焦点，页面里的代码把焦点移过去也不生效；
+  // - 打开时焦点移进侧栏，Tab 只在侧栏里循环；
+  // - Esc 只由它处理（在捕获阶段拦下），页面里别的浮层不会跟着一起关。
   useEffect(() => {
     if (!drawer) return undefined;
+    const rail = railRef.current;
+    const stage = stageRef.current;
+    // 折叠按钮常驻在页面上，收起后它还是同一个节点
+    const toggle = toggleRef.current;
+    stage?.setAttribute('inert', '');
     closeRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeDrawer();
-      else if (event.key === 'Tab' && railRef.current) trapTabKey(railRef.current, event);
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        closeDrawer();
+      } else if (event.key === 'Tab' && rail) {
+        trapTabKey(rail, event);
+      }
     };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [drawer, closeDrawer]);
+    document.addEventListener('keydown', onKey, true);
+    return () => {
+      document.removeEventListener('keydown', onKey, true);
+      // 先解除隔离，再把焦点交还折叠按钮：隔离没解除时它拿不到焦点
+      stage?.removeAttribute('inert');
+      // 关闭按钮随收起卸载，焦点会丢：这次是用户自己关的，或者窗口刚跨过断点，都交还给折叠按钮。
+      // 路由变化引起的收起不抢焦点
+      const crossedBreakpoint = narrowNowRef.current !== narrow;
+      if (returnFocusRef.current || crossedBreakpoint) toggle?.focus();
+      returnFocusRef.current = false;
+    };
+  }, [drawer, closeDrawer, narrow]);
 
   // 窄屏只看是否点开（收起的样子由样式兜底），宽屏只看手动折叠；两套标记互不混用
   const railClass = narrow
@@ -255,7 +288,7 @@ export function ResearchShell({ children }: { children: ReactNode }) {
         railRef={railRef}
         closeRef={closeRef}
       />
-      <div className="research-stage" aria-hidden={drawer ? true : undefined}>
+      <div ref={stageRef} className="research-stage" aria-hidden={drawer ? true : undefined}>
         <div className="research-head">
           <button
             ref={toggleRef}

@@ -25,6 +25,8 @@ export const HOLDINGS_RING_CALLOUT_WIDTH = 560;
 /** 三栏排布（图 | 图例 | 结构观察）里，图以外固定要占掉的宽度 */
 export const HOLDINGS_COLUMN_GAP = 48;
 export const HOLDINGS_CARD_WIDTH = 354;
+/** 两栏排布（图 | 结构观察）里，「结构观察」的宽度和它前面的间距 */
+export const HOLDINGS_TWO_COLUMN_REST = 340 + 32;
 /** 图例一栏里色块加上它和名称之间的间距 */
 export const HOLDINGS_LEGEND_CHROME = 24;
 
@@ -42,9 +44,17 @@ export interface HoldingsSlice {
 
 export interface HoldingsRingSegment {
   slice: HoldingsSlice;
+  /** 扇区本身，画在留白之上 */
   path: string;
-  /** 扇区之间留白的宽度。窄扇区收窄，免得被留白吃掉 */
+  /**
+   * 垫在扇区下面的留白，比扇区大一圈。留白只占自己的地方、不伸进隔壁，
+   * 再窄的扇区也不会被邻居的留白盖住，鼠标点得到
+   */
+  base: string;
+  /** 留白的宽度（一圈各占一半）。窄扇区收窄，免得被留白吃掉 */
   gap: number;
+  /** 扇区正中间的一点（图内坐标）：键盘聚焦时提示卡停在这里 */
+  anchor: Point;
 }
 
 export interface HoldingsCallout {
@@ -153,6 +163,15 @@ export function fitsHoldingsColumns(
   return bodyWidth - HOLDINGS_COLUMN_GAP * 2 - HOLDINGS_CARD_WIDTH - legend >= calloutWidth;
 }
 
+/**
+ * 两栏（图 | 结构观察）放得下外侧标签吗：放不下就让图占整行，「结构观察」和图例并排在下，
+ * 不要让外侧标签因为窗口宽了 1px 反而消失。和三栏一样按实测宽度算；
+ * 还没量到宽度时按放得下处理，和样式的默认排布（两栏）一致。
+ */
+export function fitsHoldingsTwoColumns(bodyWidth: number, calloutWidth: number): boolean {
+  return bodyWidth <= 0 || bodyWidth - HOLDINGS_TWO_COLUMN_REST >= calloutWidth;
+}
+
 /** 十只持仓各一色，其余成分股归成一段灰色「其他」；前十已经占满时没有「其他」。 */
 export function toHoldingsSlices(holdings: IndexTopHoldings): HoldingsSlice[] {
   const items = holdings.items.map((item, index) => ({
@@ -223,20 +242,34 @@ function toArcSlices(slices: readonly HoldingsSlice[]): ArcSlice[] {
 }
 
 function toRingSegment(slice: ArcSlice, geom: RingGeometry): HoldingsRingSegment {
-  const [x0, y0] = pointAt(geom, geom.radius, slice.start);
-  const [x1, y1] = pointAt(geom, geom.radius, slice.end);
-  const [x2, y2] = pointAt(geom, geom.inner, slice.end);
-  const [x3, y3] = pointAt(geom, geom.inner, slice.start);
-  const large = slice.end - slice.start > Math.PI ? 1 : 0;
   const arc = ((slice.end - slice.start) / FULL_TURN) * Math.PI * (geom.radius + geom.inner);
   const ideal = arc >= 28 ? 2.5 : arc >= 10 ? 1.2 : 0.5;
+  const gap = Math.min(ideal, arc * 0.4);
   return {
     slice,
-    path:
-      `M${fixed(x0)} ${fixed(y0)}A${geom.radius} ${geom.radius} 0 ${large} 1 ${fixed(x1)} ${fixed(y1)}` +
-      `L${fixed(x2)} ${fixed(y2)}A${geom.inner} ${geom.inner} 0 ${large} 0 ${fixed(x3)} ${fixed(y3)}Z`,
-    gap: Math.min(ideal, arc * 0.4),
+    path: ringSlicePath(slice, geom, geom.radius, geom.inner),
+    base: ringSlicePath(slice, geom, geom.radius + gap / 2, geom.inner - gap / 2),
+    gap,
+    anchor: pointAt(geom, (geom.radius + geom.inner) / 2, slice.mid),
   };
+}
+
+/** 以 inner 到 outer 为内外半径画一个扇区：外弧、一条径向边、内弧、另一条径向边。 */
+function ringSlicePath(
+  slice: ArcSlice,
+  geom: Pick<RingGeometry, 'cx' | 'cy'>,
+  outer: number,
+  inner: number
+): string {
+  const [x0, y0] = pointAt(geom, outer, slice.start);
+  const [x1, y1] = pointAt(geom, outer, slice.end);
+  const [x2, y2] = pointAt(geom, inner, slice.end);
+  const [x3, y3] = pointAt(geom, inner, slice.start);
+  const large = slice.end - slice.start > Math.PI ? 1 : 0;
+  return (
+    `M${fixed(x0)} ${fixed(y0)}A${fixed(outer)} ${fixed(outer)} 0 ${large} 1 ${fixed(x1)} ${fixed(y1)}` +
+    `L${fixed(x2)} ${fixed(y2)}A${fixed(inner)} ${fixed(inner)} 0 ${large} 0 ${fixed(x3)} ${fixed(y3)}Z`
+  );
 }
 
 interface AnchoredSlice extends ArcSlice {
@@ -277,15 +310,21 @@ function layoutSide(
   // 标签多到按正常间距放不下时，间距收到「刚好放得下」，上下边界始终成立
   const slot = Math.min(ideal, (bottom - LABEL_TOP) / (count - 1));
   const rows = spreadRows(list.map((slice) => slice.anchorY), slot, LABEL_TOP, bottom);
-  // 被往上挪的（实际高度高于出发点）走内侧的几圈
-  const pushedUp = rows.map((y, index) => y < list[index].anchorY - 0.5);
-  const upCount = pushedUp.filter(Boolean).length;
+  // 被往上挪的（标签落在出发点上方）走内侧的几圈。
+  // 起止角换算到同一半径上比：标签所在位置的余弦比扇区自己的大，就是往上走。
+  // 不能拿「圆环外 10px 处的出发点高度」直接和标签行比：两处半径不同，
+  // 靠近顶部的标签会被判反，弧线的圈数分错，引导线交叉
+  const raised = rows.map((y, index) => {
+    const cosine = clamp((geom.cy - y) / box.labelRadius, -1, 1);
+    return cosine > Math.cos(list[index].mid);
+  });
+  const upCount = raised.filter(Boolean).length;
   return list.map((slice, index) => {
     const cosine = clamp((geom.cy - rows[index]) / box.labelRadius, -1, 1);
     const phi = dir > 0 ? Math.acos(cosine) : FULL_TURN - Math.acos(cosine);
-    const above = pushedUp.slice(0, index).filter(Boolean).length;
+    const above = raised.slice(0, index).filter(Boolean).length;
     const below = index - above;
-    const ring = pushedUp[index]
+    const ring = raised[index]
       ? geom.radius + LEADER_BASE_GAP + LEADER_STEP * above
       : geom.radius + LEADER_BASE_GAP + LEADER_STEP * (upCount + (count - upCount - 1 - below));
     const [sx, sy] = pointAt(geom, geom.radius, slice.mid);

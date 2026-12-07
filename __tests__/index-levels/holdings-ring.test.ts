@@ -1,5 +1,6 @@
 import {
   fitsHoldingsColumns,
+  fitsHoldingsTwoColumns,
   HOLDINGS_CARD_WIDTH,
   HOLDINGS_COLUMN_GAP,
   HOLDINGS_LEGEND_CHROME,
@@ -8,11 +9,13 @@ import {
   HOLDINGS_OTHER_LEADER_COLOR,
   HOLDINGS_RING_CALLOUT_WIDTH,
   HOLDINGS_SLICE_COLORS,
+  HOLDINGS_TWO_COLUMN_REST,
   holdingsRingCalloutWidth,
   layoutHoldingsRing,
   toHoldingsSlices,
 } from '@/lib/index-levels/holdings-ring';
 import type { IndexTopHoldings } from '@/lib/market/index-top-holdings';
+import { SAMPLE_HOLDINGS } from './holdings-samples';
 
 const FULL_TURN = Math.PI * 2;
 /** 中证500 2026-12-03 的真实十大权重：合计很小，外侧标签会被挤到同一侧。 */
@@ -281,5 +284,158 @@ describe('审查退回的问题不再复发', () => {
     expect(fitsHoldingsColumns(calloutWidth + besideChart + 80 - 1, 78, calloutWidth)).toBe(true);
     // 还没量到宽度时按放不下处理
     expect(fitsHoldingsColumns(0, 0, calloutWidth)).toBe(false);
+  });
+
+  it('两栏放不放得下也按实测宽度判断：图那一栏不够画外侧标签就让图占整行', () => {
+    // 名称不长不短时门槛是 560：两栏里图正好这么宽，算放得下；再窄 1px 就放不下
+    expect(fitsHoldingsTwoColumns(HOLDINGS_TWO_COLUMN_REST + 560, 560)).toBe(true);
+    expect(fitsHoldingsTwoColumns(HOLDINGS_TWO_COLUMN_REST + 559, 560)).toBe(false);
+    // 同样的宽度，名称长三个汉字（门槛抬到 586）就放不下
+    expect(fitsHoldingsTwoColumns(HOLDINGS_TWO_COLUMN_REST + 560, 586)).toBe(false);
+    // 还没量到宽度时按放得下处理，和样式按窗口宽度给出的默认排布一致
+    expect(fitsHoldingsTwoColumns(0, 700)).toBe(true);
+  });
+});
+
+type Point = [number, number];
+
+/** 把一条引导线读成折线：从圆环出来的径向段、沿圆环外沿的弧（按小段逼近）、送到标签的径向段。 */
+function leaderPolyline(leader: string, center: [number, number]): Point[] {
+  const match =
+    /^M([\d.-]+) ([\d.-]+)L([\d.-]+) ([\d.-]+)A([\d.]+) [\d.]+ 0 0 ([01]) ([\d.-]+) ([\d.-]+)L([\d.-]+) ([\d.-]+)$/.exec(
+      leader
+    );
+  if (!match) throw new Error(`无法识别的引导线：${leader}`);
+  const start: Point = [Number(match[1]), Number(match[2])];
+  const arcStart: Point = [Number(match[3]), Number(match[4])];
+  const ring = Number(match[5]);
+  const clockwise = match[6] === '1';
+  const arcEnd: Point = [Number(match[7]), Number(match[8])];
+  const end: Point = [Number(match[9]), Number(match[10])];
+  const from = angleAt(center, arcStart[0], arcStart[1]);
+  const to = angleAt(center, arcEnd[0], arcEnd[1]);
+  // 图里 sweep 为 1 是顺时针，和「从 12 点起、顺时针为正」是同一个方向
+  const delta = clockwise
+    ? (to - from + FULL_TURN) % FULL_TURN
+    : -(((from - to) % FULL_TURN) + FULL_TURN) % FULL_TURN;
+  const steps = Math.max(1, Math.ceil((Math.abs(delta) * ring) / 2));
+  const points: Point[] = [start, arcStart];
+  for (let step = 1; step < steps; step += 1) {
+    const angle = from + (delta * step) / steps;
+    points.push([center[0] + ring * Math.sin(angle), center[1] - ring * Math.cos(angle)]);
+  }
+  return [...points, arcEnd, end];
+}
+
+/** 两段线段是否严格相交（端点相触不算）。 */
+function segmentsCross(a: Point, b: Point, c: Point, d: Point): boolean {
+  const turn = (p: Point, q: Point, r: Point) =>
+    (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  const first = turn(c, d, a) * turn(c, d, b);
+  const second = turn(a, b, c) * turn(a, b, d);
+  return first < -1e-9 && second < -1e-9;
+}
+
+function polylinesCross(left: Point[], right: Point[]): boolean {
+  for (let i = 1; i < left.length; i += 1) {
+    for (let j = 1; j < right.length; j += 1) {
+      if (segmentsCross(left[i - 1], left[i], right[j - 1], right[j])) return true;
+    }
+  }
+  return false;
+}
+
+/** 同侧的引导线两两是否相交。返回相交的引导线对，按扇区的名次。 */
+function crossedLeaders(layout: ReturnType<typeof layoutHoldingsRing>): string[] {
+  const crossed: string[] = [];
+  for (const anchor of ['start', 'end'] as const) {
+    const leaders = layout.callouts.filter((callout) => callout.anchor === anchor);
+    const lines = leaders.map((callout) => leaderPolyline(callout.leader, layout.center));
+    for (let i = 0; i < leaders.length; i += 1) {
+      for (let j = i + 1; j < leaders.length; j += 1) {
+        if (polylinesCross(lines[i], lines[j])) crossed.push(`${leaders[i].key}×${leaders[j].key}`);
+      }
+    }
+  }
+  return crossed;
+}
+
+/** 固定种子的伪随机数：每次跑出来的分布都一样，失败了能照着复现。 */
+function seededRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 0x100000000;
+  };
+}
+
+describe('引导线不交叉', () => {
+  const calloutWidths = [HOLDINGS_RING_CALLOUT_WIDTH, 580, 640, 760, 1100];
+
+  it.each(calloutWidths)('图宽 %ipx：样稿里 16 只指数的真实权重，同侧引导线两两不相交', (width) => {
+    SAMPLE_HOLDINGS.forEach((holdings) => {
+      const layout = layoutHoldingsRing(toHoldingsSlices(holdings), width);
+      expect({ code: holdings.indexCode, crossed: crossedLeaders(layout) }).toEqual({
+        code: holdings.indexCode,
+        crossed: [],
+      });
+    });
+  });
+
+  it('第一名很大、其余九只都很小时（图宽 640，第一名 19%，其余各 0.15%）引导线不相交', () => {
+    const layout = layoutHoldingsRing(
+      toHoldingsSlices(topHoldings([19, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15])),
+      640
+    );
+
+    expect(layout.callouts).toHaveLength(11);
+    expect(crossedLeaders(layout)).toEqual([]);
+  });
+
+  it('随机的两百种权重分布、各种图宽下，引导线都不相交，标签也都收在图内', () => {
+    const random = seededRandom(20261207);
+    for (let round = 0; round < 200; round += 1) {
+      // 权重越集中，指数越大：十个数各自取随机数的 shape 次方，再整体缩放到随机的「前十合计」
+      const shape = 0.3 + random() * 6;
+      const top10Sum = 3 + random() * 93;
+      const raw = Array.from({ length: 10 }, () => Math.pow(random(), shape));
+      const rawTotal = raw.reduce((sum, value) => sum + value, 0);
+      const weights = raw
+        .map((value) => (value / rawTotal) * top10Sum)
+        .sort((left, right) => right - left)
+        .map((value) => Math.max(0.01, Math.round(value * 100) / 100));
+      const width = 560 + Math.floor(random() * 601);
+      const layout = layoutHoldingsRing(toHoldingsSlices(topHoldings(weights)), width);
+
+      expect({ round, width, weights, crossed: crossedLeaders(layout) }).toEqual({
+        round,
+        width,
+        weights,
+        crossed: [],
+      });
+      for (const anchor of ['start', 'end'] as const) expectRowsSpread(layout, anchor);
+    }
+  });
+
+  it('留白垫在各自的扇区下面、大一圈：扇区本身画在内沿到外沿之间，留白各宽出半个留白', () => {
+    const layout = layoutHoldingsRing(toHoldingsSlices(topHoldings(DIFFUSE_WEIGHTS)), 640);
+    const inner = Math.round(layout.radius * 0.7);
+
+    layout.segments.forEach((segment) => {
+      const slice = /^M[\d.-]+ [\d.-]+A([\d.]+) [\d.]+ 0 [01] 1 [\d.-]+ [\d.-]+L[\d.-]+ [\d.-]+A([\d.]+) /.exec(
+        segment.path
+      );
+      const base = /^M[\d.-]+ [\d.-]+A([\d.]+) [\d.]+ 0 [01] 1 [\d.-]+ [\d.-]+L[\d.-]+ [\d.-]+A([\d.]+) /.exec(
+        segment.base
+      );
+      // 扇区本身：[内沿, 外沿]，和引导线的起点、圆心文字对得上
+      expect(slice).not.toBeNull();
+      expect(Number(slice?.[1])).toBe(layout.radius);
+      expect(Number(slice?.[2])).toBe(inner);
+      // 留白垫在它下面：各宽出半个留白，颜色是页面底色，看上去就是扇区之间隔着一条缝
+      expect(base).not.toBeNull();
+      expect(Number(base?.[1])).toBeCloseTo(layout.radius + segment.gap / 2, 6);
+      expect(Number(base?.[2])).toBeCloseTo(inner - segment.gap / 2, 6);
+    });
   });
 });

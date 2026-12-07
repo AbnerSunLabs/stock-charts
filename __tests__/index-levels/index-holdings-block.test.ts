@@ -2,6 +2,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import { IndexHoldingsBlock } from '@/components/index-levels/index-holdings-block';
+import { layoutHoldingsRing, toHoldingsSlices } from '@/lib/index-levels/holdings-ring';
 import type { IndexTopHoldings } from '@/lib/market/index-top-holdings';
 import { fetchLatestIndexTopHoldings } from '@/lib/supabase/index-holdings-repository';
 
@@ -38,6 +39,12 @@ function pointerTo(node: Element | null, type: 'over' | 'out') {
   node?.dispatchEvent(
     new MouseEvent(`pointer${type}`, { bubbles: true, relatedTarget: document.body })
   );
+}
+
+/** 图这么宽时，键盘聚焦第一个扇区的提示卡该停的位置：扇区中心往右 16px，上下收在图内（测试里图高 420）。 */
+function restingTipTransform(width: number): string {
+  const [x, y] = layoutHoldingsRing(toHoldingsSlices(HOLDINGS), width).segments[0].anchor;
+  return `translate3d(${x + 16}px, ${Math.min(Math.max(8, y), 420 - 8)}px, 0)`;
 }
 
 describe('前十大持仓区块', () => {
@@ -216,6 +223,81 @@ describe('前十大持仓区块', () => {
     expect(document.activeElement).toBe(second);
   });
 
+  /** 让接下来的一次读取停在半路，直到测试调用返回的函数让它失败。 */
+  function holdNextLoad(): (reason: Error) => Promise<void> {
+    let rejectPending: (reason: Error) => void = () => undefined;
+    mockedFetch.mockReturnValueOnce(
+      new Promise<IndexTopHoldings | null>((_resolve, reject) => {
+        rejectPending = reject;
+      })
+    );
+    return async (reason: Error) => {
+      await act(async () => {
+        rejectPending(reason);
+        for (let tick = 0; tick < 6; tick += 1) await Promise.resolve();
+      });
+    };
+  }
+
+  /** 挂一个区块外面的控件并让焦点停在它上面，模拟「等待期间用户把焦点挪去了别处」。 */
+  async function focusElsewhere(): Promise<HTMLButtonElement> {
+    const elsewhere = document.createElement('button');
+    elsewhere.textContent = '别处的控件';
+    document.body.appendChild(elsewhere);
+    await act(async () => {
+      elsewhere.focus();
+    });
+    return elsewhere;
+  }
+
+  const clickRetry = async () => {
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('.chart-retry')?.click();
+      for (let tick = 0; tick < 6; tick += 1) await Promise.resolve();
+    });
+  };
+
+  it('等待重试期间焦点挪到了别处（比如打开了菜单）：再次失败时不把焦点抢回来', async () => {
+    mockedFetch.mockRejectedValueOnce(new Error('first'));
+    await settle();
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('.chart-retry')?.focus();
+    });
+    // 这次重试停在半路
+    const failRetry = holdNextLoad();
+    await clickRetry();
+    expect(block()?.textContent).toContain('正在读取持仓');
+    const elsewhere = await focusElsewhere();
+
+    await failRetry(new Error('second'));
+
+    // 新的「重新加载」出来了，焦点还留在别处
+    expect(container.querySelector('.chart-retry')).not.toBeNull();
+    expect(document.activeElement).toBe(elsewhere);
+    elsewhere.remove();
+  });
+
+  it('A 指数的重试还没返回时切到 B 指数：B 的首次读取不占位，B 读失败也不抢焦点', async () => {
+    mockedFetch.mockRejectedValueOnce(new Error('first'));
+    await settle('399989.SZ');
+    // 中证医疗的重试停在半路，一直到这个用例结束都不返回
+    holdNextLoad();
+    await clickRetry();
+    expect(block()?.textContent).toContain('正在读取持仓');
+
+    // 切到中证500：它的首次读取也还没返回，不该出现读取指示
+    const failFirstLoadOfB = holdNextLoad();
+    await settle('000905.SH');
+    expect(block()).toBeNull();
+
+    // 中证500 的首次读取失败了：焦点在哪就还在哪，不被拽到重试按钮上
+    const elsewhere = await focusElsewhere();
+    await failFirstLoadOfB(new Error('B failed'));
+    expect(block()?.textContent).toContain('持仓暂时无法读取');
+    expect(document.activeElement).toBe(elsewhere);
+    elsewhere.remove();
+  });
+
   it('悬停某个扇区：其余扇区、引导线、外侧文字、图例退后，对应的一行点亮，并出现提示卡', async () => {
     await settle();
     const slice = container.querySelector<SVGPathElement>('.slice[data-key="2"]');
@@ -263,7 +345,7 @@ describe('前十大持仓区块', () => {
     expect(tip()?.dataset.show).toBe('false');
   });
 
-  it('键盘聚焦与鼠标悬停混用：指针移开后，仍在聚焦的扇区的提示卡回来', async () => {
+  it('键盘聚焦与鼠标悬停混用：指针移开后，仍在聚焦的扇区的提示卡回来，位置也回到它的中心', async () => {
     await settle();
     const focused = container.querySelector<SVGPathElement>('.slice[data-key="1"]');
     const hovered = container.querySelector<SVGPathElement>('.slice[data-key="2"]');
@@ -271,13 +353,18 @@ describe('前十大持仓区块', () => {
     act(() => {
       focused?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     });
+    const resting = tip()?.style.transform;
     expect(tip()?.textContent).toContain('股票1');
+    // 停在第 1 个扇区的中心
+    expect(resting).toBe(restingTipTransform(640));
 
     act(() => {
       pointerTo(hovered, 'over');
     });
     expect(body()?.dataset.active).toBe('2');
     expect(tip()?.textContent).toContain('股票2');
+    const hoveredAt = tip()?.style.transform;
+    expect(hoveredAt).not.toBe(resting);
 
     act(() => {
       pointerTo(hovered, 'out');
@@ -286,12 +373,67 @@ describe('前十大持仓区块', () => {
     expect(body()?.dataset.active).toBe('1');
     expect(tip()?.dataset.show).toBe('true');
     expect(tip()?.textContent).toContain('股票1');
+    // 位置也回到第 1 个扇区的中心，不是停在最后悬停的第 2 个扇区那里
+    expect(tip()?.style.transform).toBe(resting);
 
     act(() => {
       focused?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     });
     expect(body()?.dataset.active).toBeUndefined();
     expect(tip()?.dataset.show).toBe('false');
+  });
+
+  it('提示卡收起后，等淡出结束就把位置清掉：看不见的卡片不会带着旧坐标把页面撑宽', async () => {
+    jest.useFakeTimers();
+    try {
+      await settle();
+      const slice = container.querySelector<SVGPathElement>('.slice[data-key="2"]');
+      act(() => {
+        slice?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      });
+      expect(tip()?.style.transform).toMatch(/^translate3d\(/);
+
+      act(() => {
+        slice?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      });
+      // 淡出的这一小会儿还在原位
+      expect(tip()?.dataset.show).toBe('false');
+      expect(tip()?.style.transform).toMatch(/^translate3d\(/);
+
+      await act(async () => {
+        jest.advanceTimersByTime(130);
+      });
+      expect(tip()?.style.transform).toBe('');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('键盘聚焦着扇区时图变窄：提示卡跟着扇区挪到新图里的位置，不留在旧坐标上', async () => {
+    await settle();
+    const slice = container.querySelector<SVGPathElement>('.slice[data-key="1"]');
+    act(() => {
+      slice?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    });
+    const before = tip()?.style.transform;
+    expect(before).toBe(restingTipTransform(640));
+
+    jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(360);
+    // 图这一栏现在量出来是 360px：图本身的边界框跟着改成 360，和它的视口宽度对得上
+    jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const width = this.tagName.toLowerCase() === 'svg' ? 360 : 640;
+      return { x: 0, y: 0, left: 0, top: 0, right: width, bottom: 420, width, height: 420, toJSON: () => ({}) };
+    });
+    await act(async () => {
+      notifyResize();
+    });
+
+    expect(body()?.dataset.callouts).toBe('false');
+    expect(tip()?.dataset.show).toBe('true');
+    // 停在新图里这个扇区中心的右侧 16px，不是旧图里的坐标
+    const after = restingTipTransform(360);
+    expect(after).not.toBe(before);
+    expect(tip()?.style.transform).toBe(after);
   });
 
   it('键盘聚焦一个扇区时去悬停图例的另一行：高亮换到那一行，提示卡收起，不说两只股票', async () => {
@@ -344,7 +486,7 @@ describe('前十大持仓区块', () => {
       // 四个汉字的名称占 80px：图以外要 96 + 354 + 80 = 530px，图自己要 560px
       stubWidths(560 + 530, 640);
       await settle();
-      expect(body()?.classList.contains('is-squeezed')).toBe(false);
+      expect(body()?.dataset.layout).toBe('three');
 
       // 同样的宽度，名称是六个汉字（多 26px）：放不下
       jest
@@ -356,7 +498,28 @@ describe('前十大持仓区块', () => {
       await act(async () => {
         notifyResize();
       });
-      expect(body()?.classList.contains('is-squeezed')).toBe(true);
+      expect(body()?.dataset.layout).toBe('two');
+    });
+
+    it('两栏里图那一栏不够画外侧标签时，让图占整行；够的那 1px 之差就回到两栏', async () => {
+      // 两栏里图以外要占 372px：内容宽度 931px 时图只有 559px，不够
+      stubWidths(931, 559);
+      await settle();
+      expect(body()?.dataset.layout).toBe('stacked');
+
+      stubWidths(932, 560);
+      await act(async () => {
+        notifyResize();
+      });
+      expect(body()?.dataset.layout).toBe('two');
+    });
+
+    it('还没量到宽度时按两栏排，和样式的默认排布一致', async () => {
+      stubWidths(0, 0);
+
+      await settle();
+
+      expect(body()?.dataset.layout).toBe('two');
     });
 
     it('名称很长时，图那一栏不到抬高后的门槛就不画外侧标签，名称不会伸出图外', async () => {

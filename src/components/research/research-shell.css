@@ -344,16 +344,20 @@
     padding-bottom: 28px;
   }
 
+  /* 收起成图标栏时不设层级：它不压在内容上，页面自己的弹层（如「E大怎么说」抽屉的遮罩）
+     要盖得住它，否则点抽屉会误触底下的菜单图标。它的投影改画在内容区的左沿，看上去一样 */
   .research-rail {
     position: absolute;
-    z-index: 70;
     top: 0;
     bottom: 0;
     left: 0;
     width: 56px;
     height: 100%;
     padding: 0 10px 8px;
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  }
+
+  .research-stage {
+    box-shadow: inset 12px 0 24px -12px rgba(15, 23, 42, 0.08);
   }
 
   .research-rail .research-rail-home,
@@ -371,9 +375,12 @@
     opacity: 0;
   }
 
+  /* 只有盖在内容上时才压在内容和遮罩之上 */
   .research-rail.is-mobile-open {
+    z-index: 70;
     width: 216px;
     padding: 0 10px 12px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
   }
 
   .research-rail.is-mobile-open .research-rail-home,

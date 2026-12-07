@@ -129,8 +129,17 @@ describe('toIndexTopHoldings', () => {
     ['没有证券简称', patchRow(CSI_ROWS, 3, { security_name: '  ' })],
     ['数据日不合规', CSI_ROWS.map((row) => ({ ...row, as_of_date: '20261203' }))],
     ['来源不认识', CSI_ROWS.map((row) => ({ ...row, source: 'wind' }))],
+    ['十条各占 11%、合计 110%', CSI_ROWS.map((row) => ({ ...row, weight_pct: 11, precise_weight: 11 }))],
+    ['同一天混进别家来源的行', patchRow(CSI_ROWS, 10, { source: 'cnindex' })],
   ])('%s时当作没有数据', (_label, rows) => {
     expect(toIndexTopHoldings(rows, '000905.SH')).toBeNull();
+  });
+
+  it('十条权重各自四舍五入后合计略高于 100%（不超过十个半个末位）仍然接受', () => {
+    // 前十已经占满整只指数：十条各写 10.005，相加 100.05
+    const full = CSI_ROWS.map((row) => ({ ...row, weight_pct: 10.005, precise_weight: 10.005 }));
+
+    expect(toIndexTopHoldings(full, '000905.SH')?.top10Sum).toBe(100.05);
   });
 });
 

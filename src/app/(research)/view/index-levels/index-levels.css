@@ -1287,8 +1287,8 @@
 .index-levels .holdings-sub .nowrap {
   white-space: nowrap;
 }
-/* 分栏随可用宽度递减。默认两栏：环形图占满左侧，「结构观察」靠右，图例折到图下方；
-   宽屏且放得下时才用三栏（见下面的 min-width 规则和组件里的让位判断） */
+/* 分栏由组件按实测宽度决定，写在 data-layout 上（三个取值见下面三组规则）。
+   还没量到宽度、以及两栏放得下外侧标签时，是默认的两栏：环形图占满左侧，「结构观察」靠右，图例折到图下方 */
 .index-levels .holdings-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
@@ -1311,13 +1311,20 @@
 .index-levels .holdings-ring .slice {
   cursor: pointer;
   outline: none;
-  /* 扇区之间的留白用页面底色；窄扇区的留白宽度由几何计算收窄 */
-  stroke: #f8fafc;
   transition: opacity var(--motion-duration-micro) var(--motion-ease-out);
 }
+/* 键盘聚焦：深色描边画在填充的下面，露在扇区外侧，不吃掉扇区自己的颜色 */
 .index-levels .holdings-ring .slice:focus-visible {
   stroke: #30334b;
   stroke-width: 2;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+/* 扇区之间的留白：每块垫在各自扇区的下面、大一圈，颜色是面板底色。
+   留白只占自己的地方，不伸进隔壁，再窄的扇区也不会被邻居的留白盖住 */
+.index-levels .holdings-ring .slice-base {
+  fill: #f8fafc;
+  pointer-events: none;
 }
 .index-levels .holdings-callout {
   pointer-events: none;
@@ -1495,13 +1502,13 @@
   line-height: 1.6;
 }
 /* 悬停提示卡：沿用本页走势图提示卡的外观，但底色不透明——它会盖在外侧标签上，半透明会透出底下的字。
-   位置由脚本写 transform，出现只做淡入 */
+   位置由脚本写 transform，出现只做淡入。行业名可能很长：卡内允许换行，宽度收在图内 */
 .index-levels .holdings-tip {
   position: absolute;
   left: 0;
   top: 0;
   z-index: 2;
-  max-width: calc(100% - 16px);
+  max-width: min(320px, calc(100% - 16px));
   padding: 11px 14px;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
@@ -1510,7 +1517,7 @@
   color: var(--body);
   font-size: 12px;
   line-height: 1.65;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
@@ -1550,51 +1557,51 @@
   animation: ilFade var(--motion-duration-micro) var(--motion-ease-out) both;
 }
 
-/* 宽屏（至少 1420px，按「侧栏展开 + 页面留白 + 区块内边距」折算）且三栏放得下时：
-   环形图 | 图例 | 结构观察。放不放得下由组件按实测宽度判断（图例里的名称一长就放不下），
-   放不下时给容器加上 .is-squeezed，沿用上面的两栏 */
-@media (min-width: 1420px) {
-  .index-levels .holdings-body:not(.is-squeezed) {
-    grid-template-columns: minmax(0, 1fr) auto 354px;
-    column-gap: 48px;
-    align-items: center;
-  }
-  .index-levels .holdings-body:not(.is-squeezed) .holdings-chart {
-    grid-row: 1;
-  }
-  .index-levels .holdings-body:not(.is-squeezed) .holdings-card {
-    grid-column: 3;
-    margin-top: 0;
-  }
-  .index-levels .holdings-body:not(.is-squeezed) .holdings-legend {
-    grid-column: 2;
-    display: grid;
-    gap: 10px;
-    align-content: center;
-    margin: 0;
-  }
+/* 三栏（环形图 | 图例 | 结构观察）：够宽、图例里的名称也不长时才用。
+   三块都在第一行。选择器里的 :where 让这几条和默认规则同权重：排在默认规则之后所以盖过它，
+   手机宽度的规则排在更后面所以盖过它们 */
+.index-levels :where(.holdings-body)[data-layout='three'] {
+  grid-template-columns: minmax(0, 1fr) auto 354px;
+  column-gap: 48px;
+  align-items: center;
 }
-/* 两栏也放不下外侧标签时：环形图整行在上，「结构观察」与图例并排在下 */
-@media (max-width: 1249px) {
-  .index-levels .holdings-body {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .index-levels .holdings-chart {
-    grid-column: 1 / span 2;
-    grid-row: 1;
-  }
-  .index-levels .holdings-card {
-    grid-column: 1;
-    grid-row: 2;
-    margin-top: 8px;
-  }
-  .index-levels .holdings-legend {
-    grid-column: 2;
-    grid-row: 2;
-    display: grid;
-    align-content: center;
-    margin-top: 8px;
-  }
+.index-levels :where(.holdings-body[data-layout='three']) .holdings-chart {
+  grid-column: 1;
+  grid-row: 1;
+}
+.index-levels :where(.holdings-body[data-layout='three']) .holdings-legend {
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  gap: 10px;
+  align-content: center;
+  margin: 0;
+}
+.index-levels :where(.holdings-body[data-layout='three']) .holdings-card {
+  grid-column: 3;
+  grid-row: 1;
+  margin-top: 0;
+}
+
+/* 图占整行：两栏里图那一栏不够画外侧标签时这样排，环形图在上，「结构观察」与图例并排在下 */
+.index-levels :where(.holdings-body)[data-layout='stacked'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.index-levels :where(.holdings-body[data-layout='stacked']) .holdings-chart {
+  grid-column: 1 / span 2;
+  grid-row: 1;
+}
+.index-levels :where(.holdings-body[data-layout='stacked']) .holdings-card {
+  grid-column: 1;
+  grid-row: 2;
+  margin-top: 8px;
+}
+.index-levels :where(.holdings-body[data-layout='stacked']) .holdings-legend {
+  grid-column: 2;
+  grid-row: 2;
+  display: grid;
+  align-content: center;
+  margin-top: 8px;
 }
 
 @media (max-width: 720px) {
@@ -1642,6 +1649,14 @@
   }
   .index-levels .time-side {
     align-items: flex-start;
+    /* 读数行上下排以后，时间范围控件最多占满这一行，不把页面撑宽 */
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .index-levels .tabs {
+    max-width: 100%;
+    grid-auto-columns: minmax(0, 1fr);
   }
   .index-levels .px {
     font-size: 36px;
@@ -1695,6 +1710,7 @@
   .index-levels .holdings-legend {
     grid-column: 1;
     grid-row: 2;
+    display: grid;
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: 10px 16px;
     margin-top: 8px;
@@ -1703,5 +1719,14 @@
     grid-column: 1;
     grid-row: 3;
     margin-top: 8px;
+  }
+}
+
+/* 最窄的屏幕（不到 380px）：读数区只有 200px 出头，三段按钮按平时的内边距和字号放不下，
+   收窄内边距、字号小一号，文案仍然一行放得下 */
+@media (max-width: 379px) {
+  .index-levels .tab {
+    padding: 6px 2px;
+    font-size: 12px;
   }
 }

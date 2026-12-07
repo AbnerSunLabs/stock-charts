@@ -73,6 +73,8 @@ export interface IndexTopHoldingRow {
 const HOLDING_COUNT = 10;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const SOURCES: readonly IndexHoldingsSource[] = ['csindex', 'cnindex'];
+/** 十条权重各自保留两位小数，相加最多比真实值多出十个「半个末位」；再多就是数据写坏了 */
+const TOTAL_SLACK = HOLDING_COUNT * 0.005;
 
 /** 交易所简称里用来对齐的空格（如「五 粮 液」）和首尾空白都不带到界面上。 */
 export function tidySecurityName(name: string): string {
@@ -113,7 +115,8 @@ function round2(value: number): number {
 
 /**
  * 把最新一个数据日的十行映射成前十大持仓。
- * 只认第一行的数据日；凑不齐十条、名次不是 1 到 10 各一次、权重不合规，都当作没有数据。
+ * 只认第一行的数据日和来源；凑不齐十条、名次不是 1 到 10 各一次、权重不合规、来源不一致、
+ * 十条加起来超过整只指数，都当作没有数据。
  */
 export function toIndexTopHoldings(
   rows: readonly IndexTopHoldingRow[],
@@ -127,6 +130,8 @@ export function toIndexTopHoldings(
   let total = 0;
   for (const row of rows) {
     if (String(row.as_of_date ?? '').slice(0, 10) !== asOf) continue;
+    // 一只指数只有一个来源，同一天混进别家来源的行是写坏了
+    if (readSource(row.source) !== source) continue;
     const weight = readWeight(row.weight_pct);
     const rank = readRank(row.holding_rank);
     const code = readText(row.security_code);
@@ -145,5 +150,8 @@ export function toIndexTopHoldings(
     if (!item) return null;
     items.push(item);
   }
+  // 前十合计不可能超过整只指数。逐行看都合规、加起来却超过 100% 的快照不能画：
+  // 标签各写各的权重，扇区却会被拉平铺满一整圈，读出来是错的
+  if (total > 100 + TOTAL_SLACK) return null;
   return { indexCode, source, asOf, top10Sum: round2(total), items };
 }

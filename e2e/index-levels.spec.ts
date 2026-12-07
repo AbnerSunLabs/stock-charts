@@ -69,9 +69,38 @@ async function countGridTracks(page: import('@playwright/test').Page, row: impor
   return columns.split(' ').filter(track => track.length > 0).length;
 }
 
+interface Box {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+/** 持仓区块里环形图、图例、「结构观察」卡片各自在页面上的位置。 */
+async function holdingsBoxes(page: import('@playwright/test').Page): Promise<Record<'body' | 'chart' | 'legend' | 'card', Box>> {
+  return page.locator('.holdings-body').evaluate((node) => {
+    const toBox = (element: Element): Box => {
+      const box = element.getBoundingClientRect();
+      return { top: box.top, bottom: box.bottom, left: box.left, right: box.right };
+    };
+    const part = (selector: string): Box => toBox(node.querySelector(selector) as Element);
+    return {
+      body: toBox(node),
+      chart: part('.holdings-chart'),
+      legend: part('.holdings-legend'),
+      card: part('.holdings-card'),
+    };
+  });
+}
+
+/** 两块竖向有重叠，也就是排在同一行。 */
+function sameRow(a: Box, b: Box): boolean {
+  return a.top < b.bottom - 1 && b.top < a.bottom - 1;
+}
+
 /** 中证医疗 2026-12-03 的十大权重，列名与共享表 index_top_holdings 一致。 */
 const MEDICAL_HOLDINGS_ROWS = [
-  ['300604', '药明康德', 14.04, '医疗'],
+  ['603259', '药明康德', 14.04, '医药'],
   ['300760', '迈瑞医疗', 11.02, '医疗'],
   ['688271', '联影医疗', 7, '医疗'],
   ['300759', '康龙化成', 5.55, '医疗'],
@@ -149,27 +178,80 @@ test.describe('指数点位跟踪 · 前十大持仓', () => {
     await expect(block.locator('.holdings-tip')).toContainText('迈瑞医疗');
   });
 
-  test('分栏随宽度递减：三栏、两栏、图占整行；窄屏下占比改进图例', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 1500 });
+  test('排布跟着可用宽度走：三栏、两栏、图占整行、手机单列', async ({ page }) => {
+    await page.setViewportSize({ width: 1700, height: 1500 });
     await page.goto('/view/index-levels?index=399989.SZ');
     const body = page.locator('.holdings-body');
 
-    expect(await countGridTracks(page, body)).toBe(3);
+    // 够宽：环形图 | 图例 | 结构观察。三块在同一行，左右顺序是图、图例、卡片
+    await expect(body).toHaveAttribute('data-layout', 'three');
     await expect(body).toHaveAttribute('data-callouts', 'true');
-    expect(await page.locator('.holdings-legend .pct').first().isVisible()).toBe(false);
+    await expect(page.locator('section[aria-label="前十大持仓"] .holdings-callout')).toHaveCount(11);
+    // 占比在外侧标签上，图例不重复显示
+    await expect(page.locator('.holdings-legend .pct').first()).toBeHidden();
+    for (const width of [1700, 1440]) {
+      await page.setViewportSize({ width, height: 1500 });
+      await expect(body).toHaveAttribute('data-layout', 'three');
+      const boxes = await holdingsBoxes(page);
+      expect(sameRow(boxes.chart, boxes.legend)).toBe(true);
+      expect(sameRow(boxes.legend, boxes.card)).toBe(true);
+      expect(boxes.chart.right).toBeLessThanOrEqual(boxes.legend.left + 0.5);
+      expect(boxes.legend.right).toBeLessThanOrEqual(boxes.card.left + 0.5);
+      // 整块就是这一行的高度，下面没有多出来的第二行
+      expect(boxes.body.bottom - boxes.body.top).toBeLessThan(440);
+    }
 
-    await page.setViewportSize({ width: 1280, height: 1500 });
-    expect(await countGridTracks(page, body)).toBe(2);
+    // 窄一些：两栏。图在左、卡片在右，图例折到图下方；外侧标签照画
+    await page.setViewportSize({ width: 1300, height: 1500 });
+    await expect(body).toHaveAttribute('data-layout', 'two');
     await expect(body).toHaveAttribute('data-callouts', 'true');
+    let boxes = await holdingsBoxes(page);
+    expect(sameRow(boxes.chart, boxes.card)).toBe(true);
+    expect(boxes.card.left).toBeGreaterThanOrEqual(boxes.chart.right - 0.5);
+    expect(boxes.legend.top).toBeGreaterThanOrEqual(boxes.chart.bottom - 1);
+    expect(boxes.legend.right).toBeLessThanOrEqual(boxes.chart.right + 0.5);
 
+    // 再窄：两栏里图放不下外侧标签，图占整行，卡片和图例并排在下
+    for (const width of [1024, 721]) {
+      await page.setViewportSize({ width, height: 1500 });
+      await expect(body).toHaveAttribute('data-layout', 'stacked');
+      boxes = await holdingsBoxes(page);
+      expect(Math.abs(boxes.chart.right - boxes.body.right)).toBeLessThan(1);
+      expect(boxes.card.top).toBeGreaterThanOrEqual(boxes.chart.bottom - 1);
+      expect(boxes.legend.top).toBeGreaterThanOrEqual(boxes.chart.bottom - 1);
+      expect(boxes.card.right).toBeLessThanOrEqual(boxes.legend.left + 0.5);
+    }
+
+    // 手机宽度：单列，图、图例、卡片上下排；窄屏没有外侧标签，占比改由图例给出
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await countGridTracks(page, body)).toBe(1);
     await expect(body).toHaveAttribute('data-callouts', 'false');
     await expect(page.locator('.holdings-legend .pct').first()).toBeVisible();
+    boxes = await holdingsBoxes(page);
+    expect(boxes.legend.top).toBeGreaterThanOrEqual(boxes.chart.bottom - 1);
+    expect(boxes.card.top).toBeGreaterThanOrEqual(boxes.legend.bottom - 1);
 
     // 整页不被撑宽
     const content = page.locator('.research-content');
     expect(await content.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  });
+
+  test('名称很长时，窗口宽度跨过 1250px 外侧标签也不会消失：两栏放不下就让图占整行', async ({ page }) => {
+    const longNames = MEDICAL_HOLDINGS_ROWS.map((row, index) =>
+      index === 0 ? { ...row, security_name: '中国国际航空股份' } : row
+    );
+    await page.route('**/rest/v1/index_top_holdings*', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(longNames) })
+    );
+    await page.goto('/view/index-levels?index=399989.SZ');
+    const body = page.locator('.holdings-body');
+
+    for (const width of [1249, 1250, 1300]) {
+      await page.setViewportSize({ width, height: 1500 });
+      await expect(body).toHaveAttribute('data-layout', 'stacked');
+      await expect(body).toHaveAttribute('data-callouts', 'true');
+      await expect(page.locator('section[aria-label="前十大持仓"] .holdings-callout')).toHaveCount(11);
+    }
   });
 
   for (const [code, name] of [
@@ -211,7 +293,7 @@ test.describe('指数点位跟踪 · 前十大持仓', () => {
     await page.goto('/view/index-levels?index=399989.SZ');
 
     const body = page.locator('.holdings-body');
-    await expect(body).toHaveClass(/is-squeezed/);
+    await expect(body).toHaveAttribute('data-layout', 'two');
     expect(await countGridTracks(page, body)).toBe(2);
     await expect(body).toHaveAttribute('data-callouts', 'true');
     await expect(page.locator('section[aria-label="前十大持仓"] .holdings-callout')).toHaveCount(11);
@@ -249,6 +331,127 @@ test.describe('指数点位跟踪 · 前十大持仓', () => {
     await block.locator('.chart-retry').click();
     await expect(block.locator('.holdings-ring .slice')).toHaveCount(11);
   });
+
+  test('提示卡：悬停后移开，再把窗口缩窄，看不见的提示卡不会把页面撑宽', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1500 });
+    await page.goto('/view/index-levels?index=399989.SZ');
+    const ring = page.locator('section[aria-label="前十大持仓"] .holdings-ring');
+    await expect(ring.locator('.slice')).toHaveCount(11);
+    const tip = page.locator('.holdings-tip');
+
+    await ring.locator('.slice[data-key="2"]').hover();
+    await expect(tip).toHaveAttribute('data-show', 'true');
+    // 移到圆心：提示卡收起，淡完把位置清掉
+    const ringBox = (await ring.boundingBox())!;
+    await page.mouse.move(ringBox.x + ringBox.width / 2, ringBox.y + ringBox.height / 2);
+    await expect(tip).toHaveAttribute('data-show', 'false');
+    await expect.poll(() => tip.evaluate(el => el.style.transform)).toBe('');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const content = page.locator('.research-content');
+    expect(await content.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  });
+
+  test('提示卡：键盘聚焦着一个扇区，鼠标去悬停别的扇区再移开，提示卡回到聚焦的扇区；图变宽也跟着扇区走', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1500 });
+    await page.goto('/view/index-levels?index=399989.SZ');
+    const block = page.locator('section[aria-label="前十大持仓"]');
+    const ring = block.locator('.holdings-ring');
+    await expect(ring.locator('.slice')).toHaveCount(11);
+    const tip = block.locator('.holdings-tip');
+
+    await ring.locator('.slice[data-key="1"]').focus();
+    await expect(tip).toContainText('药明康德');
+    const resting = await tip.evaluate(el => el.style.transform);
+
+    await ring.locator('.slice[data-key="2"]').hover();
+    await expect(tip).toContainText('迈瑞医疗');
+    const hoveredAt = await tip.evaluate(el => el.style.transform);
+    expect(hoveredAt).not.toBe(resting);
+
+    const ringBox = (await ring.boundingBox())!;
+    await page.mouse.move(ringBox.x + ringBox.width / 2, ringBox.y + ringBox.height / 2);
+    await expect(tip).toContainText('药明康德');
+    expect(await tip.evaluate(el => el.style.transform)).toBe(resting);
+
+    // 焦点不动，窗口变宽、图跟着变宽：提示卡挪到扇区的新位置
+    await page.setViewportSize({ width: 1600, height: 1500 });
+    await expect(block.locator('.holdings-body')).toHaveAttribute('data-layout', 'three');
+    await expect(tip).toContainText('药明康德');
+    await expect.poll(() => tip.evaluate(el => el.style.transform)).not.toBe(resting);
+  });
+
+  test('权重只有 0.1% 的扇区也点得到：不会被旁边「其他」的留白盖住', async ({ page }) => {
+    const thin = MEDICAL_HOLDINGS_ROWS.map((row, index) =>
+      index < 5 ? row : { ...row, weight_pct: 0.1, precise_weight: 0.1 }
+    );
+    await page.route('**/rest/v1/index_top_holdings*', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(thin) })
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/view/index-levels?index=399989.SZ');
+    const ring = page.locator('section[aria-label="前十大持仓"] .holdings-ring');
+    await expect(ring.locator('.slice')).toHaveCount(11);
+    await ring.scrollIntoViewIfNeeded();
+
+    // 第十个扇区：沿它的中线、从内沿到外沿取三个位置，每个位置最上面画的都是它自己
+    const hits = await ring.evaluate((svg) => {
+      const path = svg.querySelector('.slice[data-key="10"]') as SVGPathElement;
+      // 路径是 M x0 y0 A … x1 y1 L x2 y2 A … x3 y3 Z：四个角点依次是第 1、2、8、9、10、11、17、18 个数
+      const numbers = (path.getAttribute('d') ?? '').match(/-?[\d.]+/g)!.map(Number);
+      const [x0, y0, x1, y1, x2, y2, x3, y3] = [numbers[0], numbers[1], numbers[7], numbers[8], numbers[9], numbers[10], numbers[16], numbers[17]];
+      const outerX = (x0 + x1) / 2;
+      const outerY = (y0 + y1) / 2;
+      const innerX = (x3 + x2) / 2;
+      const innerY = (y3 + y2) / 2;
+      const box = svg.getBoundingClientRect();
+      const scale = box.width / (svg as SVGSVGElement).viewBox.baseVal.width;
+      return [0.25, 0.5, 0.75].map((share) => {
+        const x = box.left + (innerX + (outerX - innerX) * share) * scale;
+        const y = box.top + (innerY + (outerY - innerY) * share) * scale;
+        const hit = document.elementFromPoint(x, y);
+        return hit?.getAttribute('data-key') ?? hit?.tagName.toLowerCase() ?? 'nothing';
+      });
+    });
+
+    expect(hits).toEqual(['10', '10', '10']);
+  });
+
+  test('最窄的屏幕（320px）：整页不横向滚动，时间范围控件放得下，长行业名在提示卡里换行', async ({ page }) => {
+    const longIndustry = MEDICAL_HOLDINGS_ROWS.map((row, index) =>
+      index === 0 ? { ...row, industry_name: '计算机、通信和其他电子设备制造业' } : row
+    );
+    await page.route('**/rest/v1/index_top_holdings*', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(longIndustry) })
+    );
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto('/view/index-levels?index=399989.SZ');
+    const content = page.locator('.research-content');
+    const fitsPage = () => content.evaluate(el => el.scrollWidth <= el.clientWidth);
+
+    expect(await fitsPage()).toBe(true);
+    const tabs = (await page.locator('.index-levels .tabs').boundingBox())!;
+    expect(tabs.x + tabs.width).toBeLessThanOrEqual(320);
+    // 三段按钮的文案都收在各自的按钮里
+    for (const tab of await page.locator('.index-levels .tab').all()) {
+      expect(await tab.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+
+    const block = page.locator('section[aria-label="前十大持仓"]');
+    await block.locator('.holdings-ring .slice[data-key="1"]').scrollIntoViewIfNeeded();
+    await block.locator('.holdings-ring .slice[data-key="1"]').focus();
+    const tip = block.locator('.holdings-tip');
+    await expect(tip).toContainText('计算机、通信和其他电子设备制造业');
+    // 提示卡收在图里，文字不超出白底
+    expect(
+      await tip.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const host = el.parentElement!.getBoundingClientRect();
+        return el.scrollWidth <= el.clientWidth && box.right <= host.right + 0.5 && box.left >= host.left - 0.5;
+      })
+    ).toBe(true);
+    expect(await fitsPage()).toBe(true);
+  });
 });
 
 /** 窄屏下侧栏默认收起、点开后盖在内容上，内容的宽度前后不变。 */
@@ -274,6 +477,8 @@ test.describe('投研外壳 · 窄屏侧栏', () => {
     await expect(rail).toHaveAttribute('aria-modal', 'true');
     await expect(page.locator('.research-rail-close')).toBeFocused();
     await expect(page.locator('.research-stage')).toHaveAttribute('aria-hidden', 'true');
+    // 被盖住的内容整块拿不到焦点
+    await expect(page.locator('.research-stage')).toHaveAttribute('inert', '');
     // Tab 在侧栏里循环：从关闭按钮一路按到最后一项再往后，回到关闭按钮
     for (let step = 0; step < 5; step += 1) await page.keyboard.press('Tab');
     await expect(page.locator('.research-rail-close')).toBeFocused();
@@ -281,6 +486,7 @@ test.describe('投研外壳 · 窄屏侧栏', () => {
     await page.keyboard.press('Enter');
     await expect.poll(() => rail.evaluate(el => Math.round(el.getBoundingClientRect().width))).toBe(56);
     await expect(page.locator('.rail-backdrop')).toHaveCount(0);
+    await expect(page.locator('.research-stage')).not.toHaveAttribute('inert');
     await expect(toggle).toBeFocused();
 
     // 再点开一次，点遮罩露在侧栏右侧的部分收起
@@ -308,5 +514,113 @@ test.describe('投研外壳 · 窄屏侧栏', () => {
     await expect(rail).toHaveClass(/is-collapsed/);
     await expect.poll(() => rail.evaluate(el => Math.round(el.getBoundingClientRect().width))).toBe(56);
     await expect(page.locator('.rail-backdrop')).toHaveCount(0);
+  });
+
+  test('持仓的重试还没返回时打开菜单：重试失败了，焦点不会被拽出菜单', async ({ page }) => {
+    let holding = false;
+    let release: (() => void) | null = null;
+    await page.route('**/rest/v1/index_top_holdings*', async (route) => {
+      if (holding) {
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      }
+      await route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' });
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/view/index-levels?index=399989.SZ');
+    const block = page.locator('section[aria-label="前十大持仓"]');
+    await expect(block).toContainText('持仓暂时无法读取');
+
+    // 键盘按「重新加载」：这次请求停在半路
+    holding = true;
+    await block.locator('.chart-retry').focus();
+    await page.keyboard.press('Enter');
+    await expect(block).toContainText('正在读取持仓');
+    await expect.poll(() => release !== null).toBe(true);
+
+    // 等待期间打开菜单：焦点在关闭按钮上
+    await page.locator('.research-rail-toggle').click();
+    await expect(page.locator('.research-rail-close')).toBeFocused();
+
+    // 请求回来了、又失败了：焦点还在菜单里
+    release!();
+    await expect(block).toContainText('持仓暂时无法读取');
+    await expect(page.locator('.research-rail-close')).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.rail-backdrop')).toHaveCount(0);
+    await expect(page.locator('.research-rail-toggle')).toBeFocused();
+  });
+
+  test('指数选择器的下拉还开着时打开菜单：按一次 Esc 只关菜单，下拉不跟着关', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/view/index-levels');
+    const picker = page.locator('.index-select');
+    await picker.focus();
+    await page.keyboard.press('Enter');
+    await expect(picker).toHaveAttribute('aria-expanded', 'true');
+
+    // 焦点回到顶栏的开关上（下拉还开着），按回车打开菜单
+    await page.locator('.research-rail-toggle').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.rail-backdrop')).toBeVisible();
+    await expect(page.locator('.research-rail-close')).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.rail-backdrop')).toHaveCount(0);
+    await expect(picker).toHaveAttribute('aria-expanded', 'true');
+
+    // 再按一次才轮到下拉
+    await page.locator('.index-select').focus();
+    await page.keyboard.press('Escape');
+    await expect(picker).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  for (const width of [390, 720]) {
+    test(`「E大怎么说」抽屉开着时（${width}px），点到底下菜单图标的位置：点到的是抽屉，不会跳到别的工具`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/view/index-levels?index=000510.SH');
+      const essay = page.locator('.essay-rail');
+      await page.locator('.essay-open').click();
+      await expect(essay).toHaveAttribute('data-open', 'true');
+
+      const gridIcon = (await page.locator('.research-rail nav a[aria-label="网格交易策略"]').boundingBox())!;
+      const point = { x: gridIcon.x + gridIcon.width / 2, y: gridIcon.y + gridIcon.height / 2 };
+      // 这个位置最上面画的是抽屉（面板或者它的遮罩），不是菜单图标
+      const topmost = await page.evaluate(([x, y]) => {
+        const hit = document.elementFromPoint(x, y);
+        return { essay: Boolean(hit?.closest('.essay-rail')), rail: Boolean(hit?.closest('.research-rail')) };
+      }, [point.x, point.y]);
+      expect(topmost).toEqual({ essay: true, rail: false });
+
+      await page.mouse.click(point.x, point.y);
+
+      // 页面没换。面板窄于屏幕时点到的是遮罩，抽屉收起；面板铺满屏幕时点在面板上，抽屉不动
+      expect(new URL(page.url()).pathname).toBe('/view/index-levels');
+      await expect(essay).toHaveAttribute('data-open', width >= 720 ? 'false' : 'true');
+    });
+  }
+
+  test('窗口跨过宽窄分界：焦点不会随卸载的控件丢掉', async ({ page }) => {
+    await page.setViewportSize({ width: 720, height: 844 });
+    await page.goto('/view/index-levels');
+    await page.locator('.research-rail-toggle').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.research-rail-close')).toBeFocused();
+
+    // 菜单开着时窗口变宽：菜单收起，关闭按钮没了，焦点交还给折叠按钮
+    await page.setViewportSize({ width: 721, height: 844 });
+    await expect(page.locator('.rail-backdrop')).toHaveCount(0);
+    await expect(page.locator('.research-rail-toggle')).toBeFocused();
+
+    // 反过来：宽屏时焦点在菜单项上，窗口变窄后它还是同一个节点、焦点还在
+    const link = page.locator('.research-rail nav a').nth(1);
+    await link.focus();
+    await page.setViewportSize({ width: 720, height: 844 });
+    await expect
+      .poll(() => page.locator('.research-rail').evaluate(el => Math.round(el.getBoundingClientRect().width)))
+      .toBe(56);
+    await expect(link).toBeFocused();
   });
 });
