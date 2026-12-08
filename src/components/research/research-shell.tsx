@@ -177,12 +177,9 @@ function RailToggleIcon({ folded }: { folded: boolean }) {
 
 /** 侧栏和内容区以外已经挂上的对话框。登录窗进场时焦点还停在侧栏上，也要把键盘交给它。 */
 function foreignDialogOpen(rail: HTMLElement | null, stage: HTMLElement | null): boolean {
-  const dialogs = document.querySelectorAll('[role="dialog"]');
-  for (const dialog of dialogs) {
-    if (rail?.contains(dialog) || stage?.contains(dialog)) continue;
-    return true;
-  }
-  return false;
+  // 先转成数组再找：项目的类型检查按 ES5 算，直接用 for...of 走节点列表会让生产构建失败
+  const dialogs = Array.from(document.querySelectorAll('[role="dialog"]'));
+  return dialogs.some((dialog) => !rail?.contains(dialog) && !stage?.contains(dialog));
 }
 
 export function ResearchShell({ children }: { children: ReactNode }) {
