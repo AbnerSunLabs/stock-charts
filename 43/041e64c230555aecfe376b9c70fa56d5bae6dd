@@ -1,0 +1,32 @@
+src/components/research/research-shell.tsx
+  s_0b475219e07a1d::t_4abb19cd439825 298
+  s_0b475219e07a1d::t_1c050d933ec90a 198
+  s_0b475219e07a1d::t_cde273ad74ee57 177-187
+  s_0b475219e07a1d::t_76f48e9a20bc74 250-252,254-261
+src/lib/market/index-top-holdings.ts
+  s_0b475219e07a1d::t_91c3f0a4194083 138,151-152,156-157,159-161
+  s_0b475219e07a1d::t_11f2eb126a5769 84-85
+__tests__/index-levels/index-top-holdings.test.ts
+  s_0b475219e07a1d::t_eaf8fcc7194d9b 134-135
+__tests__/research/research-shell-narrow.test.ts
+  s_0b475219e07a1d::t_1cd165008b7d7e 246-277
+src/components/index-levels/index-holdings-block.tsx
+  s_0b475219e07a1d::t_34678d3a502a29 650-665
+  s_0b475219e07a1d::t_7265c05839f127 459,465-468,470,472-473,482-484
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "43041e64c230555aecfe376b9c70fa56d5bae6dd",
+  "prompts": {},
+  "sessions": {
+    "s_0b475219e07a1d": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "e3c7d872-e473-4d94-8869-e04e9ba667b9",
+        "model": "grok-4.7"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
