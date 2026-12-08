@@ -632,12 +632,12 @@ describe('前十大持仓区块', () => {
     await settle('399989.SZ');
     mockedFetch.mockResolvedValue({
       ...HOLDINGS,
-      indexCode: '399006.SZ',
+      indexCode: '399606.SZ',
       source: 'cnindex',
       asOf: '2026-12-02',
     });
 
-    await settle('399006.SZ');
+    await settle('399606.SZ');
 
     expect(container.querySelector('.holdings-card-source')?.textContent).toBe('来源：国证指数官网');
     expect(container.querySelector('.holdings-card-sub')?.textContent).toContain('2026/12/02');

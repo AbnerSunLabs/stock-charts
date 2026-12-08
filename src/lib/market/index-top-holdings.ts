@@ -28,6 +28,7 @@ export interface IndexTopHoldings {
 /**
  * 有十大持仓可看的指数：由定时任务从中证、国证官网同步进共享表。
  * 恒生指数、恒生医疗、标普500 的官网不给权重，美元兑人民币没有持仓，它们不在名单里，页面也不为它们发请求。
+ * 创业板指和创业板R 成分相同，国证的接口又不回显是哪一只，名单里只留创业板R。
  */
 export const INDEX_HOLDINGS_CODES: ReadonlySet<string> = new Set([
   '000905.SH',
@@ -41,7 +42,6 @@ export const INDEX_HOLDINGS_CODES: ReadonlySet<string> = new Set([
   '000993.SH',
   '399975.SZ',
   '930955.CSI',
-  '399006.SZ',
   '399606.SZ',
   '000300.SH',
   '000852.SH',

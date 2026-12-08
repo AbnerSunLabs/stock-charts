@@ -22,7 +22,7 @@ const CSI_ROWS: IndexTopHoldingRow[] = [
   { as_of_date: '2026-12-03', holding_rank: 10, security_code: '300857', security_name: '协创数据', weight_pct: 0.62, precise_weight: 0.6150649795598967, industry_name: '电子', source: 'csindex' },
 ];
 
-/** 创业板指同一天的十大权重，取自国证官网的真实回包；国证只有两位小数、没有未取整的权重。 */
+/** 创业板R 同一天的十大权重，取自国证官网的真实回包；国证只有两位小数、没有未取整的权重。 */
 const CNI_ROWS: IndexTopHoldingRow[] = (
   [
     ['300750', '宁德时代', 12.87, '工业'],
@@ -77,7 +77,7 @@ describe('toIndexTopHoldings', () => {
   });
 
   it('国证的十行：名次和权重是字符串也能读，没有未取整权重时合计按公布值相加', () => {
-    const holdings = toIndexTopHoldings(CNI_ROWS, '399006.SZ');
+    const holdings = toIndexTopHoldings(CNI_ROWS, '399606.SZ');
 
     expect(holdings?.source).toBe('cnindex');
     expect(holdings?.top10Sum).toBe(49.04);
@@ -165,6 +165,9 @@ describe('toIndexTopHoldings', () => {
 });
 
 describe('持仓名单', () => {
+  // 成分相同、只留一只的：左边不在名单里，由右边那只代表。再添一对时定时任务仓库的名单也要同步
+  const SAME_CONSTITUENTS: ReadonlyMap<string, string> = new Map([['399006.SZ', '399606.SZ']]);
+
   it('名单里的指数都在跟踪名单里，不会留下早已不跟踪的代码', () => {
     const watched = new Set(INDEX_WATCHES.map((item) => item.code));
     INDEX_HOLDINGS_CODES.forEach((code) => expect(watched.has(code)).toBe(true));
@@ -173,11 +176,19 @@ describe('持仓名单', () => {
   it('跟踪名单里带沪深、中证后缀的指数都在持仓名单里：新加一只 A 股指数时必须一并决定它的持仓怎么同步', () => {
     const ashare = INDEX_WATCHES.map((item) => item.code).filter((code) => csindexSymbol(code) != null);
     expect(ashare.length).toBeGreaterThan(0);
-    ashare.forEach((code) => expect(hasIndexHoldings(code)).toBe(true));
+    for (const code of ashare) {
+      const twin = SAME_CONSTITUENTS.get(code);
+      if (twin) {
+        // 不在名单里的那一只，替它的那只必须在名单里
+        expect(hasIndexHoldings(twin)).toBe(true);
+        continue;
+      }
+      expect(hasIndexHoldings(code)).toBe(true);
+    }
   });
 
-  it('恒生、恒生医疗、标普500、美元兑人民币不在名单里', () => {
-    ['HSI.HI', 'HSHCI.HI', 'SPX.OTH', 'USDCNH.OTH'].forEach((code) => {
+  it('恒生、恒生医疗、标普500、美元兑人民币、创业板指不在名单里', () => {
+    ['HSI.HI', 'HSHCI.HI', 'SPX.OTH', 'USDCNH.OTH', ...Array.from(SAME_CONSTITUENTS.keys())].forEach((code) => {
       expect(hasIndexHoldings(code)).toBe(false);
     });
   });
