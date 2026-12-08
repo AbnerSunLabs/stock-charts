@@ -81,6 +81,8 @@ const TOTAL_SLACK = HOLDING_COUNT * 0.005;
 const TOTAL_SLACK_HUNDREDTHS = HOLDING_COUNT / 2;
 /** 小数相加的误差：容差正好卡在边界上的合法快照（合计 100.05%）不能被这点误差误拒 */
 const FLOAT_EPSILON = 1e-9;
+/** 未取整权重和公布的两位小数是同一个数：差在半个末位以内 */
+const PUBLISHED_WEIGHT_TOLERANCE = 0.005;
 
 /** 交易所简称里用来对齐的空格（如「五 粮 液」）和首尾空白都不带到界面上。 */
 export function tidySecurityName(name: string): string {
@@ -133,6 +135,7 @@ export function toIndexTopHoldings(
   if (!ISO_DATE_RE.test(asOf) || !source) return null;
 
   const byRank = new Map<number, IndexHolding>();
+  const codes = new Set<string>();
   let total = 0;
   // 画在标签上的十个公布权重，按整数加
   let shownHundredths = 0;
@@ -145,11 +148,17 @@ export function toIndexTopHoldings(
     const code = readText(row.security_code);
     const name = tidySecurityName(readText(row.security_name));
     if (weight == null || rank == null || !code || !name || byRank.has(rank)) continue;
+    if (codes.has(code)) return null;
+    codes.add(code);
     byRank.set(rank, { rank, code, name, weight, industry: readText(row.industry_name) });
     shownHundredths += Math.round(weight * 100);
     // 中证另外给了未取整的权重，相加才对得上官网的合计；国证只有两位小数。
-    // 未取整的权重超出 (0, 100] 说明这一列写坏了，合计退回用公布的权重
+    // 超出 (0, 100] 的当作这一列没有，合计退回用公布的权重。
+    // 两个数都在范围内、却对不上公布值的两位小数，整份就是写坏了，不能画。
     const precise = readWeight(row.precise_weight);
+    if (precise != null && Math.abs(precise - weight) > PUBLISHED_WEIGHT_TOLERANCE + FLOAT_EPSILON) {
+      return null;
+    }
     total += precise ?? weight;
   }
 

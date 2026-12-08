@@ -174,6 +174,17 @@ function RailToggleIcon({ folded }: { folded: boolean }) {
  * 点开后侧栏盖在内容上并带一层遮罩，内容的宽度前后不变。
  * 换页淡入挂在 .research-content 的直接子级上：路由内容或加载骨架换入即重播。
  */
+
+/** 侧栏和内容区以外已经挂上的对话框。登录窗进场时焦点还停在侧栏上，也要把键盘交给它。 */
+function foreignDialogOpen(rail: HTMLElement | null, stage: HTMLElement | null): boolean {
+  const dialogs = document.querySelectorAll('[role="dialog"]');
+  for (const dialog of dialogs) {
+    if (rail?.contains(dialog) || stage?.contains(dialog)) continue;
+    return true;
+  }
+  return false;
+}
+
 export function ResearchShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? '';
   const narrow = useMediaQuery(NARROW_RAIL_QUERY);
@@ -184,6 +195,7 @@ export function ResearchShell({ children }: { children: ReactNode }) {
   const toggleRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const railRef = useRef<HTMLElement>(null);
+  const backdropRef = useRef<HTMLButtonElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   // 这次收起之后要不要把焦点交还折叠按钮
   const returnFocusRef = useRef(false);
@@ -235,16 +247,18 @@ export function ResearchShell({ children }: { children: ReactNode }) {
     stage?.setAttribute('inert', '');
     closeRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
-      // 焦点在侧栏和被盖住的内容以外的地方：比如侧栏打开之后页面又弹出来一个登录窗口
-      // （挂在页面主体下，不在被隔离的内容里）。键盘归那个更上面的浮层，侧栏不抢它的 Tab 和 Esc
+      // 登录窗一类的顶层对话框已经挂上时，进场动画还没把焦点挪进去，键盘也归它
+      if (foreignDialogOpen(rail, stage)) return;
+      // 遮罩属于这层侧栏。焦点在侧栏、遮罩、被盖住的内容之外时，才把键盘让给别的浮层
       const active = document.activeElement;
-      const inOtherLayer =
-        active !== null &&
-        active !== document.body &&
-        active !== document.documentElement &&
-        !rail?.contains(active) &&
-        !stage?.contains(active);
-      if (inOtherLayer) return;
+      const inDrawer =
+        active == null ||
+        active === document.body ||
+        active === document.documentElement ||
+        Boolean(rail?.contains(active)) ||
+        Boolean(stage?.contains(active)) ||
+        active === backdropRef.current;
+      if (!inDrawer) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -281,6 +295,7 @@ export function ResearchShell({ children }: { children: ReactNode }) {
     <div className="research-shell">
       {drawer ? (
         <button
+          ref={backdropRef}
           type="button"
           className="rail-backdrop"
           tabIndex={-1}

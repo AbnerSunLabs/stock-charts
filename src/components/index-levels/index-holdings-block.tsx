@@ -456,14 +456,21 @@ function useHoldingsTipPosition(
 ): void {
   // 提示卡收起那一刻图的宽度。之后宽度一变就是用户在缩放窗口，不等淡出、马上清位置
   const hiddenAtWidthRef = useRef<number | null>(null);
+  const shownAtWidthRef = useRef<number | null>(null);
   useLayoutEffect(() => {
     const tip = tipRef.current;
     const host = hostRef.current;
     if (!tip || !host) return undefined;
     if (!tipKey || !point) {
+      // 缩窗和收起撞在一起时，桌面那帧的位移还在，会把窄屏撑出横向滚动，空卡再闪到左上角
+      const widthChanged =
+        shownAtWidthRef.current !== null && shownAtWidthRef.current !== hostWidth;
+      shownAtWidthRef.current = null;
       if (hiddenAtWidthRef.current === null) hiddenAtWidthRef.current = hostWidth;
-      if (hostWidth !== hiddenAtWidthRef.current || prefersNoMotion()) {
+      if (widthChanged || hostWidth !== hiddenAtWidthRef.current || prefersNoMotion()) {
         tip.style.transform = '';
+        tip.style.opacity = '0';
+        tip.style.visibility = 'hidden';
         return undefined;
       }
       const timer = window.setTimeout(() => {
@@ -472,6 +479,9 @@ function useHoldingsTipPosition(
       return () => window.clearTimeout(timer);
     }
     hiddenAtWidthRef.current = null;
+    shownAtWidthRef.current = hostWidth;
+    tip.style.opacity = '';
+    tip.style.visibility = '';
     const [x, y] = point;
     // 图比提示卡还窄时，至少留出左边的边距
     const rightEdge = Math.max(TIP_EDGE, host.clientWidth - tip.offsetWidth - TIP_EDGE);
@@ -637,10 +647,22 @@ function useMeasuredWidths(
     };
     measure();
     if (typeof ResizeObserver === 'undefined') {
-      // 没有尺寸观察的旧内核：窗口大小变了就重量一次。排布只认量到的宽度，
-      // 不跟着窗口重量的话，缩窄之后还停在打开时的三栏，图被挤成一小块
-      window.addEventListener('resize', measure);
-      return () => window.removeEventListener('resize', measure);
+      // 没有尺寸观察的旧内核：窗口大小变了就重量一次。排布只认量到的宽度。
+      // 这次量到的图宽还是换栏前的，下一帧栏位变了再量一次，外侧标签才跟得上。
+      let frame = 0;
+      const onResize = () => {
+        measure();
+        if (typeof window.requestAnimationFrame !== 'function') return;
+        window.cancelAnimationFrame(frame);
+        frame = window.requestAnimationFrame(() => {
+          frame = window.requestAnimationFrame(measure);
+        });
+      };
+      window.addEventListener('resize', onResize);
+      return () => {
+        window.cancelAnimationFrame(frame);
+        window.removeEventListener('resize', onResize);
+      };
     }
     const observer = new ResizeObserver(measure);
     observer.observe(body);

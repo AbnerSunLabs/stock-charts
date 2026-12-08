@@ -243,6 +243,38 @@ describe('投研外壳的侧栏', () => {
     }
   });
 
+  it('登录窗已经挂上、焦点还在关闭按钮上时，按 Esc 不关侧栏', async () => {
+    await openDrawer();
+    const overlay = document.createElement('div');
+    overlay.setAttribute('role', 'dialog');
+    overlay.innerHTML = '<button type="button">使用 GitHub 登录</button>';
+    document.body.appendChild(overlay);
+    try {
+      const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      await act(async () => {
+        closeButton()?.dispatchEvent(escape);
+      });
+      expect(escape.defaultPrevented).toBe(false);
+      expect(backdrop()).not.toBeNull();
+      expect(rail()?.className).toBe('research-rail is-mobile-open');
+    } finally {
+      overlay.remove();
+    }
+  });
+
+  it('焦点落在遮罩上时，按 Esc 仍然收起侧栏', async () => {
+    await openDrawer();
+    await act(async () => {
+      backdrop()?.focus();
+    });
+    expect(document.activeElement).toBe(backdrop());
+
+    await press('Escape');
+
+    expect(backdrop()).toBeNull();
+    expect(document.activeElement).toBe(toggle());
+  });
+
   it('侧栏开着时按 Esc 只关侧栏：页面里别的浮层挂在 document 上的 Esc 处理不会跟着触发', async () => {
     // 页面里的浮层（比如指数选择器的下拉）把自己的 Esc 处理挂在 document 上，而且比侧栏先挂上：
     // 侧栏要是只在冒泡阶段处理，就算它先喊停也拦不住这个先注册的监听器

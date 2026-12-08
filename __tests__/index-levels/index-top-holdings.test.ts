@@ -131,6 +131,8 @@ describe('toIndexTopHoldings', () => {
     ['来源不认识', CSI_ROWS.map((row) => ({ ...row, source: 'wind' }))],
     ['十条各占 11%、合计 110%', CSI_ROWS.map((row) => ({ ...row, weight_pct: 11, precise_weight: 11 }))],
     ['同一天混进别家来源的行', patchRow(CSI_ROWS, 10, { source: 'cnindex' })],
+    ['同一只证券占了两个名次', patchRow(CSI_ROWS, 2, { security_code: '300604', security_name: '长川科技' })],
+    ['未取整权重和公布值不是同一个数', CSI_ROWS.map((row) => ({ ...row, weight_pct: 10, precise_weight: 0.1 }))],
   ])('%s时当作没有数据', (_label, rows) => {
     expect(toIndexTopHoldings(rows, '000905.SH')).toBeNull();
   });
