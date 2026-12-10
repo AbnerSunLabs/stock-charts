@@ -6,7 +6,12 @@ describe('中证医疗关联基金', () => {
   it('跟踪 399989，场内 512170，场外 162412', () => {
     const watch = INDEX_WATCHES.find(item => item.code === '399989.SZ');
     expect(watch?.name).toBe('中证医疗');
-    expect(watch?.chartEtf).toEqual({ code: '512170', name: '华宝中证医疗ETF' });
+    expect(watch?.chartEtf).toEqual({
+      code: '512170',
+      name: '华宝中证医疗ETF',
+      saluteBuy: 0.402,
+      saluteDate: '2023-08-21',
+    });
     expect(watch?.chartFund).toEqual({
       code: '162412',
       name: '华宝医疗ETF联接A',
@@ -32,6 +37,7 @@ describe('中证医疗关联基金', () => {
       { tradeDate: '2026-11-03', price: 0.312, side: 'sell' },
     ]);
     expect(isJournalLinkedEtf('512170')).toBe(true);
+    expect(isJournalLinkedEtf('159938')).toBe(true);
     expect(resolveEtfChartMarks('512170', { status: 'live', marks }, [])).toEqual(marks);
     expect(resolveEtfChartMarks('512170', { status: 'pending' }, [])).toEqual([]);
     expect(resolveEtfChartMarks('512170', { status: 'signed-out' }, [])).toEqual([]);
@@ -53,6 +59,27 @@ describe('中证医疗关联基金', () => {
     );
     expect(before).toHaveLength(2);
     expect(resolveEtfChartMarks('512170', { status: 'live', marks: after }, [])).toEqual(after);
+  });
+
+  it('159938 已登录只用自己的流水，未登录不画点', () => {
+    const marks = journalTradesToMarks(
+      [
+        { id: 'pharma', symbol: '159938' },
+        { id: 'medical', symbol: '512170' },
+      ],
+      [
+        { strategyId: 'medical', tradeDate: '2026-09-01', price: 0.286, side: 'buy', createdAt: '1' },
+        { strategyId: 'pharma', tradeDate: '2026-08-12', price: 0.41, side: 'sell', createdAt: '2' },
+        { strategyId: 'pharma', tradeDate: '2026-04-03', price: 0.38, side: 'buy', createdAt: '1' },
+      ],
+      '159938'
+    );
+    expect(marks).toEqual([
+      { tradeDate: '2026-04-03', price: 0.38, side: 'buy' },
+      { tradeDate: '2026-08-12', price: 0.41, side: 'sell' },
+    ]);
+    expect(resolveEtfChartMarks('159938', { status: 'live', marks }, [])).toEqual(marks);
+    expect(resolveEtfChartMarks('159938', { status: 'signed-out' }, [])).toEqual([]);
   });
 
   it('162412 只画已确认的四笔买入，交易失败不在里面', () => {

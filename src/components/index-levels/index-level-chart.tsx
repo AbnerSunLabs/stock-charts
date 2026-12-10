@@ -37,6 +37,7 @@ import {
   type PeHoverStats,
   type PePoint,
 } from "@/lib/index-levels/pe-series";
+import { SALUTE_BUY_LABEL, SALUTE_SELL_LABEL } from "@/lib/index-levels/catalog";
 
 export { domainOf, labelOf };
 
@@ -54,6 +55,14 @@ const LINE = "#8183d8";
 const PE_LINE = "#c4a15a";
 const BUY = "#05b169";
 const SELL = "#cf202f";
+/** EB（致敬买入）。沿用买卖点圆形徽章。 */
+const SALUTE = "#d97706";
+/** ES（致敬卖出）。和买点、成交绿红都分开。 */
+const SALUTE_SELL = "#1d4ed8";
+const SALUTE_MARK_R = 6.5;
+const SALUTE_TAG_H = SALUTE_MARK_R * 2;
+/** EB / ES 两个字母的胶囊宽。高度仍与买卖点圆标一致。 */
+const SALUTE_CAP_W = 22;
 const MIN_WINDOW = 15;
 const NO_LEVELS: number[] = [];
 
@@ -174,6 +183,9 @@ export function IndexLevelChart({
   onActiveLevel,
   presliced = false,
   peHistory = [],
+  salutePrice = null,
+  saluteDate = null,
+  saluteSells = [],
 }: {
   name: string;
   code: string;
@@ -211,6 +223,12 @@ export function IndexLevelChart({
    * 可见窗口只决定折线，分位不能跟着「近 5 年」被截短。
    */
   peHistory?: PePoint[];
+  /** 致敬买点价格。纵轴按这个价格留位置。 */
+  salutePrice?: number | null;
+  /** 成交日。徽章落在这一天，不是离价格最近的收盘。 */
+  saluteDate?: string | null;
+  /** 致敬卖出。每笔落在自己的成交日，portion 是占致敬仓位的百分比。 */
+  saluteSells?: ReadonlyArray<{ price: number; date: string; portion?: number }>;
 }) {
   const [innerSpan, setSpan] = useState<CloseSpan>("5");
   const span = spanProp ?? innerSpan;
@@ -220,6 +238,7 @@ export function IndexLevelChart({
     index: number;
     left: number;
     top: number;
+    salute: SaluteHover | null;
   } | null>(null);
   const [dragging, setDragging] = useState(false);
   const [seriesOn, setSeriesOn] = useState({ price: true, pe: true });
@@ -303,6 +322,9 @@ export function IndexLevelChart({
         showNow:
           levels.length > 0 &&
           rows[rows.length - 1]?.tradeDate === full[full.length - 1]?.tradeDate,
+        salutePrice,
+        saluteDate,
+        saluteSells,
       }),
     [
       rows,
@@ -314,6 +336,9 @@ export function IndexLevelChart({
       digits,
       activeLevel,
       full,
+      salutePrice,
+      saluteDate,
+      saluteSells,
     ],
   );
   const last = rows[rows.length - 1];
@@ -382,8 +407,8 @@ export function IndexLevelChart({
   const onPointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
     const svg = event.currentTarget;
     const rect = svg.getBoundingClientRect();
-    const scale = geom.width / (rect.width || 1);
-    const x = (event.clientX - rect.left) * scale;
+    const x = (event.clientX - rect.left) * (geom.width / (rect.width || 1));
+    const y = (event.clientY - rect.top) * (geom.height / (rect.height || 1));
 
     const state = drag.current;
     if (state && geom.width > 0) {
@@ -408,7 +433,9 @@ export function IndexLevelChart({
     }
     // 落在 B/S 徽章上时直接取那个买卖点，指标点太密时也能读到成交价。
     const badge = geom.marks.find((mark) => Math.abs(mark.x - x) <= 6);
-    const index = badge ? badge.index : nearestIndex(geom.xs, x);
+    const nearest = nearestIndex(geom.xs, x);
+    const salute = saluteUnderPointer(geom, x, y, rows[nearest]?.tradeDate ?? "");
+    const index = salute?.index ?? (badge ? badge.index : nearest);
     const showPeTip =
       seriesOn.pe &&
       peHistory.some((point) => point.tradeDate === rows[index]?.tradeDate);
@@ -422,11 +449,11 @@ export function IndexLevelChart({
     if (host && left + tipWidth > host.clientWidth - 8) {
       left = event.clientX - (hostRect?.left ?? rect.left) - tipWidth - 14;
     }
-    const lift = indexTip
+    const lift = (indexTip
       ? showPeTip ? 370 : 150
-      : showPeTip ? 292 : badge?.note ? 168 : 118;
+      : showPeTip ? 292 : badge?.note ? 168 : 118) + (salute?.side === "sell" ? 44 : salute ? 24 : 0);
     const top = Math.max(4, event.clientY - (hostRect?.top ?? rect.top) - lift);
-    setHover({ index, left, top });
+    setHover({ index, left, top, salute });
   };
 
   const ariaLabel = wide ? `${name}收盘折线与策略信号` : `${name}历史走势`;
@@ -490,6 +517,7 @@ export function IndexLevelChart({
                     rangePoints={full}
                     rangePeak={rangePeak}
                     mark={geom.marks.find((item) => item.index === hover.index)}
+                    salute={hover.salute}
                     pe={
                       seriesOn.pe
                         ? peHoverStats(
@@ -719,6 +747,7 @@ function ChartPlot({
           </text>
         </g>
       ) : null}
+      <SaluteTags geom={geom} />
       {geom.marks.map((mark) => (
         <g className="trade-mark" key={`${mark.side}-${mark.date}`}>
           <circle
@@ -746,6 +775,141 @@ function ChartPlot({
   );
 }
 
+interface SaluteBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+function boxesHit(box: SaluteBox, taken: SaluteBox[]): boolean {
+  return taken.some(
+    item =>
+      box.x < item.x + item.w &&
+      box.x + box.w > item.x &&
+      box.y < item.y + item.h &&
+      box.y + box.h > item.y,
+  );
+}
+
+/** 徽章互相挡住时整枚上移。买卖都只放两个字母。 */
+function layoutSalute(
+  geom: Geom,
+  x: number,
+  y: number,
+  taken: SaluteBox[],
+): { cx: number; cy: number; pillX: number; pillY: number; box: SaluteBox } {
+  const plotRight = geom.left + geom.innerW;
+  const cap = SALUTE_CAP_W / 2;
+  const cx = Math.max(geom.left + cap, Math.min(x, plotRight - cap));
+  let cy = Math.max(geom.top + SALUTE_MARK_R, Math.min(geom.top + geom.innerH - SALUTE_MARK_R, y));
+  const place = (centerY: number) => {
+    const pillY = centerY - SALUTE_MARK_R;
+    const box = { x: cx - cap, y: pillY, w: SALUTE_CAP_W, h: SALUTE_TAG_H };
+    return { cx, cy: centerY, pillX: box.x, pillY, box, hit: boxesHit(box, taken) };
+  };
+  let layout = place(cy);
+  if (layout.hit) {
+    cy = Math.max(geom.top + SALUTE_MARK_R, cy - SALUTE_TAG_H - 4);
+    layout = place(cy);
+  }
+  return layout;
+}
+
+function SaluteTags({ geom }: { geom: Geom }) {
+  const tags = saluteTagLayouts(geom);
+  if (tags.length === 0) return null;
+  return (
+    <>
+      {tags.map(tag => {
+        const sell = tag.side === "sell";
+        return (
+          <g
+            key={tag.key}
+            className="trade-mark salute-tag"
+            style={{ pointerEvents: "none" }}
+          >
+            <title>{sell ? "致敬卖出" : "致敬买入"}</title>
+            <rect
+              x={tag.layout.pillX}
+              y={tag.layout.pillY}
+              width={SALUTE_CAP_W}
+              height={SALUTE_TAG_H}
+              rx={SALUTE_MARK_R}
+              fill={sell ? SALUTE_SELL : SALUTE}
+              stroke="#ffffff"
+              strokeWidth={1.5}
+            />
+            <text x={tag.layout.cx} y={tag.layout.cy + 3} textAnchor="middle" fill="#ffffff">
+              {sell ? SALUTE_SELL_LABEL : SALUTE_BUY_LABEL}
+            </text>
+          </g>
+        );
+      })}
+    </>
+  );
+}
+
+interface SaluteHover {
+  index: number;
+  side: "buy" | "sell";
+  price: number;
+  portion: number | null;
+}
+
+interface SaluteTagLayout {
+  key: string;
+  side: "buy" | "sell";
+  price: number;
+  date: string;
+  index: number;
+  portion: number | null;
+  box: SaluteBox;
+  layout: { cx: number; cy: number; pillX: number; pillY: number };
+}
+
+/** 徽章布局。悬停命中和绘制共用，避免文字位置和热区错开。 */
+function saluteTagLayouts(geom: Geom): SaluteTagLayout[] {
+  if (geom.xs.length === 0) return [];
+  const items = [
+    ...(geom.salute
+      ? [{ ...geom.salute, side: "buy" as const, portion: null as number | null }]
+      : []),
+    ...geom.saluteSells.map(item => ({ ...item, side: "sell" as const })),
+  ];
+  const taken: SaluteBox[] = [];
+  return items.map(item => {
+    const layout = layoutSalute(geom, item.x, item.y, taken);
+    taken.push(layout.box);
+    return {
+      key: `${item.side}-${item.date}`,
+      side: item.side,
+      price: item.price,
+      date: item.date,
+      index: geom.xs.indexOf(item.x),
+      portion: item.portion,
+      box: layout.box,
+      layout,
+    };
+  });
+}
+
+/** 指针在徽章上时用这一笔；否则十字线落到成交日也补上。 */
+function saluteUnderPointer(geom: Geom, x: number, y: number, date: string): SaluteHover | null {
+  const tags = saluteTagLayouts(geom);
+  const pad = 4;
+  const hit = tags.find(
+    tag =>
+      x >= tag.box.x - pad &&
+      x <= tag.box.x + tag.box.w + pad &&
+      y >= tag.box.y - pad &&
+      y <= tag.box.y + tag.box.h + pad,
+  );
+  const tag = hit ?? tags.find(item => item.date === date);
+  if (!tag || tag.index < 0) return null;
+  return { index: tag.index, side: tag.side, price: tag.price, portion: tag.portion };
+}
+
 function TipBody({
   name,
   code,
@@ -756,6 +920,7 @@ function TipBody({
   rangePoints,
   rangePeak,
   mark,
+  salute,
   pe,
 }: {
   name: string;
@@ -767,6 +932,7 @@ function TipBody({
   rangePoints: IndexClosePoint[];
   rangePeak: SeriesPeak | null;
   mark?: { side: "buy" | "sell"; price: number; note: BuyPointNote | null };
+  salute: SaluteHover | null;
   pe: PeHoverStats | null;
 }) {
   const point = rows[index];
@@ -833,8 +999,27 @@ function TipBody({
         </div>
       ) : null}
       {mark?.note ? <BuyNote note={mark.note} /> : null}
+      {salute ? <SaluteNote salute={salute} digits={digits} /> : null}
       {pe ? <PeNote stats={pe} /> : null}
     </>
+  );
+}
+
+function SaluteNote({ salute, digits }: { salute: SaluteHover; digits: number }) {
+  const sell = salute.side === "sell";
+  return (
+    <div className={sell ? "tip-salute sell" : "tip-salute buy"}>
+      <div>
+        <em>{sell ? "E大致敬卖出：" : "E大致敬买入："}</em>
+        {fmtClose(salute.price, digits)}
+      </div>
+      {sell && salute.portion != null ? (
+        <div>
+          <em>致敬卖出分割：</em>
+          {salute.portion}%
+        </div>
+      ) : null}
+    </div>
   );
 }
 

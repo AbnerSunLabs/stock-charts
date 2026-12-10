@@ -45,6 +45,17 @@ export interface ChartGeom {
   levelY: number | null;
   /** 最新收盘的琥珀线与右侧价格。窗口没落到最新一天时为空。 */
   now: { x: number; y: number; tagY: number; label: string } | null;
+  /** 致敬买点。横坐标是成交日，纵坐标是成交价。 */
+  salute: { x: number; y: number; tagY: number; price: number; date: string } | null;
+  /** 致敬卖出。窗口外的成交日不画。 */
+  saluteSells: Array<{
+    x: number;
+    y: number;
+    tagY: number;
+    price: number;
+    date: string;
+    portion: number | null;
+  }>;
   marks: GeomMark[];
 }
 
@@ -210,6 +221,12 @@ export function buildChartGeom(
     digits: number;
     level: number | null;
     showNow: boolean;
+    /** 纳入纵轴，避免价格落在可见收盘之外时画到图外。 */
+    salutePrice?: number | null;
+    /** 成交日。不在当前窗口内就不画。 */
+    saluteDate?: string | null;
+    /** 致敬卖出。只画落在当前窗口里的成交日。 */
+    saluteSells?: ReadonlyArray<{ price: number; date: string; portion?: number }> | null;
   }
 ): ChartGeom {
   const empty: ChartGeom = {
@@ -229,6 +246,8 @@ export function buildChartGeom(
     peTicks: [],
     levelY: null,
     now: null,
+    salute: null,
+    saluteSells: [],
     marks: [],
   };
   if (size.width < 40 || size.height < 40 || rows.length === 0) return empty;
@@ -241,7 +260,15 @@ export function buildChartGeom(
   const bottom = PLOT_BOTTOM;
   const innerW = size.width - left - right;
   const innerH = size.height - top - bottom;
-  const [y0, y1] = plotDomain(rows, code, options.fromZero, options.extras);
+  const saluteAt = saluteIndex(rows, options.saluteDate);
+  const salutePrice = saluteAt == null ? null : finitePrice(options.salutePrice);
+  const visibleSells = visibleSaluteSells(rows, options.saluteSells);
+  const domainExtras = [
+    ...options.extras,
+    ...(salutePrice == null ? [] : [salutePrice]),
+    ...visibleSells.map(item => item.price),
+  ];
+  const [y0, y1] = plotDomain(rows, code, options.fromZero, domainExtras);
   const t0 = Date.parse(rows[0].tradeDate);
   const t1 = Date.parse(rows[rows.length - 1].tradeDate);
   const xAt = (index: number) =>
@@ -336,7 +363,74 @@ export function buildChartGeom(
     peTicks: pe.ticks,
     levelY,
     now,
+    salute: placeSalute(salutePrice, saluteAt, rows, xs, yAt, top, innerH),
+    saluteSells: visibleSells.flatMap(item => {
+      const placed = placeSalute(item.price, item.index, rows, xs, yAt, top, innerH);
+      return placed ? [{ ...placed, portion: item.portion }] : [];
+    }),
     marks: places,
+  };
+}
+
+function finitePrice(price: number | null | undefined): number | null {
+  return price != null && Number.isFinite(price) ? price : null;
+}
+
+/** 落在当前窗口里的致敬卖出，供纵轴和落点共用。 */
+function visibleSaluteSells(
+  rows: IndexClosePoint[],
+  sells: ReadonlyArray<{ price: number; date: string; portion?: number }> | null | undefined
+): Array<{ price: number; index: number; portion: number | null }> {
+  return (sells ?? []).flatMap(sell => {
+    const price = finitePrice(sell.price);
+    const index = saluteIndex(rows, sell.date);
+    const portion = sell.portion != null && Number.isFinite(sell.portion) ? sell.portion : null;
+    return price == null || index == null ? [] : [{ price, index, portion }];
+  });
+}
+
+/** 成交日在当前窗口里的下标。窗口外返回空，避免贴到可见区间的端点。 */
+function saluteIndex(
+  rows: IndexClosePoint[],
+  date: string | null | undefined
+): number | null {
+  if (!date || rows.length === 0) return null;
+  const target = Date.parse(date);
+  if (!Number.isFinite(target)) return null;
+  const first = Date.parse(rows[0].tradeDate);
+  const last = Date.parse(rows[rows.length - 1].tradeDate);
+  if (target < first || target > last) return null;
+  let lo = 0;
+  let hi = rows.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (Date.parse(rows[mid].tradeDate) < target) lo = mid + 1;
+    else hi = mid;
+  }
+  if (lo === 0) return 0;
+  const prev = Math.abs(Date.parse(rows[lo - 1].tradeDate) - target);
+  const next = Math.abs(Date.parse(rows[lo].tradeDate) - target);
+  return prev <= next ? lo - 1 : lo;
+}
+
+/** 横轴用成交日，纵轴用成交价，并夹在绘图区内。 */
+function placeSalute(
+  price: number | null,
+  index: number | null,
+  rows: IndexClosePoint[],
+  xs: number[],
+  yAt: (value: number) => number,
+  top: number,
+  innerH: number
+): ChartGeom['salute'] {
+  if (price == null || index == null) return null;
+  const y = yAt(price);
+  return {
+    x: xs[index],
+    y,
+    tagY: Math.max(top + 10, Math.min(top + innerH - 10, y)),
+    price,
+    date: rows[index].tradeDate,
   };
 }
 

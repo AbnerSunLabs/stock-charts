@@ -762,6 +762,11 @@
   font-size: 11px;
   font-weight: 600;
 }
+.index-levels .salute-tag text {
+  fill: #fff;
+  font-size: 8.5px;
+  font-weight: 700;
+}
 
 .index-levels .level-sheet {
   margin: 8px -24px 0;
@@ -1003,6 +1008,21 @@
 }
 .index-levels .tip-trade.sell em {
   color: var(--red);
+}
+.index-levels .tip-salute {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px dashed #e2e8f0;
+}
+.index-levels .tip-salute em {
+  color: var(--text);
+  font-weight: 600;
+}
+.index-levels .tip-salute.buy em {
+  color: #d97706;
+}
+.index-levels .tip-salute.sell em {
+  color: #1d4ed8;
 }
 .index-levels .tip-buy-note {
   display: grid;

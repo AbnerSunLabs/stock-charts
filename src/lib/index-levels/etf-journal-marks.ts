@@ -1,8 +1,8 @@
 import { extractEtfCode } from '@/lib/market/market-primitives';
 import type { EtfTradeMark } from '@/lib/index-levels/trade-marks';
 
-/** 点位页上跟网格流水走的场内代码。512170 不另存一份快照。 */
-export const JOURNAL_LINKED_ETFS = ['563360', '512170'] as const;
+/** 点位页上跟网格流水走的场内代码。512170、159938 不另存一份快照。 */
+export const JOURNAL_LINKED_ETFS = ['563360', '512170', '159938'] as const;
 
 /** 这只场内基金的买卖点是否必须跟网格流水走。 */
 export function isJournalLinkedEtf(code: string | undefined): boolean {
@@ -46,7 +46,7 @@ export function journalTradesToMarks(
 
 /**
  * 已登录且标的在关联名单里时只用流水。还在读时先不画。
- * 未登录用调用方给的快照；512170 没有快照，所以未登录不画点。
+ * 未登录用调用方给的快照；512170、159938 没有快照，所以未登录不画点。
  */
 export function resolveEtfChartMarks(
   code: string | undefined,

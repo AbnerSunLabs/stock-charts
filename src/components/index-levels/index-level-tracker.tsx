@@ -558,8 +558,8 @@ const FUND_TRADE_MARKS: Record<string, EtfTradeMark[]> = {
 };
 
 /**
- * 关联标的折线：场内 ETF 与场外基金两张齐全时一行两列并排，
- * 只配置其中一张时维持整行宽版。
+ * 关联标的折线。场内 ETF 始终占半行，和已有场内图同宽。
+ * 只有场外、没有场内时才整行。
  */
 function LinkedFundCharts({
   watch,
@@ -599,6 +599,9 @@ function LinkedFundCharts({
         span={span}
         marks={etfMarks}
         priceDigits={3}
+        salutePrice={watch.chartEtf.saluteBuy}
+        saluteDate={watch.chartEtf.saluteDate}
+        saluteSells={watch.chartEtf.saluteSells}
       />
     </article>
   ) : null;
@@ -636,7 +639,7 @@ function LinkedFundCharts({
           <h2>跟踪基金</h2>
         </div>
       </div>
-      <div className={etf && fund ? "fund-grid" : "fund-grid is-single"}>
+      <div className={etf ? "fund-grid" : "fund-grid is-single"}>
         {etf}
         {fund}
       </div>

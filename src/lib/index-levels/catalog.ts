@@ -21,7 +21,17 @@ export interface IndexChartEtf {
   name: string;
   /** 代码旁的外链，例如且慢发车页。 */
   href?: string;
+  /** 致敬买点价格。纵轴按这个价格留出位置。 */
+  saluteBuy?: number;
+  /** 买入成交日。徽章横坐标落在这一天，不按价格就近吸附。 */
+  saluteDate?: string;
+  /** 已成交的致敬卖出。portion 是这一笔占致敬仓位的百分比。 */
+  saluteSells?: ReadonlyArray<{ price: number; date: string; portion: number }>;
 }
+
+/** 折线徽章上的短文案。EB 是致敬买入，ES 是致敬卖出。 */
+export const SALUTE_BUY_LABEL = 'EB';
+export const SALUTE_SELL_LABEL = 'ES';
 
 export interface IndexWatch {
   code: string;
@@ -107,7 +117,12 @@ export const INDEX_WATCHES: IndexWatch[] = [
   {
     code: '399989.SZ',
     name: '中证医疗',
-    chartEtf: { code: '512170', name: '华宝中证医疗ETF' },
+    chartEtf: {
+      code: '512170',
+      name: '华宝中证医疗ETF',
+      saluteBuy: 0.402,
+      saluteDate: '2023-08-21',
+    },
     chartFund: {
       code: '162412',
       name: '华宝医疗ETF联接A',
@@ -137,6 +152,12 @@ export const INDEX_WATCHES: IndexWatch[] = [
   {
     code: '000991.SH',
     name: '全指医药',
+    chartEtf: {
+      code: '159938',
+      name: '医药卫生ETF',
+      saluteBuy: 0.69,
+      saluteDate: '2022-09-23',
+    },
     levels: [
       { name: '大级别支撑', point: 9600, label: '9600' },
       { name: '建仓', point: 9400, label: '9400–9500' },
@@ -333,6 +354,18 @@ export const INDEX_WATCHES: IndexWatch[] = [
   {
     code: '000993.SH',
     name: '全指信息',
+    chartEtf: {
+      code: '159939',
+      name: '广发中证全指信息技术ETF',
+      saluteBuy: 0.932,
+      saluteDate: '2022-10-10',
+      saluteSells: [
+        { price: 0.62, date: '2023-03-23', portion: 30 },
+        { price: 0.678, date: '2024-11-13', portion: 50 },
+        // 卖掉剩余仓位并留 100 份。30% 与 50% 之后按 20% 记。
+        { price: 0.726, date: '2025-02-21', portion: 20 },
+      ],
+    },
     levels: [{ name: '压力', point: 7000, label: '7000' }],
     quotes: [
       {
@@ -393,6 +426,16 @@ export const INDEX_WATCHES: IndexWatch[] = [
   {
     code: 'HSI.HI',
     name: '恒生指数',
+    chartEtf: {
+      code: '159920',
+      name: '华夏恒生ETF',
+      saluteBuy: 0.979,
+      saluteDate: '2022-03-15',
+      saluteSells: [
+        { price: 1.193, date: '2023-01-16', portion: 20 },
+        { price: 1.456, date: '2025-02-24', portion: 20 },
+      ],
+    },
     levels: [
       { name: '最后一笔', point: 33000, label: '33000' },
       { name: '长期卖出', point: 32500, label: '32500' },
