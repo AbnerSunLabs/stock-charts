@@ -208,7 +208,7 @@ export function GridCalculatorView({
                       disabled={errors.length > 0}
                       onClick={onGenerate}
                     >
-                      按当前参数生成策略
+                      按当前参数开始推演
                     </Button>
                   )}
                 </div>
