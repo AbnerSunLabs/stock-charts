@@ -1,19 +1,19 @@
-__tests__/index-levels/a500-trades.test.ts
-  s_56adf5e66eff35::t_9f8d352d133da9 4,19-45
-docs/superpowers/specs/2026-10-20-index-level-sync.md
-  s_54e155c02d6ea1::t_b97c9c05e24d10 55
 src/components/index-levels/index-level-chart.tsx
   s_54e155c02d6ea1::t_1140fec57bc163 4,66-76,268-304
-src/components/index-levels/index-level-tracker.tsx
-  s_54e155c02d6ea1::t_56c477535e951a 21-22,169-171,275,441,449,464
 src/hooks/use-etf-journal-marks.ts
   s_f849232bbdd1d6::t_d3c9943f8d8d73 1-62
+src/lib/index-levels/a500-etf-trades.ts
+  s_54e155c02d6ea1::t_c03c7391a57e04 3
+docs/superpowers/specs/2026-10-20-index-level-sync.md
+  s_54e155c02d6ea1::t_b97c9c05e24d10 55
+src/components/index-levels/index-level-tracker.tsx
+  s_54e155c02d6ea1::t_56c477535e951a 21-22,169-171,275,441,449,464
+__tests__/index-levels/a500-trades.test.ts
+  s_56adf5e66eff35::t_9f8d352d133da9 4,19-45
 src/lib/index-levels/etf-journal-marks.ts
   s_54e155c02d6ea1::t_25bb507cea99c7 1-52
 src/app/view/index-levels/index-levels.css
   s_54e155c02d6ea1::t_053def99873a57 314-320
-src/lib/index-levels/a500-etf-trades.ts
-  s_54e155c02d6ea1::t_c03c7391a57e04 3
 ---
 {
   "schema_version": "authorship/3.0.0",
