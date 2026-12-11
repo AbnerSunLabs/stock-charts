@@ -1,9 +1,9 @@
 .cursor/rules/dual-repo-branch-sync.mdc
-  s_9353f15f7ea30b::t_354bbebb23be05 28
+  s_65e8a2bf18bf98::t_df1f24a212090a 28
 AGENTS.md
-  s_9353f15f7ea30b::t_8957a05883c7c0 141
+  s_65e8a2bf18bf98::t_76610332f85b6f 141
 CLAUDE.md
-  s_9353f15f7ea30b::t_c347d95b86a061 58,62,64,66-69
+  s_65e8a2bf18bf98::t_b3d78db2194e5a 58,62,64,66-69
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -11,10 +11,10 @@ CLAUDE.md
   "base_commit_sha": "73d241c213820a571bddc196b08ceab8b034de92",
   "prompts": {},
   "sessions": {
-    "s_9353f15f7ea30b": {
+    "s_65e8a2bf18bf98": {
       "agent_id": {
         "tool": "claude",
-        "id": "s_9353f15f7ea30b",
+        "id": "ff065339-7bfd-42f5-bf9d-2421e0d069a7",
         "model": "unknown"
       },
       "human_author": "AbnerSun <sunyujiejohn@sina.com>"
