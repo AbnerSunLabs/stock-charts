@@ -3,6 +3,7 @@ import {
   buildFamilyAssetSankeyLinks,
   hasSankeyLiabilityHub,
   isSankeyHubNode,
+  stripSankeyDisambiguator,
 } from '@/lib/family-finance/asset-sankey';
 
 function asset(
@@ -120,6 +121,24 @@ describe('buildFamilyAssetSankeyLinks', () => {
     expect(links.some(l => l.source.startsWith('负债') && l.target.startsWith('总资产') && l.value === 40)).toBe(
       true
     );
+  });
+
+  it('amountsVisible=false 时同名同成员的两个资产保持独立节点 key，且展示文案不变', () => {
+    const items = [
+      asset({ id: 'a1', name: '招商银行', amount: 30, fourPot: 'liquid', memberId: 'm1' }),
+      asset({ id: 'a2', name: '招商银行', amount: 70, fourPot: 'stable', memberId: 'm1' }),
+    ];
+    const links = buildFamilyAssetSankeyLinks(items, members, { amountsVisible: false });
+    const leafTargets = links
+      .filter(l => l.source.startsWith('活钱') || l.source.startsWith('稳钱'))
+      .map(l => l.target);
+
+    expect(leafTargets).toHaveLength(2);
+    expect(new Set(leafTargets).size).toBe(2);
+    expect(leafTargets.map(stripSankeyDisambiguator)).toEqual([
+      '招商银行 · 我 · ****',
+      '招商银行 · 我 · ****',
+    ]);
   });
 });
 

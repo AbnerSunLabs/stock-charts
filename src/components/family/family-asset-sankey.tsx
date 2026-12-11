@@ -10,6 +10,7 @@ import {
   isSankeyHubNode,
   SANK_LIABILITY_HUB_PREFIX,
   SANK_TOTAL_HUB_PREFIX,
+  stripSankeyDisambiguator,
   type FamilyAssetSankeyLink,
 } from '@/lib/family-finance/asset-sankey';
 import { formatCny } from '@/lib/family-finance/format';
@@ -18,8 +19,8 @@ import { useFamilyChartAnimate } from '@/components/family/family-motion';
 
 const Sankey = dynamic(() => import('@ant-design/charts').then(mod => mod.Sankey), {
   ssr: false,
-  /* 状态变化：图表库异步加载占位——骨架扫光统一走 motion-skeleton（--bg-muted 未定义会呈透明洞） */
-  loading: () => <div className="motion-skeleton h-[360px] rounded-lg" />,
+  /* 状态变化：图表库异步加载占位——骨架扫光统一走 motion-skeleton（与成图 420px 等高） */
+  loading: () => <div className="motion-skeleton h-[420px] rounded-lg" />,
 });
 
 /** 负债 / 总资产柱额外描边加宽。 */
@@ -178,7 +179,7 @@ export function FamilyAssetSankey({ items, members, height = 420 }: FamilyAssetS
         }}
         tooltip={{
           title: (d: { key?: string; source?: { key?: string }; target?: { key?: string } }) =>
-            d.key ?? d.source?.key ?? d.target?.key ?? '',
+            stripSankeyDisambiguator(d.key ?? d.source?.key ?? d.target?.key ?? ''),
           items: [
             {
               field: 'value',

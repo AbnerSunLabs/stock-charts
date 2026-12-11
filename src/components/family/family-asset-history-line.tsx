@@ -62,6 +62,7 @@ function AssetHistoryLineChart({
       data={data}
       xField="date"
       yField="amount"
+      seriesField="type"
       colorField="type"
       height={260}
       animate={chartAnimate}
@@ -124,15 +125,17 @@ export function FamilyAssetHistoryLine({
     <div className="family-asset-history-card">
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <h3 className="m-0 text-sm font-medium">{title}</h3>
-        <div className="text-right">
-          <div className="family-asset-history-card__summary-label text-xs">
-            三笔钱合计
+        {points.length > 0 ? (
+          <div className="text-right">
+            <div className="family-asset-history-card__summary-label text-xs">
+              三笔钱合计
+            </div>
+            <div className="family-asset-history-card__summary-value family-finance-monetary-value text-sm font-medium">
+              {/* 状态变化：金额显隐切换——文本金额 blur+opacity 淡切（同宽掩码防抖动） */}
+              <FamilyAmountText amount={latest} />
+            </div>
           </div>
-          <div className="family-asset-history-card__summary-value family-finance-monetary-value text-sm font-medium">
-            {/* 状态变化：金额显隐切换——文本金额 blur+opacity 淡切（同宽掩码防抖动） */}
-            <FamilyAmountText amount={latest} />
-          </div>
-        </div>
+        ) : null}
       </div>
       {/* 状态变化：空态 ↔ 图表互切——分支 key 仅在有无数据翻转时变化，small 档淡入 */}
       {points.length === 0 ? (

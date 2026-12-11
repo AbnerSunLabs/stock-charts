@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   App,
   Button,
   Form,
@@ -63,6 +64,7 @@ export function FamilyPoliciesPage({
   const repo = useMemo(() => new FamilyFinanceRepository(createBrowserSupabaseClient()), []);
 
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [ownMembers, setOwnMembers] = useState<FamilyMember[]>([]);
   const members = sharedMembers ?? ownMembers;
   const [policies, setPolicies] = useState<InsurancePolicy[]>([]);
@@ -80,6 +82,7 @@ export function FamilyPoliciesPage({
     // 状态变化：首屏加载 → 表格骨架；保单增删改 → 静默刷新（弹窗按钮自有 confirmLoading）
     const silent = loadedOnceRef.current;
     if (!silent) setLoading(true);
+    setLoadError(null);
     try {
       if (usesSharedMembers) {
         const p = await repo.listPolicies();
@@ -90,12 +93,13 @@ export function FamilyPoliciesPage({
         setOwnMembers(m);
         setPolicies(p);
       }
+      loadedOnceRef.current = true;
     } catch (e) {
       const reason = describeError(e, '保单加载失败，请重试');
+      setLoadError(reason);
       // 静默刷新失败：保留旧数据（回滚提示），明确告知当前展示的是最近一次数据
       message.error(silent ? `数据刷新失败，当前展示的是最近一次数据（${reason}）` : reason);
     } finally {
-      loadedOnceRef.current = true;
       if (!silent) setLoading(false);
       // 刷新落定后清算删除淡出标记：失败时旧数据仍在的行恢复可见，杜绝幽灵行
       settleRemovals();
@@ -219,17 +223,27 @@ export function FamilyPoliciesPage({
           )}
           <Space wrap size="small">
             <span className="text-sm text-[var(--text-muted)]">覆盖摘要：</span>
-            {/* 状态变化：保单增删后 ✓/○ 与配色翻转 —— Tag 颜色过渡（small 档），状态翻转有交代 */}
-            {coverage.map(c => (
-              <Tag
-                key={c.policyType}
-                color={c.covered ? 'success' : 'default'}
-                className={TAG_TRANSITION_CLASS}
-              >
-                {POLICY_TYPE_LABELS[c.policyType]}
-                {c.covered ? '✓' : '○'}
-              </Tag>
-            ))}
+            {loading && policies.length === 0 ? (
+              COVERAGE_POLICY_TYPES.map(type => (
+                <span
+                  key={type}
+                  className="motion-skeleton inline-block h-[22px] w-12 rounded"
+                  aria-hidden
+                />
+              ))
+            ) : (
+              /* 状态变化：保单增删后 ✓/○ 与配色翻转 —— Tag 颜色过渡（small 档），状态翻转有交代 */
+              coverage.map(c => (
+                <Tag
+                  key={c.policyType}
+                  color={c.covered ? 'success' : 'default'}
+                  className={TAG_TRANSITION_CLASS}
+                >
+                  {POLICY_TYPE_LABELS[c.policyType]}
+                  {c.covered ? '✓' : '○'}
+                </Tag>
+              ))
+            )}
           </Space>
         </div>
         <Space>
@@ -244,12 +258,33 @@ export function FamilyPoliciesPage({
         </Space>
       </div>
 
+      {loadError ? (
+        <Alert
+          type="error"
+          showIcon
+          message={policies.length > 0 ? '保单刷新失败，当前展示上次结果' : '保单数据加载失败'}
+          description={loadError}
+          action={
+            <Button size="small" onClick={() => void reload()}>
+              重试
+            </Button>
+          }
+        />
+      ) : null}
+
       <Table
         loading={loading}
         rowKey="id"
         dataSource={policies}
-        pagination={{ pageSize: 10 }}
+        pagination={{ pageSize: 10, hideOnSinglePage: true }}
         scroll={{ x: 'max-content' }}
+        locale={{
+          emptyText: loading
+            ? ' '
+            : loadError && policies.length === 0
+              ? '保单加载失败'
+              : '暂无保单记录，点击「+ 添加保单」录入家庭保障',
+        }}
         /* 状态变化：删除确认成功 → 该行先淡出（exit-small）再静默刷新数据 */
         rowClassName={record => (removingIds.has(record.id) ? 'family-row-removing' : '')}
         columns={[
@@ -384,10 +419,10 @@ export function FamilyPoliciesPage({
             <Input />
           </Form.Item>
           <Form.Item name="coverageAmount" label="保额" rules={[{ required: true }]}>
-            <InputNumber min={0} precision={2} className="w-full" />
+            <InputNumber min={0} precision={2} className="w-full" style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item name="annualPremium" label="年缴" rules={[{ required: true }]}>
-            <InputNumber min={0} precision={2} className="w-full" />
+            <InputNumber min={0} precision={2} className="w-full" style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item name="status" label="状态" rules={[{ required: true }]}>
             <Select

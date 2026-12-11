@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { Card, Empty, Segmented } from 'antd';
+import { Button, Card, Empty, Segmented } from 'antd';
 import {
   filterBalanceSnapshots,
   shanghaiTodayIso,
@@ -25,8 +26,8 @@ import {
 
 const Line = dynamic(() => import('@ant-design/charts').then(mod => mod.Line), {
   ssr: false,
-  /* 状态变化：图表库异步加载占位——骨架扫光统一走 motion-skeleton（--bg-muted 未定义会呈透明洞） */
-  loading: () => <div className="motion-skeleton h-full min-h-[220px] rounded-lg" />,
+  /* 状态变化：图表库异步加载占位——与容器 min-height 360px 对齐 */
+  loading: () => <div className="motion-skeleton h-full min-h-[360px] rounded-lg" />,
 });
 
 const RANGE_OPTIONS: { label: string; value: BalanceTrendRange }[] = [
@@ -44,13 +45,14 @@ function formatTrendDate(value: string): string {
   return formatMonthDay(value);
 }
 
-/** 跟踪容器高度，使折线填满 KPI 行拉伸后的卡片。 */
-function useContainerHeight(): [RefObject<HTMLDivElement>, number] {
+/** 跟踪容器高度，使折线填满 KPI 行拉伸后的卡片。加载态结束后重新绑定 ResizeObserver。 */
+function useContainerHeight(active: boolean): [RefObject<HTMLDivElement>, number] {
   const ref = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(360);
   const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    if (!active) return;
     const el = ref.current;
     if (!el) return;
     const commit = () => {
@@ -70,7 +72,7 @@ function useContainerHeight(): [RefObject<HTMLDivElement>, number] {
       observer.disconnect();
       if (timerRef.current != null) window.clearTimeout(timerRef.current);
     };
-  }, []);
+  }, [active]);
 
   return [ref, height];
 }
@@ -167,7 +169,7 @@ export function FamilyBalanceTrendChart({
 }: FamilyBalanceTrendChartProps) {
   const [range, setRange] = useState<BalanceTrendRange>('90d');
   const asOfDate = useMemo(() => shanghaiTodayIso(), []);
-  const [chartBodyRef, chartHeight] = useContainerHeight();
+  const [chartBodyRef, chartHeight] = useContainerHeight(!loading);
 
   const filtered = useMemo(
     () => filterBalanceSnapshots(points, range, asOfDate),
@@ -225,7 +227,19 @@ export function FamilyBalanceTrendChart({
               animationTimingFunction: 'var(--motion-ease-out)',
             }}
           >
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyDescription} />
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyDescription}>
+              {points.length > 0 && range !== 'all' ? (
+                <Button size="small" onClick={() => setRange('all')}>
+                  查看全部历史
+                </Button>
+              ) : points.length === 0 ? (
+                <Link href="/view/family/ledger">
+                  <Button type="primary" shape="round" size="small">
+                    前往更新资产
+                  </Button>
+                </Link>
+              ) : null}
+            </Empty>
           </div>
         )}
       </div>

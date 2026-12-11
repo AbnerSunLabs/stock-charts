@@ -96,20 +96,26 @@ export function FamilyMentalAccountLiquid({
   const reducedMotion = usePrefersReducedMotion();
 
   return (
-    <div className="flex items-center gap-3 sm:gap-4">
+    <div className="flex flex-col items-center gap-3 sm:flex-row sm:gap-4">
       <Tooltip
         open={liquidTipOpen}
         title={`当前金额：${currentAmountLabel}`}
         placement="top"
         mouseEnterDelay={0.05}
       >
-        {/* 状态变化：滚动进出视口——波浪是无限循环动画，离开视口即卸载图表停止重绘 */}
+        {/* 状态变化：滚动进出视口——波浪是无限循环动画，离开视口即卸载图表停止重绘；支持聚焦与点按查看当前金额 */}
         <div
           ref={liquidBoxRef}
-          className="family-mental-account-liquid-chart shrink-0 cursor-default"
+          tabIndex={0}
+          role="group"
+          aria-label={`存款进度 ${percentLabel}，当前已攒 ${currentAmountLabel}`}
+          className="family-mental-account-liquid-chart shrink-0 cursor-default rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
           style={{ width: height, height }}
           onMouseEnter={() => setLiquidTipOpen(true)}
           onMouseLeave={() => setLiquidTipOpen(false)}
+          onFocus={() => setLiquidTipOpen(true)}
+          onBlur={() => setLiquidTipOpen(false)}
+          onClick={() => setLiquidTipOpen(prev => !prev)}
         >
           {inViewport ? (
             reducedMotion ? (
@@ -135,7 +141,13 @@ export function FamilyMentalAccountLiquid({
           ) : null}
         </div>
       </Tooltip>
-      <dl className="min-w-0 flex-1 space-y-1.5 text-sm m-0">
+      <dl className="w-full min-w-0 flex-1 space-y-1.5 text-sm m-0">
+        <div className="flex justify-between gap-3">
+          <dt className="shrink-0 text-[var(--text-muted)]">当前已攒</dt>
+          <dd className="family-finance-monetary-value m-0 font-medium text-[var(--text)]">
+            <FamilyAmountText amount={progress.current} />
+          </dd>
+        </div>
         <div className="flex justify-between gap-3">
           <dt className="shrink-0 text-[var(--text-muted)]">目标金额</dt>
           <dd className="family-finance-monetary-value m-0 text-[var(--text)]">

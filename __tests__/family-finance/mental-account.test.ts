@@ -210,6 +210,17 @@ describe('formatMentalLedgerOptionLabel', () => {
     expect(label).toContain('稳钱');
     expect(label).toMatch(/¥|￥|1,234/);
   });
+
+  it('amountsVisible=false 时选项文案遮蔽金额不泄密', () => {
+    const label = formatMentalLedgerOptionLabel(
+      ledger({ id: 'l1', amount: 1234.5, fourPot: 'stable', name: '国债', memberId: 'm1' }),
+      new Map([['m1', '我']]),
+      false
+    );
+    expect(label).toContain('国债');
+    expect(label).toContain('****');
+    expect(label).not.toMatch(/¥|￥|1,234/);
+  });
 });
 
 describe('computeMentalAccountTimeProgress', () => {

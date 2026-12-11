@@ -40,6 +40,7 @@ import type {
 import { MENTAL_ACCOUNT_PRIORITIES } from '@/types/family-finance';
 import { isStructureFourPot } from '@/lib/family-finance/aggregates';
 import { useKeyedInFlight } from '@/hooks/use-keyed-in-flight';
+import { useFamilyAmountVisibility } from '@/components/family/family-amount-visibility';
 import { FamilyMentalAccountLiquid } from '@/components/family/family-mental-account-liquid';
 import { FamilyMentalGoalsBarChart } from '@/components/family/family-mental-goals-bar-chart';
 import { FamilyChartAmountFade } from '@/components/family/family-chart-amount-fade';
@@ -94,7 +95,7 @@ const PACE_LOGIC_HELP = (
       <li>存款 &lt; 时间 → 落后于计划</li>
       <li>相等 → 与计划同步</li>
     </ul>
-    <p className="m-0 text-white/80">
+    <p className="m-0 text-[var(--text-secondary)]">
       时间进度 = (今天 − 开始日) ÷ (预期达成 − 开始日)，夹在 0%～100%；存款进度为当前金额相对目标的完成比例（不超过
       100%）。
     </p>
@@ -113,6 +114,7 @@ export function FamilyMentalAccountsPanel({
   onChanged,
 }: FamilyMentalAccountsPanelProps) {
   const { message, modal } = App.useApp();
+  const amountsVisible = useFamilyAmountVisibility();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<FamilyMentalAccount | null>(null);
   const [saving, setSaving] = useState(false);
@@ -126,8 +128,9 @@ export function FamilyMentalAccountsPanel({
         members,
         allAccounts: accounts,
         editingAccountId: editing?.id ?? null,
+        amountsVisible,
       }),
-    [items, members, accounts, editing]
+    [items, members, accounts, editing, amountsVisible]
   );
 
   const priorityGroups = useMemo(
@@ -175,10 +178,10 @@ export function FamilyMentalAccountsPanel({
 
   const save = async () => {
     if (savingRef.current) return;
-    const values = await form.validateFields();
     savingRef.current = true;
     setSaving(true);
     try {
+      const values = await form.validateFields();
       await repo.upsertMentalAccount({
         id: editing?.id,
         name: values.name,
@@ -193,8 +196,8 @@ export function FamilyMentalAccountsPanel({
       setOpen(false);
       await onChanged();
     } catch (e) {
+      if (e && typeof e === 'object' && 'errorFields' in e) return;
       message.error(describeError(e, '保存失败，请稍后重试'));
-      throw e;
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -359,10 +362,19 @@ export function FamilyMentalAccountsPanel({
             loading={loading}
           >
             <div className="family-mental-goals-chart-wrap">
-              {/* 状态变化：金额显隐切换——Y 轴/提示金额与其它图表共用统一淡切节奏 */}
-              <FamilyChartAmountFade>
-                <FamilyMentalGoalsBarChart aggregates={goalAggregates} />
-              </FamilyChartAmountFade>
+              {accounts.length === 0 ? (
+                <div className="flex h-[280px] items-center justify-center">
+                  <Empty
+                    image={Empty.PRESENTED_IMAGE_SIMPLE}
+                    description="添加心理账户后展示目标总览"
+                  />
+                </div>
+              ) : (
+                /* 状态变化：金额显隐切换——Y 轴/提示金额与其它图表共用统一淡切节奏 */
+                <FamilyChartAmountFade>
+                  <FamilyMentalGoalsBarChart aggregates={goalAggregates} />
+                </FamilyChartAmountFade>
+              )}
             </div>
           </Card>
         </Col>
@@ -415,6 +427,7 @@ export function FamilyMentalAccountsPanel({
                   min={0.01}
                   precision={2}
                   className="w-full"
+                  style={{ width: '100%' }}
                   placeholder="50000.00"
                 />
               </Form.Item>
@@ -424,6 +437,7 @@ export function FamilyMentalAccountsPanel({
                 value="元"
                 aria-hidden
                 className="w-12 text-center pointer-events-none"
+                style={{ width: 48, flex: 'none' }}
               />
             </Space.Compact>
           </Form.Item>
@@ -498,6 +512,7 @@ export function FamilyMentalAccountsPanel({
           <Form.Item
             name="ledgerItemIds"
             label="关联账目"
+            required
             rules={[{ type: 'array', min: 1, message: '请至少选择一笔账目' }]}
             extra={
               selectable.length === 0 ? (

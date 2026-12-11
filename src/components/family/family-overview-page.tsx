@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  Alert,
   App,
   Button,
   Card,
@@ -47,6 +48,7 @@ export function FamilyOverviewPage() {
   const repo = useMemo(() => new FamilyFinanceRepository(createBrowserSupabaseClient()), []);
 
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [items, setItems] = useState<FamilyLedgerItem[]>([]);
   const [members, setMembers] = useState<FamilyMember[]>([]);
   const [mentalAccounts, setMentalAccounts] = useState<FamilyMentalAccount[]>([]);
@@ -67,6 +69,7 @@ export function FamilyOverviewPage() {
     // 状态变化：首屏加载 → 全页骨架；后续增删改 → 静默刷新（操作按钮自有 confirmLoading）
     const silent = loadedOnceRef.current;
     if (!silent) setLoading(true);
+    setLoadError(null);
     try {
       await repo.ensureSelfMember();
       const [ledgerItems, m, mental, snapshots] = await Promise.all([
@@ -79,12 +82,13 @@ export function FamilyOverviewPage() {
       setMembers(m);
       setMentalAccounts(mental);
       setBalanceSnapshots(snapshots);
+      loadedOnceRef.current = true;
     } catch (e) {
       const reason = describeError(e, '加载失败，请重试');
+      setLoadError(reason);
       // 静默刷新失败：保留旧数据（回滚提示），明确告知当前展示的是最近一次数据
       message.error(silent ? `数据刷新失败，当前展示的是最近一次数据（${reason}）` : reason);
     } finally {
-      loadedOnceRef.current = true;
       if (!silent) setLoading(false);
       // 刷新落定后清算删除淡出标记：失败时旧数据仍在的行恢复可见，杜绝幽灵行
       settleRemovals();
@@ -304,6 +308,31 @@ export function FamilyOverviewPage() {
     </Drawer>
   );
 
+  if (!loading && loadError && !hasLedger) {
+    return (
+      <FamilyAmountVisibilityProvider value={amountsVisible}>
+        <div className="family-finance-page family-overview-page space-y-6 motion-enter">
+          <FamilyMotionStyles />
+          {pageHeader}
+          <Card className="family-finance-section-card">
+            <Alert
+              type="error"
+              showIcon
+              message="家庭财务数据加载失败"
+              description={loadError}
+              action={
+                <Button size="small" onClick={() => void reload()}>
+                  重试
+                </Button>
+              }
+            />
+          </Card>
+          {memberDrawerNode}
+        </div>
+      </FamilyAmountVisibilityProvider>
+    );
+  }
+
   if (!loading && !hasLedger) {
     return (
       <FamilyAmountVisibilityProvider value={amountsVisible}>
@@ -312,10 +341,26 @@ export function FamilyOverviewPage() {
           <FamilyMotionStyles />
           {pageHeader}
           <Card className="family-finance-section-card family-finance-empty-card">
-            <Empty description="还没有资产条目，前往资产记账添加后，总览会即时展示。" />
+            <Empty description="还没有资产条目，前往资产记账添加后，总览会即时展示。">
+              <Link href="/view/family/ledger">
+                <Button type="primary" shape="round">
+                  前往资产记账
+                </Button>
+              </Link>
+            </Empty>
           </Card>
+          {mentalAccounts.length > 0 ? (
+            <FamilyMentalAccountsPanel
+              repo={repo}
+              loading={false}
+              items={items}
+              members={members}
+              accounts={mentalAccounts}
+              onChanged={handleMentalAccountsChanged}
+            />
+          ) : null}
           <Card className="family-finance-section-card family-overview-policies-card">
-            <FamilyPoliciesPage embedded />
+            <FamilyPoliciesPage embedded sharedMembers={members} />
           </Card>
           {memberDrawerNode}
         </div>
@@ -329,6 +374,19 @@ export function FamilyOverviewPage() {
       <div className="family-finance-page family-overview-page space-y-6 motion-enter">
         <FamilyMotionStyles />
         {pageHeader}
+        {loadError ? (
+          <Alert
+            type="error"
+            showIcon
+            message="数据刷新失败，当前展示上次结果"
+            description={loadError}
+            action={
+              <Button size="small" onClick={() => void reload()}>
+                重试
+              </Button>
+            }
+          />
+        ) : null}
 
         <Row gutter={[16, 16]} className="family-overview-kpi-trend-row">
           <Col xs={24} lg={8} xxl={6}>
@@ -398,10 +456,7 @@ export function FamilyOverviewPage() {
               </div>
             </Col>
             <Col xs={24}>
-              <Card
-                className="family-finance-section-card family-overview-policies-card"
-                loading={loading}
-              >
+              <Card className="family-finance-section-card family-overview-policies-card">
                 <FamilyPoliciesPage embedded sharedMembers={members} />
               </Card>
             </Col>

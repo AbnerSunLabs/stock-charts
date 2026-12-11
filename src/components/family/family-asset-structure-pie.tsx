@@ -14,8 +14,8 @@ import { useFamilyChartAnimate } from '@/components/family/family-motion';
 
 const Pie = dynamic(() => import('@ant-design/charts').then(mod => mod.Pie), {
   ssr: false,
-  /* 状态变化：图表库异步加载占位——骨架扫光统一走 motion-skeleton（--bg-muted 未定义会呈透明洞） */
-  loading: () => <div className="motion-skeleton h-[280px] rounded-lg" />,
+  /* 状态变化：图表库异步加载占位——与成图高度对齐 */
+  loading: () => <div className="motion-skeleton h-[320px] rounded-lg" />,
 });
 
 /** 活钱 / 稳钱 / 长钱 固定配色（与 STRUCTURE_FOUR_POTS 顺序一致）。 */

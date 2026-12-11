@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   App,
   Button,
   Card,
@@ -63,6 +64,7 @@ export function FamilyLedgerPage() {
   const repo = useMemo(() => new FamilyFinanceRepository(createBrowserSupabaseClient()), []);
 
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [members, setMembers] = useState<FamilyMember[]>([]);
   const [items, setItems] = useState<FamilyLedgerItem[]>([]);
   const [assetHistory, setAssetHistory] =
@@ -106,6 +108,7 @@ export function FamilyLedgerPage() {
     // 状态变化：首屏加载 → 全页骨架；保存/删除等后续刷新 → 静默更新（按钮自有 confirmLoading）
     const silent = loadedOnceRef.current;
     if (!silent) setLoading(true);
+    setLoadError(null);
     try {
       await repo.ensureSelfMember();
       const [m, i, historyRows] = await Promise.all([
@@ -116,13 +119,14 @@ export function FamilyLedgerPage() {
       setMembers(m);
       setItems(i);
       setAssetHistory(buildFamilyAssetHistory(historyRows));
+      loadedOnceRef.current = true;
     } catch (e) {
       // 纯英文技术报错替换为可行动的中文兜底（describeError），再按首屏/静默两种口径呈现
       const reason = describeError(e, '账目加载失败，请重试');
+      setLoadError(reason);
       // 静默刷新失败：保留旧数据（回滚提示），明确告知当前展示的是最近一次数据
       message.error(silent ? `数据刷新失败，当前展示的是最近一次数据（${reason}）` : reason);
     } finally {
-      loadedOnceRef.current = true;
       if (!silent) setLoading(false);
       // 刷新落定后清算删除淡出标记：失败时旧数据仍在的行恢复可见，杜绝幽灵行
       settleRemovals();
@@ -216,9 +220,7 @@ export function FamilyLedgerPage() {
 
   const saveItem = async () => {
     // 同步锁：避免 validateFields 完成前连点并行进入
-    if (itemSavingRef.current) {
-      throw new Error('正在保存');
-    }
+    if (itemSavingRef.current) return;
     itemSavingRef.current = true;
     setItemSaving(true);
     let transferCommitted = false;
@@ -278,19 +280,15 @@ export function FamilyLedgerPage() {
       setItemModalOpen(false);
       await reload();
     } catch (e) {
-      // 校验失败：不 toast，rethrow 让 Modal 保持打开
-      if (e && typeof e === 'object' && 'errorFields' in e) {
-        throw e;
-      }
-      // 转移已提交时刷新列表，避免关闭弹窗后看到过期余额；
-      // rethrow 让 Modal 保持打开，用户重试时只提交条目信息（转移输入已清空）
+      // 校验失败：不 toast，直接返回（受控 Modal 靠 itemModalOpen 维持打开，不冒泡 unhandledrejection）
+      if (e && typeof e === 'object' && 'errorFields' in e) return;
+      // 转移已提交时刷新列表，避免关闭弹窗后看到过期余额
       if (transferCommitted) {
         void reload();
         message.error('余额转移已完成，条目信息未保存，请重试保存');
-        throw e instanceof Error ? e : new Error('条目信息未保存');
+        return;
       }
       message.error(describeError(e, '保存失败，请重试'));
-      throw e instanceof Error ? e : new Error('保存失败');
     } finally {
       itemSavingRef.current = false;
       setItemSaving(false);
@@ -307,6 +305,7 @@ export function FamilyLedgerPage() {
       {
         title: '名称',
         dataIndex: 'name',
+        width: 128,
         ellipsis: { showTitle: false },
         render: (name: string) => (
           <Tooltip placement="topLeft" title={name}>
@@ -317,6 +316,7 @@ export function FamilyLedgerPage() {
       {
         title: '分类',
         dataIndex: 'category',
+        width: 58,
         render: (c: LedgerCategory) => CATEGORY_LABELS[c],
       },
     ];
@@ -325,6 +325,7 @@ export function FamilyLedgerPage() {
         {
           title: '成员',
           dataIndex: 'memberId',
+          width: 68,
           ellipsis: { showTitle: false },
           render: (id: string | null) => {
             const label = memberNameById.get(id ?? '') ?? '—';
@@ -338,6 +339,7 @@ export function FamilyLedgerPage() {
         {
           title: '四笔钱',
           dataIndex: 'fourPot',
+          width: 64,
           render: (fourPot: FourPot | null) =>
             fourPot ? FOUR_POT_LABELS[fourPot] : '—',
         }
@@ -347,6 +349,7 @@ export function FamilyLedgerPage() {
       {
         title: '金额',
         dataIndex: 'amount',
+        width: 108,
         align: 'right',
         /* 状态变化：金额显隐切换——同宽掩码 + blur/opacity 淡切，列宽不抖 */
         render: (v: number) => (
@@ -356,7 +359,7 @@ export function FamilyLedgerPage() {
       {
         title: '创建时间',
         dataIndex: 'createdAt',
-        width: 150,
+        width: 132,
         ellipsis: { showTitle: false },
         render: (iso: string) => {
           const label = formatDateTime(iso);
@@ -370,7 +373,7 @@ export function FamilyLedgerPage() {
       {
         title: '更新时间',
         dataIndex: 'updatedAt',
-        width: 150,
+        width: 132,
         ellipsis: { showTitle: false },
         render: (iso: string) => {
           const label = formatDateTime(iso);
@@ -383,9 +386,10 @@ export function FamilyLedgerPage() {
       },
       {
         title: '操作',
-        width: 140,
+        width: 104,
+        fixed: 'right',
         render: (_, row) => (
-          <Space size="small">
+          <Space size={0}>
             <Button type="link" size="small" onClick={() => openEdit(row)}>
               编辑
             </Button>
@@ -440,8 +444,22 @@ export function FamilyLedgerPage() {
         </Button>
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card className="family-finance-section-card family-ledger-structure-card">
+      {loadError ? (
+        <Alert
+          type="error"
+          showIcon
+          message={items.length > 0 ? '账目刷新失败，当前展示上次结果' : '账目数据加载失败'}
+          description={loadError}
+          action={
+            <Button size="small" onClick={() => void reload()}>
+              重试
+            </Button>
+          }
+        />
+      ) : null}
+
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+        <Card className="family-finance-section-card family-ledger-structure-card xl:col-span-4">
           <div>
             <div className="family-finance-section__eyebrow">资产配置</div>
             <h2 className="family-finance-section__title">资产结构</h2>
@@ -488,7 +506,7 @@ export function FamilyLedgerPage() {
           </div>
         </Card>
 
-        <Card className="family-finance-section-card family-ledger-items-card">
+        <Card className="family-finance-section-card family-ledger-items-card xl:col-span-8">
           <div>
             <div className="family-finance-section__eyebrow">账本明细</div>
             <h2 className="family-finance-section__title">条目列表</h2>
@@ -539,7 +557,7 @@ export function FamilyLedgerPage() {
                   size="small"
                   loading={loading}
                   rowKey="id"
-                  pagination={{ pageSize: 6 }}
+                  pagination={{ pageSize: 6, hideOnSinglePage: true }}
                   scroll={{ x: 'max-content' }}
                   dataSource={filteredAssetItems}
                   columns={buildColumns('asset')}
@@ -547,10 +565,28 @@ export function FamilyLedgerPage() {
                     removingIds.has(record.id) ? 'family-row-removing' : ''
                   }
                   locale={{
-                    emptyText:
-                      assetItems.length === 0
-                        ? '暂无资产条目'
-                        : '无匹配的资产条目',
+                    emptyText: loading
+                      ? ' '
+                      : loadError && items.length === 0
+                        ? '账目加载失败'
+                        : assetItems.length === 0
+                          ? '暂无资产条目'
+                          : (
+                              <Empty
+                                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                description="无匹配的资产条目"
+                              >
+                                <Button
+                                  size="small"
+                                  onClick={() => {
+                                    setAssetFourPotFilter(null);
+                                    setAssetMemberFilter(null);
+                                  }}
+                                >
+                                  清空筛选
+                                </Button>
+                              </Empty>
+                            ),
                   }}
                 />
               </div>
@@ -561,14 +597,20 @@ export function FamilyLedgerPage() {
                 size="small"
                 loading={loading}
                 rowKey="id"
-                pagination={{ pageSize: 6 }}
+                pagination={{ pageSize: 6, hideOnSinglePage: true }}
                 scroll={{ x: 'max-content' }}
                 dataSource={liabilityItems}
                 columns={buildColumns('liability')}
                 rowClassName={record =>
                   removingIds.has(record.id) ? 'family-row-removing' : ''
                 }
-                locale={{ emptyText: '暂无负债条目' }}
+                locale={{
+                  emptyText: loading
+                    ? ' '
+                    : loadError && items.length === 0
+                      ? '账目加载失败'
+                      : '暂无负债条目',
+                }}
               />
             </div>
           </div>
@@ -586,22 +628,35 @@ export function FamilyLedgerPage() {
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {/* 状态变化：首屏加载 → 成员历史区同高骨架（先骨架后内容，避免区块凭空出现） */}
-          {loading && assetHistory.length === 0
-            ? [0, 1].map(i => (
-                <div
-                  key={`history-skeleton-${i}`}
-                  className="motion-skeleton h-[350px] rounded-xl"
-                  role="status"
-                  aria-label="正在加载成员资产变动…"
-                />
-              ))
-            : assetHistory.map(series => (
-                <FamilyAssetHistoryLine
-                  key={series.memberId}
-                  title={`${series.memberName}的资产`}
-                  points={series.points}
-                />
-              ))}
+          {loading && assetHistory.length === 0 ? (
+            [0, 1].map(i => (
+              <div
+                key={`history-skeleton-${i}`}
+                className="motion-skeleton h-[350px] rounded-xl"
+                role="status"
+                aria-label="正在加载成员资产变动…"
+              />
+            ))
+          ) : assetHistory.length === 0 ? (
+            <Card className="family-finance-section-card lg:col-span-2">
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={
+                  loadError
+                    ? '成员资产变动加载失败，请点击上方重试'
+                    : '暂无成员资产变动快照，保存资产条目后将按日记录'
+                }
+              />
+            </Card>
+          ) : (
+            assetHistory.map(series => (
+              <FamilyAssetHistoryLine
+                key={series.memberId}
+                title={`${series.memberName}的资产`}
+                points={series.points}
+              />
+            ))
+          )}
         </div>
       </section>
 
@@ -621,7 +676,7 @@ export function FamilyLedgerPage() {
       >
         <Form form={form} layout="vertical" className="mt-2">
           <Row gutter={16}>
-            <Col span={12}>
+            <Col xs={24} sm={12}>
               <Form.Item name="side" label="类型" rules={[{ required: true }]}>
                 <Select
                   options={[
@@ -643,12 +698,12 @@ export function FamilyLedgerPage() {
                 />
               </Form.Item>
             </Col>
-            <Col span={12}>
+            <Col xs={24} sm={12}>
               <Form.Item name="category" label="分类" rules={[{ required: true }]}>
                 <Select options={categoryOptions} />
               </Form.Item>
             </Col>
-            <Col span={12}>
+            <Col xs={24} sm={12}>
               <Form.Item
                 name="name"
                 label="名称"
@@ -657,7 +712,7 @@ export function FamilyLedgerPage() {
                 <Input />
               </Form.Item>
             </Col>
-            <Col span={12}>
+            <Col xs={24} sm={12}>
               <Form.Item
                 name="amount"
                 label="金额"
@@ -667,8 +722,8 @@ export function FamilyLedgerPage() {
                   min={0}
                   precision={2}
                   disabled={isTransferring}
-                  className="w-full min-w-[10rem]"
-                  style={{ width: '100%', minWidth: '10rem' }}
+                  className="w-full"
+                  style={{ width: '100%' }}
                 />
               </Form.Item>
             </Col>
@@ -677,7 +732,7 @@ export function FamilyLedgerPage() {
             <Col span={24}>
               <FamilyFormDisclosure visible={sideWatch === 'asset'}>
                 <Row gutter={16}>
-                  <Col span={12}>
+                  <Col xs={24} sm={12}>
                     <Form.Item
                       name="memberId"
                       label="成员"
@@ -690,7 +745,7 @@ export function FamilyLedgerPage() {
                       <Select options={members.map(m => ({ value: m.id, label: m.name }))} />
                     </Form.Item>
                   </Col>
-                  <Col span={12}>
+                  <Col xs={24} sm={12}>
                     <Form.Item
                       name="fourPot"
                       label="四笔钱"
@@ -701,7 +756,6 @@ export function FamilyLedgerPage() {
                       }
                     >
                       <Select
-                        allowClear
                         options={STRUCTURE_FOUR_POTS.map(k => ({
                           value: k,
                           label: FOUR_POT_LABELS[k],
@@ -718,7 +772,7 @@ export function FamilyLedgerPage() {
                 visible={Boolean(editing && sideWatch === 'asset' && editing.amount > 0)}
               >
                 <Row gutter={16}>
-                  <Col span={12}>
+                  <Col xs={24} sm={12}>
                     <Form.Item
                       name="transferToId"
                       label="转移至"
@@ -736,7 +790,7 @@ export function FamilyLedgerPage() {
                       />
                     </Form.Item>
                   </Col>
-                  <Col span={12}>
+                  <Col xs={24} sm={12}>
                     <FamilyFormDisclosure visible={Boolean(transferToIdWatch)}>
                       <Form.Item
                         name="transferAmount"
@@ -766,8 +820,8 @@ export function FamilyLedgerPage() {
                           min={0.01}
                           max={editing?.amount}
                           precision={2}
-                          className="w-full min-w-[10rem]"
-                          style={{ width: '100%', minWidth: '10rem' }}
+                          className="w-full"
+                          style={{ width: '100%' }}
                           placeholder={editing ? `最多 ${formatCny(editing.amount)}` : undefined}
                         />
                       </Form.Item>

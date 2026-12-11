@@ -184,11 +184,12 @@ export function aggregateMentalGoalsByPriority(
 }
 
 /**
- * 多选选项文案：账目名 · 成员 · 四笔钱 · 金额。
+ * 多选选项文案：账目名 · 成员 · 四笔钱 · 金额（受金额显隐态控制）。
  */
 export function formatMentalLedgerOptionLabel(
   item: FamilyLedgerItem,
-  memberNameById: Map<string, string>
+  memberNameById: Map<string, string>,
+  amountsVisible = true
 ): string {
   const memberName =
     item.memberId != null ? (memberNameById.get(item.memberId) ?? '未知成员') : '家庭';
@@ -196,7 +197,7 @@ export function formatMentalLedgerOptionLabel(
     item.fourPot != null && isStructureFourPot(item.fourPot)
       ? FOUR_POT_LABELS[item.fourPot]
       : '未标注';
-  return `${item.name} · ${memberName} · ${potLabel} · ${formatCny(item.amount)}`;
+  return `${item.name} · ${memberName} · ${potLabel} · ${formatCny(item.amount, { visible: amountsVisible })}`;
 }
 
 /**
@@ -207,8 +208,9 @@ export function listSelectableMentalLedgerItems(params: {
   members: FamilyMember[];
   allAccounts: FamilyMentalAccount[];
   editingAccountId: string | null;
+  amountsVisible?: boolean;
 }): SelectableMentalLedgerItem[] {
-  const { items, members, allAccounts, editingAccountId } = params;
+  const { items, members, allAccounts, editingAccountId, amountsVisible = true } = params;
   const memberNameById = new Map(members.map(m => [m.id, m.name]));
 
   const occupied = new Set<string>();
@@ -226,7 +228,7 @@ export function listSelectableMentalLedgerItems(params: {
     )
     .map(item => ({
       id: item.id,
-      label: formatMentalLedgerOptionLabel(item, memberNameById),
+      label: formatMentalLedgerOptionLabel(item, memberNameById, amountsVisible),
       amount: item.amount,
     }));
 }

@@ -50,6 +50,26 @@ export function isSankeyHubNode(key: string): boolean {
   return key.startsWith(`${SANK_LIABILITY_HUB_PREFIX} ·`) || key.startsWith(`${SANK_TOTAL_HUB_PREFIX} ·`);
 }
 
+const SANKEY_ZWSP = '\u200B';
+
+/**
+ * 为重名节点（尤其是金额隐匿模式下同名同成员的账目）追加零宽空格去重，
+ * 确保 G2 桑基图不把不同条目合并为同一个节点，同时肉眼展示文案保持不变。
+ */
+function createUniqueNodeKey(): (label: string) => string {
+  const counts = new Map<string, number>();
+  return (label: string): string => {
+    const seen = counts.get(label) ?? 0;
+    counts.set(label, seen + 1);
+    return seen === 0 ? label : `${label}${SANKEY_ZWSP.repeat(seen)}`;
+  };
+}
+
+/** 去除用于节点去重的尾部零宽空格，供 tooltip / 展示层使用。 */
+export function stripSankeyDisambiguator(key: string): string {
+  return key.replace(/\u200B+$/g, '');
+}
+
 /**
  * 将活账映射为桑基边：
  * 负债条目 → 负债 → 总资产 → 四笔钱 → 资产条目；
@@ -74,11 +94,13 @@ export function buildFamilyAssetSankeyLinks(
 
   const totalNode = `${SANK_TOTAL_HUB_PREFIX} · ${formatCny(totalAssets, { visible: amountsVisible })}`;
   const liabilityNode = `${SANK_LIABILITY_HUB_PREFIX} · ${formatCny(totalLiabilities, { visible: amountsVisible })}`;
+  const uniqueLiabilityKey = createUniqueNodeKey();
+  const uniqueAssetKey = createUniqueNodeKey();
   const links: FamilyAssetSankeyLink[] = [];
 
   for (const item of liabilities) {
     links.push({
-      source: liabilityItemLabel(item, amountsVisible),
+      source: uniqueLiabilityKey(liabilityItemLabel(item, amountsVisible)),
       target: liabilityNode,
       value: roundMoney(item.amount),
     });
@@ -120,7 +142,7 @@ export function buildFamilyAssetSankeyLinks(
     for (const item of assets.filter(a => a.fourPot === pot)) {
       links.push({
         source: potLabel,
-        target: assetItemLabel(item, memberNameById, amountsVisible),
+        target: uniqueAssetKey(assetItemLabel(item, memberNameById, amountsVisible)),
         value: roundMoney(item.amount),
       });
     }
