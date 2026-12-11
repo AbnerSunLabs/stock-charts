@@ -1,5 +1,5 @@
 .vscode/settings.json
-  s_8c1ec83766ed7d::t_eed60df6556350 13
+  s_65e8a2bf18bf98::t_fea36794a49745 13
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -7,10 +7,10 @@
   "base_commit_sha": "21c006e782d52448318f37af9115487bc7aeb9c9",
   "prompts": {},
   "sessions": {
-    "s_8c1ec83766ed7d": {
+    "s_65e8a2bf18bf98": {
       "agent_id": {
         "tool": "claude",
-        "id": "s_8c1ec83766ed7d",
+        "id": "ff065339-7bfd-42f5-bf9d-2421e0d069a7",
         "model": "unknown"
       },
       "human_author": "AbnerSun <sunyujiejohn@sina.com>"
