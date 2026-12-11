@@ -1,7 +1,19 @@
+__tests__/family-finance/auth-gate.test.ts
+  s_96aa0e159bc14a::t_04eaadcbe0aeb8 244-319
 ---
 {
   "schema_version": "authorship/3.0.0",
   "git_ai_version": "1.6.14",
   "base_commit_sha": "dd86962bafa80c38263fdb1b736a12defbcbce87",
-  "prompts": {}
+  "prompts": {},
+  "sessions": {
+    "s_96aa0e159bc14a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fc3f80e1-6193-4f92-8525-9ed8e2a6e5c6",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
 }
