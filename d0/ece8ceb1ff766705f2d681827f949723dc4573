@@ -1,0 +1,49 @@
+docs/superpowers/specs/2026-11-08-fund-nav-502010.md
+  s_f849232bbdd1d6::t_801ea351f10745 1-23
+src/components/index-levels/index-level-chart.tsx
+  s_54e155c02d6ea1::t_38ece7d32f8f3f 39-58,72,86-87,213
+src/components/index-levels/index-level-tracker.tsx
+  s_54e155c02d6ea1::t_3ab5abee92ddad 17,19-20,27,112,130-131,133,292-301,326,337,339
+src/lib/index-levels/catalog.ts
+  s_54e155c02d6ea1::t_23d5cfa8a52732 22-23,234-238,333-338
+__tests__/index-levels/fund-nav-repository.test.ts
+  s_54e155c02d6ea1::t_134d4297101bdd 1-17
+__tests__/index-levels/securities-trades.test.ts
+  s_54e155c02d6ea1::t_debcb91a938f61 1-37
+e2e/index-levels.spec.ts
+  s_54e155c02d6ea1::t_588d26ec744fb2 15-17,45-59
+src/app/view/index-levels/index-levels.css
+  s_54e155c02d6ea1::t_8492996520ac92 283-292
+src/lib/index-levels/fund-nav.ts
+  s_54e155c02d6ea1::t_5fd62b60a96a7b 6
+src/lib/index-levels/securities-etf-trades.ts
+  s_54e155c02d6ea1::t_d019a8e22cac97 1-32
+src/lib/index-levels/securities-link-trades.ts
+  s_54e155c02d6ea1::t_a824e0c45cec00 1-20
+src/lib/supabase/fund-nav-repository.ts
+  s_54e155c02d6ea1::t_7ae8b70a84033d 1-87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "d0ece8ceb1ff766705f2d681827f949723dc4573",
+  "prompts": {},
+  "sessions": {
+    "s_54e155c02d6ea1": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "5c28d08a-f5b7-4c8f-99a7-c200ae3e4b5b",
+        "model": "grok-4.7"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    },
+    "s_f849232bbdd1d6": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "de350960-0187-4461-bc5a-f17cfdb24ee5",
+        "model": "grok-4.7"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
