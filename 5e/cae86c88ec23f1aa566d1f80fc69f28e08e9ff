@@ -1,32 +1,21 @@
-src/lib/grid/price-ladder.ts
-  s_061dd74e6be6f3::t_087f6c31b4ca76 8,27,30,243-291
-  s_061dd74e6be6f3::t_16befb8f669997 189-204
-  s_061dd74e6be6f3::t_bbeb8c240627f7 188,207
-  s_061dd74e6be6f3::t_98cd86ed377cc2 292
-__tests__/grid/export-grid-table-png.test.ts
-  s_061dd74e6be6f3::t_c7a1be68fc2e6d 16-17,22,57,64-92
-src/lib/grid/aggregation-threshold.ts
-  s_061dd74e6be6f3::t_fb5083cf9d341a 1-18
-  s_061dd74e6be6f3::t_087f6c31b4ca76 19-56
-src/lib/grid/aggregation.ts
-  s_061dd74e6be6f3::t_087f6c31b4ca76 7,17-23
-docs/grid-strategy-design.md
-  s_061dd74e6be6f3::t_2a13ddea62a154 513-517,537-539,547-549,551-561,1482
-  s_061dd74e6be6f3::t_4c7586ed67d85e 1454
 __tests__/grid/grid-strategy.test.ts
-  s_061dd74e6be6f3::t_9f12cad87bf215 185-225
-  s_061dd74e6be6f3::t_6fd6faa32162f6 116-148
-  s_061dd74e6be6f3::t_c2fe38e0b947d1 149-161,165-180,182-184
-  s_061dd74e6be6f3::t_caff5e73539672 162-164,181
-src/lib/grid/export-grid-table-png.ts
-  s_061dd74e6be6f3::t_ae2be4742cecca 5-6,38-42,45,51,54-55,57-60
-src/components/grid/grid-result-table.tsx
-  s_061dd74e6be6f3::t_ae2be4742cecca 17-24,180,194,200,241,246,421-425,427,487,499-500
-  s_061dd74e6be6f3::t_b538ea3d4cda3c 431-434,436-439
+  s_e42793b99f224a::t_6579b7a2e23c12 116-225
+__tests__/grid/export-grid-table-png.test.ts
+  s_e42793b99f224a::t_c3d9fccbe2cf57 16-17,22,57,64-92
+docs/grid-strategy-design.md
+  s_e42793b99f224a::t_b787af2911d511 513-517,537-539,547-549,551-561,1454,1482
 e2e/grid-strategy.spec.ts
-  s_061dd74e6be6f3::t_46570a3864ec8b 73
-  s_061dd74e6be6f3::t_c7a1be68fc2e6d 2,77,79,85-92
-  s_061dd74e6be6f3::t_e30675255627ae 71-72,74-76,80-84,93-95
+  s_e42793b99f224a::t_cf68f06165a12e 2,71-77,79-95
+src/components/grid/grid-result-table.tsx
+  s_e42793b99f224a::t_163710f48b7344 17-24,180,194,200,241,246,421-425,427,431-434,436-439,487,499-500
+src/lib/grid/aggregation-threshold.ts
+  s_e42793b99f224a::t_ac9ee824c6a374 1-56
+src/lib/grid/aggregation.ts
+  s_e42793b99f224a::t_aed23b5062b536 7,17-23
+src/lib/grid/export-grid-table-png.ts
+  s_e42793b99f224a::t_8ac7b2a8ac1be8 5-6,38-42,45,51,54-55,57-60
+src/lib/grid/price-ladder.ts
+  s_e42793b99f224a::t_26889a39566521 8,27,30,188-204,207,243-292
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -39,11 +28,11 @@ e2e/grid-strategy.spec.ts
     }
   },
   "sessions": {
-    "s_061dd74e6be6f3": {
+    "s_e42793b99f224a": {
       "agent_id": {
-        "tool": "codex",
-        "id": "019fb5e5-152b-7752-9bc5-669ec102c985",
-        "model": "gpt-5.6-sol"
+        "tool": "cursor",
+        "id": "a170db89-a565-44fb-84ad-4306dc0da0d6",
+        "model": "unknown"
       },
       "human_author": "AbnerSun <sunyujiejohn@sina.com>"
     }
