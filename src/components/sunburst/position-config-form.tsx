@@ -1,7 +1,7 @@
 'use client';
 
 import { Collapse, Input, InputNumber, Space } from 'antd';
-import { useMemo } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   buildPositionPathMap,
   formatPercentage,
@@ -45,6 +45,8 @@ interface PositionConfigFormProps {
   onLeafAmountChange: (path: string, value: number | null) => void;
   calculatedNodes: PositionNodeResult[];
   warnings: string[];
+  /** 卡片底部操作区插槽（生成图表 / 示例 / 清空等） */
+  footer?: ReactNode;
 }
 
 /** 金额输入框（元，最多两位小数）；空值用 null，避免受控 0 导致无法继续输入 */
@@ -58,7 +60,7 @@ function YuanInput({
   placeholder?: string;
 }) {
   return (
-    <Space.Compact className="w-full min-w-0 max-w-full sm:max-w-[240px]">
+    <Space.Compact className="w-full min-w-0 max-w-full sm:max-w-[180px]">
       <InputNumber
         min={0}
         precision={2}
@@ -147,11 +149,10 @@ function SummaryCells({
   );
 }
 
-/** 叶子节点行 */
+/** 叶子节点行（保留 flex flex-wrap items-center 供 E2E 定位；移除与输入框重复的「汇总」金额） */
 function LeafRow({
   path,
   name,
-  amount,
   percentage,
   leafValue,
   onLeafAmountChange,
@@ -159,7 +160,6 @@ function LeafRow({
 }: {
   path: string;
   name: string;
-  amount: number;
   percentage: string;
   leafValue: number | null;
   onLeafAmountChange: (path: string, value: number | null) => void;
@@ -167,17 +167,16 @@ function LeafRow({
 }) {
   return (
     <div
-      className="flex flex-wrap items-center gap-3 py-2 border-b border-[var(--border-subtle)] last:border-b-0"
-      style={{ paddingLeft: indent * 12 }}
+      className="flex flex-wrap items-center justify-between gap-2 py-1.5 border-b border-[var(--border-subtle)] last:border-b-0"
+      style={{ paddingLeft: indent * 8 }}
     >
-      <span className="font-medium text-[var(--text-primary)] min-w-[4em]">{name}</span>
-      <YuanInput value={leafValue} onChange={v => onLeafAmountChange(path, v)} />
-      <span className="text-[0.8125rem] text-[var(--text-muted)] tabular-nums">
-        汇总 {formatYuan(amount)} 元
-      </span>
-      <span className="text-[0.8125rem] font-semibold text-[var(--accent)] tabular-nums">
-        {percentage}
-      </span>
+      <span className="font-medium text-[13px] text-[var(--text-primary)] min-w-[4em]">{name}</span>
+      <div className="flex items-center gap-2 ml-auto">
+        <YuanInput value={leafValue} onChange={v => onLeafAmountChange(path, v)} />
+        <span className="w-[3.75rem] text-right text-xs font-semibold text-[var(--text-accent)] tabular-nums">
+          {percentage}
+        </span>
+      </div>
     </div>
   );
 }
@@ -209,7 +208,6 @@ function CategoryBranch({
       <LeafRow
         path={path}
         name={node.name}
-        amount={amount}
         percentage={percentage}
         leafValue={leafAmounts[path] ?? null}
         onLeafAmountChange={onLeafAmountChange}
@@ -265,6 +263,7 @@ export function PositionConfigForm({
   onLeafAmountChange,
   calculatedNodes,
   warnings,
+  footer,
 }: PositionConfigFormProps) {
   const pathMap = useMemo(
     () => buildPositionPathMap(calculatedNodes),
@@ -290,52 +289,62 @@ export function PositionConfigForm({
   const autoTotal =
     totalInvestment == null && allocated > 0;
 
-  const defaultOpenKeys = useMemo(() => collectAllPaths(POSITION_CATEGORY_TREE), []);
+  const rootKeys = useMemo(() => POSITION_CATEGORY_TREE.map(n => n.name), []);
+  const [activeKeys, setActiveKeys] = useState<string[]>(() => rootKeys);
+  const allExpanded = activeKeys.length === rootKeys.length;
+  const toggleAllGroups = () => {
+    setActiveKeys(prev => (prev.length === rootKeys.length ? [] : rootKeys));
+  };
+  // 保留 collectAllPaths 引用不再需要时省略，避免未用告警
+  void collectAllPaths;
 
   return (
     <section
-      className="mb-6 py-4 px-4 sm:py-5 sm:px-6 bg-[var(--bg-card)] border border-[var(--border-subtle)] rounded-xl"
+      className="flex flex-col bg-[var(--bg-card)] border border-[var(--border-subtle)] rounded-xl overflow-hidden"
       aria-label="持仓配置"
     >
-      <header className="mb-5 pr-12 sm:pr-0">
-        <h1 className="font-[var(--font-display)] text-lg sm:text-[1.25rem] font-semibold text-[var(--text-primary)] m-0 mb-1">
-          {POSITION_META.name}
-        </h1>
-      </header>
+      <div className="p-4 sm:p-5 border-b border-[var(--border-subtle)]">
+        <header className="mb-3 flex items-center justify-between gap-2">
+          <h1 className="font-[var(--font-display)] text-[1.125rem] sm:text-[1.25rem] font-semibold tracking-[-0.025em] text-[var(--text-primary)] m-0">
+            {POSITION_META.name}
+          </h1>
+          <button
+            type="button"
+            onClick={toggleAllGroups}
+            className="px-2.5 py-1 text-xs font-medium rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--text-accent)] hover:border-[var(--border-selected)] cursor-pointer transition-colors"
+          >
+            {allExpanded ? '全部收起' : '全部展开'}
+          </button>
+        </header>
 
-      <div className="flex flex-wrap items-end gap-4 mb-4">
-        <div className="flex flex-col gap-1.5">
-          <label className="text-[0.8125rem] font-semibold text-[var(--text-secondary)]">
-            总投资额
-          </label>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col gap-0.5 min-w-0">
+            <label className="text-[13px] font-medium text-[var(--text-primary)]">
+              总投资额
+            </label>
+            <div className="text-xs text-[var(--text-muted)] tabular-nums">
+              已分配 {formatYuan(allocated)} 元（{allocatedPct}）· 未分配 {formatYuan(unallocated)} 元
+              {autoTotal ? '（按持仓合计）' : ''}
+            </div>
+          </div>
           <YuanInput
             value={totalInvestment}
             onChange={onTotalInvestmentChange}
             placeholder="请输入总投资额"
           />
         </div>
-        <div className="text-[0.8125rem] text-[var(--text-muted)] tabular-nums">
-          已分配：{formatYuan(allocated)} 元（{allocatedPct}）
-          <span className="mx-2">·</span>
-          未分配：{formatYuan(unallocated)} 元
-          {autoTotal ? (
-            <span className="ml-2 text-[var(--text-secondary)]">
-              （未填总额，将按持仓合计作图）
-            </span>
-          ) : null}
-        </div>
+
+        <WarningsDisclosure warnings={warnings} />
       </div>
 
-      <WarningsDisclosure warnings={warnings} />
-
-      <div className="pt-4 border-t border-[var(--border-subtle)]">
-        <p className="m-0 mb-3 text-[0.8125rem] font-semibold text-[var(--text-secondary)]">
-          持仓配置（点击分支可折叠）
-        </p>
+      <div className="px-3 py-2 sm:px-4 lg:max-h-[calc(100vh-310px)] lg:overflow-y-auto">
         <Collapse
-          defaultActiveKey={defaultOpenKeys}
+          activeKey={activeKeys}
+          onChange={keys =>
+            setActiveKeys(Array.isArray(keys) ? keys.map(String) : [String(keys)])
+          }
           bordered={false}
-          className="sunburst-root-collapse bg-transparent"
+          className="sunburst-root-collapse bg-transparent [&_.ant-collapse-header]:!py-2.5 [&_.ant-collapse-header]:!px-1 [&_.ant-collapse-content-box]:!pt-0 [&_.ant-collapse-content-box]:!pb-2 [&_.ant-collapse-content-box]:!px-1"
           items={POSITION_CATEGORY_TREE.map(node => {
             const path = node.name;
             const computed = pathMap.get(path);
@@ -349,7 +358,7 @@ export function PositionConfigForm({
                 />
               ),
               children: (
-                <div className="flex flex-col gap-0 pl-2">
+                <div className="flex flex-col gap-0 pl-1">
                   {node.children?.map(child => (
                     <CategoryBranch
                       key={`${path}/${child.name}`}
@@ -367,6 +376,12 @@ export function PositionConfigForm({
           })}
         />
       </div>
+
+      {footer ? (
+        <div className="px-4 py-3 sm:px-5 bg-[var(--bg-deep)] border-t border-[var(--border-subtle)]">
+          {footer}
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -26,9 +26,9 @@ import { isReducedMotion } from '@/lib/motion-tokens';
 /* 状态变化：按钮悬停/按压——只过渡颜色与 transform，按压走 press-scale token，
    时长曲线统一 micro 档，禁止 transition: all */
 const SUNBURST_BTN_SHARED =
-  'py-2 px-4 font-[var(--font-body)] text-sm font-medium rounded-lg cursor-pointer [transition:background-color,border-color,color,transform_var(--motion-duration-micro)_var(--motion-ease-out)] active:enabled:scale-[var(--motion-press-scale)] disabled:opacity-40 disabled:cursor-not-allowed';
-const SUNBURST_BTN_SECONDARY = `${SUNBURST_BTN_SHARED} text-[var(--text-primary)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:bg-[var(--bg-sidebar-hover)] hover:border-[var(--border-muted)]`;
-const SUNBURST_BTN_PRIMARY = `${SUNBURST_BTN_SHARED} text-white bg-[var(--accent)] border border-[var(--accent)] hover:bg-[var(--text-accent-soft)] hover:border-[var(--text-accent-soft)] hover:text-white`;
+  'min-h-[36px] py-1.5 px-3 font-[var(--font-body)] text-[13px] font-medium rounded-[6px] cursor-pointer [transition:background-color,border-color,color,transform_var(--motion-duration-micro)_var(--motion-ease-out)] active:enabled:scale-[var(--motion-press-scale)] disabled:opacity-45 disabled:cursor-not-allowed';
+const SUNBURST_BTN_SECONDARY = `${SUNBURST_BTN_SHARED} text-[var(--text-primary)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:bg-[var(--accent-soft)] hover:border-[var(--border-selected)] hover:text-[var(--text-accent)]`;
+const SUNBURST_BTN_PRIMARY = `${SUNBURST_BTN_SHARED} text-white bg-[var(--accent)] border border-[var(--accent)] hover:bg-[var(--accent-active)] hover:border-[var(--accent-active)] hover:text-white`;
 
 const SAMPLE_TOTAL_INVESTMENT = 1_000_000;
 const SAMPLE_LEAF_AMOUNTS: Record<string, number> = {
@@ -43,12 +43,14 @@ const SAMPLE_LEAF_AMOUNTS: Record<string, number> = {
 
 interface SunburstStageProps {
   hasChart: boolean;
+  chartStale: boolean;
   chartSectionRef: React.RefObject<HTMLElement>;
   chartWrapRef: React.RefObject<HTMLDivElement>;
   chartData: ChartNode[];
   chartSize: { width: number; height: number };
   setChartSize: React.Dispatch<React.SetStateAction<{ width: number; height: number }>>;
   onFillSample: () => void;
+  onDownloadPng: () => void;
 }
 
 /**
@@ -59,43 +61,73 @@ interface SunburstStageProps {
  */
 function SunburstStage({
   hasChart,
+  chartStale,
   chartSectionRef,
   chartWrapRef,
   chartData,
   chartSize,
   setChartSize,
   onFillSample,
+  onDownloadPng,
 }: SunburstStageProps) {
   return (
-    <section ref={chartSectionRef} aria-label="旭日图预览" className="grid flex-1">
-      <div
-        className={`[grid-area:1/1] flex-1 flex flex-col items-center justify-center gap-4 min-h-[min(420px,55vh)] p-4 sm:p-8 bg-[var(--bg-card)] border border-dashed border-[var(--border-muted)] rounded-2xl [transition:opacity_var(--motion-duration-exit-medium)_var(--motion-ease-in)] ${
-          hasChart ? 'pointer-events-none opacity-0' : 'opacity-100'
-        }`}
-        aria-hidden={hasChart}
-      >
-        <p className="m-0 text-[0.9375rem] text-[var(--text-muted)] text-center max-w-[40ch]">
-          填写各分类持仓金额后点击「生成图表」；总投资额可留空，将按持仓合计作图。
-        </p>
+    <section
+      ref={chartSectionRef}
+      aria-label="旭日图预览"
+      className="flex flex-col bg-[var(--bg-card)] border border-[var(--border-subtle)] rounded-xl p-4 sm:p-5 lg:sticky lg:top-5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-[var(--border-subtle)]">
+        <div>
+          <h2 className="m-0 text-[15px] font-semibold text-[var(--text-primary)]">
+            资产配置旭日图
+          </h2>
+          {chartStale ? (
+            <p className="m-0 mt-0.5 text-xs text-amber-700">
+              金额已修改，重新生成后可下载最新图表
+            </p>
+          ) : null}
+        </div>
         <button
           type="button"
           className={SUNBURST_BTN_SECONDARY}
-          tabIndex={hasChart ? -1 : 0}
-          onClick={onFillSample}
+          onClick={onDownloadPng}
+          disabled={!hasChart || chartStale}
+          title={chartStale ? '金额已修改，重新生成后可下载' : undefined}
         >
-          填入示例数据
+          下载图表 PNG
         </button>
       </div>
-      {hasChart && (
-        <div className="[grid-area:1/1] animate-[viewFadeIn_var(--motion-duration-medium)_var(--motion-ease-out)_both]">
-          <LazySunburstChart
-            chartData={chartData}
-            chartWrapRef={chartWrapRef}
-            chartSize={chartSize}
-            setChartSize={setChartSize}
-          />
+
+      <div className="grid flex-1">
+        <div
+          className={`[grid-area:1/1] flex-1 flex flex-col items-center justify-center gap-4 min-h-[min(420px,52vh)] p-4 sm:p-8 bg-[var(--bg-deep)] border border-dashed border-[var(--border-muted)] rounded-xl [transition:opacity_var(--motion-duration-exit-medium)_var(--motion-ease-in)] ${
+            hasChart ? 'pointer-events-none opacity-0' : 'opacity-100'
+          }`}
+          aria-hidden={hasChart}
+        >
+          <p className="m-0 text-[0.9375rem] text-[var(--text-muted)] text-center max-w-[36ch]">
+            填写左侧各分类持仓金额后点击「生成图表」；总投资额可留空，将按持仓合计作图。
+          </p>
+          <button
+            type="button"
+            className={SUNBURST_BTN_SECONDARY}
+            tabIndex={hasChart ? -1 : 0}
+            onClick={onFillSample}
+          >
+            填入示例数据
+          </button>
         </div>
-      )}
+        {hasChart && (
+          <div className="[grid-area:1/1] animate-[viewFadeIn_var(--motion-duration-medium)_var(--motion-ease-out)_both]">
+            <LazySunburstChart
+              chartData={chartData}
+              chartWrapRef={chartWrapRef}
+              chartSize={chartSize}
+              setChartSize={setChartSize}
+            />
+          </div>
+        )}
+      </div>
     </section>
   );
 }
@@ -211,8 +243,9 @@ export default function SunburstPage() {
 
   useEffect(() => {
     if (!chartData?.length) return;
+    // 桌面双栏下右侧画布已在首屏可见，仅窄屏单栏堆叠时滚动到预览区
+    if (typeof window !== 'undefined' && window.innerWidth >= 1024) return;
     const timer = window.setTimeout(() => {
-      // 对齐顶部而非居中：首次加载图表 chunk 展开变高时，顶部始终留在视口内不会滑到屏下
       chartSectionRef.current?.scrollIntoView({
         behavior: isReducedMotion() ? 'auto' : 'smooth',
         block: 'start',
@@ -249,37 +282,13 @@ export default function SunburstPage() {
   const hasAnyInput =
     totalInvestment != null || Object.keys(leafAmounts).length > 0 || hasChart;
 
-  return (
-    <div className="sunburst-page min-h-[60vh] flex flex-col w-full text-[var(--text-primary)]">
-      <PositionConfigForm
-        totalInvestment={totalInvestment}
-        onTotalInvestmentChange={handleTotalInvestmentChange}
-        leafAmounts={leafAmounts}
-        onLeafAmountChange={handleLeafAmountChange}
-        calculatedNodes={calculatedNodes}
-        warnings={warnings}
-      />
-
-      <section
-        className="mb-6 flex flex-wrap gap-2 items-center [&_button]:flex-1 sm:[&_button]:flex-none sm:min-w-[7rem]"
-        aria-label="图表操作"
-      >
-        <button
-          type="button"
-          className={SUNBURST_BTN_PRIMARY}
-          onClick={handleGenerateChart}
-        >
-          {chartData ? '重新生成图表' : '生成图表'}
-        </button>
-        <button
-          type="button"
-          className={SUNBURST_BTN_SECONDARY}
-          onClick={handleDownloadPng}
-          disabled={!hasChart || chartStale}
-          title={chartStale ? '金额已修改，重新生成后可下载' : undefined}
-        >
-          下载图表 PNG
-        </button>
+  const actionFooter = (
+    <div
+      className="flex flex-wrap items-center justify-between gap-2"
+      role="group"
+      aria-label="图表操作"
+    >
+      <div className="flex items-center gap-2">
         <button
           type="button"
           className={SUNBURST_BTN_SECONDARY}
@@ -295,22 +304,42 @@ export default function SunburstPage() {
         >
           清空重置
         </button>
-        {chartStale ? (
-          <span className="text-xs text-[var(--text-muted)]">
-            金额已修改，重新生成后可下载
-          </span>
-        ) : null}
-      </section>
+      </div>
+      <button
+        type="button"
+        className={SUNBURST_BTN_PRIMARY}
+        onClick={handleGenerateChart}
+      >
+        {chartData ? '重新生成图表' : '生成图表'}
+      </button>
+    </div>
+  );
 
-      <SunburstStage
-        hasChart={hasChart}
-        chartSectionRef={chartSectionRef}
-        chartWrapRef={chartWrapRef}
-        chartData={chartData ?? []}
-        chartSize={chartSize}
-        setChartSize={setChartSize}
-        onFillSample={handleFillSample}
-      />
+  return (
+    <div className="sunburst-page mx-auto max-w-[1440px] w-full text-[var(--text-primary)]">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(360px,430px)_minmax(0,1fr)] gap-5 items-start">
+        <PositionConfigForm
+          totalInvestment={totalInvestment}
+          onTotalInvestmentChange={handleTotalInvestmentChange}
+          leafAmounts={leafAmounts}
+          onLeafAmountChange={handleLeafAmountChange}
+          calculatedNodes={calculatedNodes}
+          warnings={warnings}
+          footer={actionFooter}
+        />
+
+        <SunburstStage
+          hasChart={hasChart}
+          chartStale={chartStale}
+          chartSectionRef={chartSectionRef}
+          chartWrapRef={chartWrapRef}
+          chartData={chartData ?? []}
+          chartSize={chartSize}
+          setChartSize={setChartSize}
+          onFillSample={handleFillSample}
+          onDownloadPng={handleDownloadPng}
+        />
+      </div>
     </div>
   );
 }

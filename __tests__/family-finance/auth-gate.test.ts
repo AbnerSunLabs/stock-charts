@@ -416,4 +416,66 @@ describe('AuthGate 路由切换与会话变更核验', () => {
     expect(ledgerEffectRuns).toBe(1);
     expect(container.querySelector('[data-testid="ctx-ledger"]')).not.toBeNull();
   });
+
+  it('放行态展示家庭财务单行顶栏与子导航，并高亮当前路径', async () => {
+    mockCheckFamilyAccess.mockResolvedValue({
+      allowed: true,
+      session: { access_token: 't' },
+      user: FAKE_USER,
+    });
+
+    await act(async () => {
+      root.render(
+        createElement(
+          App,
+          null,
+          createElement(AuthGate, {
+            redirectPath: '/view/family/policies',
+            children: createElement('div', { 'data-testid': 'policies-body' }, 'ok'),
+          })
+        )
+      );
+      await flushMicrotasks();
+    });
+
+    const navLinks = Array.from(
+      container.querySelectorAll<HTMLAnchorElement>('.family-shell-subnav a')
+    );
+    expect(navLinks.map(a => a.getAttribute('href'))).toEqual([
+      '/view/family',
+      '/view/family/ledger',
+      '/view/family/policies',
+    ]);
+    expect(
+      container
+        .querySelector('a[href="/view/family/policies"]')
+        ?.getAttribute('aria-current')
+    ).toBe('page');
+  });
+
+  it('未登录、无权限与校验失败态均提供「返回首页」出口', async () => {
+    mockCheckFamilyAccess
+      .mockResolvedValueOnce({ allowed: false, session: null, user: null })
+      .mockResolvedValueOnce({ allowed: false, session: { access_token: 't' }, user: FAKE_USER })
+      .mockResolvedValueOnce({ allowed: false, session: null, user: null, reason: 'error' });
+
+    for (const path of ['/view/family', '/view/family/ledger', '/view/family/policies']) {
+      await act(async () => {
+        root.render(
+          createElement(
+            App,
+            null,
+            createElement(AuthGate, {
+              redirectPath: path,
+              children: createElement('div', null, 'secret'),
+            })
+          )
+        );
+        await flushMicrotasks();
+      });
+      const homeLink = container.querySelector<HTMLAnchorElement>('a[href="/"]');
+      expect(homeLink).not.toBeNull();
+      expect(homeLink?.textContent?.replace(/\s+/g, '')).toContain('返回首页');
+    }
+  });
 });

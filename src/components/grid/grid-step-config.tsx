@@ -317,14 +317,7 @@ export function GridStepConfig({
           aria-hidden={dynamicEnabled ? undefined : true}
         >
           <div className="grid-dynamic-reveal__inner space-y-5">
-            {/* 动态模式提示 */}
-            <div className="rounded-lg border border-[var(--border)] bg-[color-mix(in_srgb,var(--accent)_5%,var(--card))] px-3 py-2.5">
-              <p className="text-xs leading-relaxed text-[var(--muted-foreground)]">
-                已启用：价格步长随档位逐级放大（档位更疏），不改变单档买入金额。
-              </p>
-            </div>
-
-            {/* 动态增强面板 - 展开层 */}
+            {/* 动态增强面板 - 展开层（开关旁 HelpTooltip 已解释口径，不再重复横幅说明） */}
             <div className="space-y-4 pt-1">
               <h4 className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--muted-foreground)]">
                 扩张节奏

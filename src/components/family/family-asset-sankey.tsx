@@ -14,6 +14,7 @@ import {
   type FamilyAssetSankeyLink,
 } from '@/lib/family-finance/asset-sankey';
 import { formatCny } from '@/lib/family-finance/format';
+import { FAMILY_FOUR_POT_COLORS } from '@/lib/family-finance/chart-colors';
 import { useFamilyAmountVisibility } from '@/components/family/family-amount-visibility';
 import { useFamilyChartAnimate } from '@/components/family/family-motion';
 
@@ -28,18 +29,18 @@ const HUB_EXTRA_WIDTH = 18;
 const DEFAULT_NODE_WIDTH = 0.018;
 
 /**
- * 对齐有知有行参考图色板：
- * 负债灰、净资产薄荷绿、总资产紫灰；四笔钱 / 明细为柔和纯色。
+ * 家庭资产桑基图配色：四笔钱（活钱 / 稳钱 / 长钱 / 负债）引用统一色板，
+ * 与资产结构环图、资产历史折线保持一致。
  */
 const SANK_COLORS = {
-  liability: '#5f5f6e',
-  netWorth: '#36d0b8',
-  total: '#9b91c4',
-  liquid: '#6a9aaa',
-  stable: '#9585c9',
-  longTerm: '#a898d0',
-  insurance: '#b0b0bc',
-  leaf: ['#6a9aaa', '#e8a07a', '#a896d4', '#b8a890', '#9a9aac', '#7aafc0', '#c9a0d0'],
+  liability: FAMILY_FOUR_POT_COLORS.liability,
+  netWorth: '#10b981',
+  total: '#818cf8',
+  liquid: FAMILY_FOUR_POT_COLORS.liquid,
+  stable: FAMILY_FOUR_POT_COLORS.stable,
+  longTerm: FAMILY_FOUR_POT_COLORS.longTerm,
+  insurance: FAMILY_FOUR_POT_COLORS.insurance,
+  leaf: ['#3b8b9b', '#6d70df', '#d07d3a', '#7c8ba1', '#5a9aa8', '#888be8', '#c68a52'],
 } as const;
 
 interface FamilyAssetSankeyProps {

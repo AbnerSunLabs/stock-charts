@@ -289,7 +289,7 @@ export function GridPortfolioBoard({
       <Card>
         <Empty description="还没有保存的策略，请先在计算器中生成并保存">
           {onGoCalculator ? (
-            <Button type="primary" shape="round" onClick={onGoCalculator}>
+            <Button type="primary" onClick={onGoCalculator}>
               去计算器创建
             </Button>
           ) : null}
@@ -352,7 +352,7 @@ export function GridPortfolioBoard({
       {visible.length === 0 ? (
         <Card>
           <Empty description="没有匹配的策略">
-            <Button shape="round" onClick={() => setSearchInput('')}>
+            <Button onClick={() => setSearchInput('')}>
               清除搜索
             </Button>
           </Empty>

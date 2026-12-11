@@ -131,10 +131,12 @@ function ResearchRail({
           <MenuFoldOutlined />
         </button>
       ) : null}
-      <Link className="research-rail-home" href="/" aria-label="长流首页">
-        <ChangliuMark />
-        <span className="research-brand-name">长流</span>
-      </Link>
+      <Tooltip title={iconOnly ? '长流 · 返回首页' : null} placement="right">
+        <Link className="research-rail-home" href="/" aria-label="长流首页">
+          <ChangliuMark />
+          <span className="research-brand-name">长流</span>
+        </Link>
+      </Tooltip>
       <nav aria-label="投研工具">
         {RAIL_ITEMS.map((item) => (
           <RailLink
@@ -288,6 +290,10 @@ export function ResearchShell({ children }: { children: ReactNode }) {
       ? 'research-rail is-collapsed'
       : 'research-rail';
 
+  const currentKey = resolveResearchMenuKey(pathname);
+  const activeToolLabel =
+    RAIL_ITEMS.find((item) => item.href === currentKey)?.label ?? '投研工具';
+
   return (
     <div className="research-shell">
       {drawer ? (
@@ -325,6 +331,9 @@ export function ResearchShell({ children }: { children: ReactNode }) {
           >
             <RailToggleIcon folded={!expanded} />
           </button>
+          <span className="research-head-title" aria-hidden="true">
+            投研工具 / {activeToolLabel}
+          </span>
         </div>
         <div className="research-content">{children}</div>
       </div>

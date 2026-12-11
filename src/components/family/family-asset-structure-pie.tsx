@@ -7,6 +7,7 @@ import {
   type FourPotShare,
 } from '@/types/family-finance';
 import { formatCny } from '@/lib/family-finance/format';
+import { FAMILY_STRUCTURE_COLORS } from '@/lib/family-finance/chart-colors';
 import { useFamilyAmountVisibility } from '@/components/family/family-amount-visibility';
 import { FamilyAmountText } from '@/components/family/family-amount-text';
 import { FamilyChartAmountFade } from '@/components/family/family-chart-amount-fade';
@@ -18,8 +19,8 @@ const Pie = dynamic(() => import('@ant-design/charts').then(mod => mod.Pie), {
   loading: () => <div className="motion-skeleton h-[320px] rounded-lg" />,
 });
 
-/** 活钱 / 稳钱 / 长钱 固定配色（与 STRUCTURE_FOUR_POTS 顺序一致）。 */
-const STRUCTURE_COLORS = ['#2563eb', '#10b981', '#f59e0b'] as const;
+/** 活钱 / 稳钱 / 长钱 固定配色（与桑基图、资产历史折线同源）。 */
+const STRUCTURE_COLORS = FAMILY_STRUCTURE_COLORS;
 
 const STRUCTURE_COLOR_DOMAIN = STRUCTURE_FOUR_POTS.map(pot => FOUR_POT_LABELS[pot]);
 

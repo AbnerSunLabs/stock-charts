@@ -11,7 +11,7 @@ interface GridAntdProviderProps {
 }
 
 /**
- * 网格页专用 Ant Design 配置（Coinbase 浅色 token）。
+ * 网格页专用 Ant Design 配置（对齐 focus-colors 设计语言 · 方案 A）。
  * 动效 token 继承全站 --motion-* 体系，减少动态效果时置零（见 docs/motion-system.md）。
  */
 export function GridAntdProvider({ children }: GridAntdProviderProps) {
@@ -22,33 +22,39 @@ export function GridAntdProvider({ children }: GridAntdProviderProps) {
       theme={{
         token: {
           ...getAntdMotionTokens(reducedMotion),
-          borderRadius: 12,
-          colorPrimary: '#0052ff',
-          colorPrimaryHover: '#003ecc',
-          colorPrimaryActive: '#003ecc',
-          colorText: '#0a0b0d',
-          colorTextSecondary: '#5b616e',
-          colorBorder: '#dee1e6',
+          borderRadius: 6,
+          colorPrimary: '#6366f1',
+          colorPrimaryHover: '#4f46e5',
+          colorPrimaryActive: '#4338ca',
+          colorText: '#30334b',
+          colorTextSecondary: '#4b526c',
+          colorBorder: '#e2e8f0',
           colorBgContainer: '#ffffff',
           zIndexPopupBase: 10000,
           colorBgSpotlight: '#ffffff',
           colorTextLightSolid: '#ffffff',
           fontFamily:
-            '-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif',
+            "-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', 'Microsoft YaHei', sans-serif",
         },
         components: {
           Tooltip: {
-            colorTextLightSolid: '#0a0b0d',
+            colorTextLightSolid: '#30334b',
+          },
+          Card: {
+            borderRadiusLG: 12,
           },
           InputNumber: {
-            controlHeight: 48,
-            fontSize: 16,
+            controlHeight: 42,
+            borderRadius: 8,
+            fontSize: 15,
             fontWeightStrong: 600,
           },
           Button: {
-            controlHeightLG: 44,
-            borderRadiusLG: 999,
-            fontWeight: 600,
+            controlHeightLG: 40,
+            borderRadius: 6,
+            borderRadiusLG: 6,
+            fontWeight: 500,
+            primaryColor: '#ffffff',
           },
           Drawer: {
             paddingLG: 24,

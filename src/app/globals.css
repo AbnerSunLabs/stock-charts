@@ -6,32 +6,37 @@
 @source "../hooks/**/*.{ts,tsx}";
 @source "../lib/**/*.{ts,tsx}";
 
-/* Design tokens — Professional Financial Terminal */
+/* Design tokens — Focus-Colors 通用设计语言（方案 A · 全站统一靛紫） */
 :root {
   --bg-deep: #f8fafc;
   --bg-main: #f1f5f9;
   --bg-elevated: #ffffff;
   --bg-card: #ffffff;
   --bg-sidebar: #ffffff;
-  --bg-sidebar-hover: rgba(15, 23, 42, 0.04);
-  --bg-sidebar-active: rgba(37, 99, 235, 0.08);
-  --border-subtle: rgba(15, 23, 42, 0.08);
-  --border-muted: rgba(15, 23, 42, 0.15);
-  --border-focus: rgba(37, 99, 235, 0.35);
-  --text-primary: #0f172a;
-  --text-secondary: rgba(15, 23, 42, 0.72);
-  --text-muted: rgba(15, 23, 42, 0.52);
-  --text-accent: #2563eb;
-  --text-accent-soft: #1d4ed8;
-  --accent: #2563eb;
-  --accent-soft: rgba(37, 99, 235, 0.12);
-  --accent-glow: rgba(37, 99, 235, 0.2);
+  --bg-sidebar-hover: #f8fafc;
+  --bg-sidebar-active: #eef2ff;
+  --border-subtle: #e2e8f0;
+  --border-muted: #cbd5e1;
+  --border-selected: #a5b4fc;
+  --border-focus: rgba(99, 102, 241, 0.35);
+  --text-primary: #30334b;
+  --text-secondary: #4b526c;
+  --text-muted: #5c647d;
+  --text-accent: #4338ca;
+  --text-accent-soft: #4f46e5;
+  --accent: #6366f1;
+  --accent-active: #4f46e5;
+  --accent-soft: #eef2ff;
+  --accent-glow: rgba(99, 102, 241, 0.16);
+  --surface-tint: #f7f7ff;
+  --control-bg: #eef2f7;
+  --segment-bg: #eef1ef;
   --success: #10b981;
   --success-soft: rgba(16, 185, 129, 0.12);
   --gold: #f59e0b;
   --gold-soft: rgba(245, 158, 11, 0.12);
-  --font-display: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-body: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  --font-body: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', 'Microsoft YaHei', sans-serif;
   /* 动效语言 Token —— 全站唯一来源，规范见 docs/motion-system.md。
      退场比进场短 20-25%（离开不挽留）；任何交互动效 ≤ 360ms。 */
   --motion-duration-micro: 120ms;
@@ -168,10 +173,7 @@ body::before {
   content: '';
   position: fixed;
   inset: 0;
-  background:
-    radial-gradient(ellipse 100% 60% at 50% -10%, rgba(37, 99, 235, 0.06) 0%, transparent 50%),
-    radial-gradient(ellipse 80% 50% at 90% 90%, rgba(16, 185, 129, 0.04) 0%, transparent 40%),
-    var(--bg-deep);
+  background: var(--bg-main);
   pointer-events: none;
   z-index: -2;
 }
@@ -336,22 +338,165 @@ body::after {
   transition: background-color var(--motion-duration-micro) var(--motion-ease-out);
 }
 
-/* 家庭财务页面共享视觉基础，仅在页面容器内生效。 */
+/* 家庭财务单行居中顶栏与子导航（与页面内容共享最大宽度，消除双行错位与手机端双重边距） */
+.family-shell-frame {
+  max-width: min(var(--page-max), 1440px);
+  margin-inline: auto;
+  padding: 16px 32px 0;
+}
+
+.family-shell-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.family-shell-topbar__left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.family-shell-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 8px 4px 4px;
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--motion-duration-micro) var(--motion-ease-out),
+    color var(--motion-duration-micro) var(--motion-ease-out);
+}
+
+.family-shell-brand svg {
+  display: block;
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.family-shell-brand:hover {
+  background: var(--accent-soft);
+  color: var(--text-accent);
+}
+
+.family-shell-brand:focus-visible {
+  outline: 2px solid var(--accent-active);
+  outline-offset: 2px;
+}
+
+.family-shell-sep {
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.family-shell-section-name {
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.family-shell-subnav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-card);
+}
+
+.family-shell-subnav__link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--motion-duration-micro) var(--motion-ease-out),
+    color var(--motion-duration-micro) var(--motion-ease-out);
+}
+
+.family-shell-subnav__link:hover {
+  background: var(--accent-soft);
+  color: var(--text-accent);
+}
+
+.family-shell-subnav__link.is-active {
+  background: var(--accent-soft);
+  color: var(--text-accent);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--border-selected);
+}
+
+.family-shell-subnav__link:focus-visible {
+  outline: 2px solid var(--accent-active);
+  outline-offset: 2px;
+}
+
+.family-shell-topbar__right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 767px) {
+  .family-shell-frame {
+    padding: 12px 14px 0;
+  }
+
+  .family-shell-topbar {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-bottom: 12px;
+  }
+
+  .family-shell-subnav {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .family-shell-subnav__link {
+    flex: 1;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+}
+
+/* 家庭财务页面共享视觉基础（对齐 focus-colors-design-language.md 方案 A） */
 .family-finance-page {
-  --family-primary: #0052ff;
-  --family-primary-active: #003ecc;
-  --family-ink: #0a0b0d;
+  --family-primary: #6366f1;
+  --family-primary-active: #4f46e5;
+  --family-primary-ink: #4338ca;
+  --family-selection-bg: #eef2ff;
+  --family-border-selected: #a5b4fc;
+  --family-ink: #30334b;
   --text: var(--family-ink);
-  --family-body: #5b616e;
-  --family-muted: #7c828a;
-  --family-hairline: #dee1e6;
-  --family-surface-soft: #f7f7f7;
-  --family-surface-strong: #eef0f3;
+  --family-body: #4b526c;
+  --family-muted: #5c647d;
+  --family-hairline: #e2e8f0;
+  --family-surface-soft: #f8fafc;
+  --family-surface-strong: #eef2f7;
   --family-positive: #05b169;
   --family-negative: #cf202f;
-  max-width: var(--page-max);
+  max-width: min(var(--page-max), 1440px);
   margin-inline: auto;
-  padding: 40px 24px 64px;
+  padding: 20px 32px 48px;
   color: var(--family-ink);
   /* 页面根只做纯透明度入场（避免 transform 令内部 fixed 层失去视口定位） */
   animation: opacityFadeIn var(--motion-duration-medium) var(--motion-ease-out) both;
@@ -362,26 +507,27 @@ body::after {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 24px;
-  margin-bottom: 32px;
+  gap: 16px 24px;
+  margin-bottom: 20px;
 }
 
 .family-finance-page .family-finance-page__header-actions,
 .family-finance-page .family-finance-header__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
 }
 
 .family-finance-page .family-finance-primary-action.ant-btn,
 .family-finance-page .family-finance-secondary-action.ant-btn,
 .family-finance-page .family-finance-action--primary.ant-btn,
 .family-finance-page .family-finance-action--secondary.ant-btn {
-  min-height: 44px;
-  height: 44px;
-  padding-inline: 18px;
-  border-radius: 999px;
-  font-weight: 600;
+  min-height: 38px;
+  height: 38px;
+  padding-inline: 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
   box-shadow: none;
 }
 
@@ -412,17 +558,18 @@ body::after {
 .family-finance-page .family-finance-secondary-action.ant-btn:focus-visible,
 .family-finance-page .family-finance-action--secondary.ant-btn:hover,
 .family-finance-page .family-finance-action--secondary.ant-btn:focus-visible {
-  border-color: var(--family-primary) !important;
-  color: var(--family-primary) !important;
+  border-color: var(--family-border-selected) !important;
+  color: var(--family-primary-ink) !important;
+  background: var(--family-selection-bg) !important;
 }
 
 .family-finance-page .family-finance-section-card.ant-card,
 .family-finance-page .family-finance-metric.ant-card {
   overflow: hidden;
   border: 1px solid var(--family-hairline);
-  border-radius: 24px;
+  border-radius: 12px;
   background: #fff;
-  box-shadow: 0 4px 12px rgba(10, 11, 13, 0.04);
+  box-shadow: none;
 }
 
 .family-finance-page .family-finance-section-card > .ant-card-body {
@@ -430,7 +577,7 @@ body::after {
 }
 
 .family-finance-page .family-finance-metric > .ant-card-body {
-  padding: 24px;
+  padding: 20px;
 }
 
 .family-finance-page .family-finance-metric__label {
@@ -438,8 +585,8 @@ body::after {
   align-items: center;
   gap: 8px;
   color: var(--family-body);
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: 0.8125rem;
+  font-weight: 500;
 }
 
 .family-finance-page .family-finance-metric__marker {
@@ -450,12 +597,12 @@ body::after {
 }
 
 .family-finance-page .family-finance-metric__value {
-  margin-top: 16px;
+  margin-top: 12px;
   color: var(--family-ink);
-  font-size: clamp(1.75rem, 3vw, 2.5rem);
-  font-weight: 700;
-  letter-spacing: -0.04em;
-  line-height: 1.1;
+  font-size: clamp(1.5rem, 2.4vw, 2rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
 }
 
 .family-finance-page .family-finance-monetary-value {
@@ -464,14 +611,14 @@ body::after {
 }
 
 .family-finance-page .family-finance-metric__hint {
-  margin-top: 10px;
+  margin-top: 8px;
   color: var(--family-muted);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   line-height: 1.5;
 }
 
 .family-finance-page .family-finance-metric--primary {
-  border-color: var(--family-primary) !important;
+  border-color: var(--family-border-selected) !important;
 }
 
 .family-finance-page .family-finance-metric--primary .family-finance-metric__marker {
@@ -587,12 +734,16 @@ body::after {
   text-transform: uppercase;
 }
 
-.family-finance-page.family-overview-page .family-finance-header h1 {
+.family-finance-page .family-finance-header h1,
+.family-finance-page.family-overview-page .family-finance-header h1,
+.family-finance-page.family-ledger-page .family-finance-header h1 {
   margin: 0;
   color: var(--family-ink);
   font-family: var(--font-display);
-  font-size: clamp(1.75rem, 3vw, 2.25rem);
-  line-height: 1.2;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.4;
 }
 
 .family-finance-page .family-finance-header__title-row {
@@ -630,7 +781,7 @@ body::after {
 }
 
 .family-finance-page .family-amount-visibility-toggle:focus-visible {
-  outline: 2px solid var(--accent, #0052ff);
+  outline: 2px solid var(--accent, #6366f1);
   outline-offset: 2px;
 }
 
@@ -640,11 +791,14 @@ body::after {
   animation: opacityFadeIn var(--motion-duration-micro) var(--motion-ease-out) both;
 }
 
-.family-finance-page.family-overview-page .family-finance-header p {
+.family-finance-page .family-finance-header p,
+.family-finance-page.family-overview-page .family-finance-header p,
+.family-finance-page.family-ledger-page .family-finance-header p {
   max-width: 640px;
-  margin: 12px 0 0;
-  color: var(--family-body);
-  line-height: 1.6;
+  margin: 6px 0 0;
+  color: var(--family-muted);
+  font-size: 0.8125rem;
+  line-height: 1.55;
 }
 
 .family-finance-page.family-overview-page .family-finance-section-card > .ant-card-head {
@@ -826,7 +980,7 @@ body::after {
   border: 1px solid var(--family-hairline);
   border-radius: 12px;
   background: #fff;
-  box-shadow: 0 4px 12px rgba(10, 11, 13, 0.04);
+  box-shadow: none;
 }
 
 .family-finance-page.family-ledger-page .family-asset-history-card h3 {
@@ -872,32 +1026,32 @@ body::after {
 
 @media (max-width: 991px) {
   .family-finance-page {
-    padding: 32px 20px 48px;
+    padding: 20px 20px 40px;
   }
 
   .family-finance-page .family-finance-page__header,
   .family-finance-page .family-finance-header {
-    margin-bottom: 24px;
+    margin-bottom: 18px;
   }
 }
 
 @media (max-width: 767px) {
   .family-finance-page {
-    padding: 24px 16px 40px;
+    padding: 16px 14px 36px;
   }
 
   .family-finance-page .family-finance-page__header,
   .family-finance-page .family-finance-header {
-    margin-bottom: 20px;
+    margin-bottom: 16px;
   }
 
   .family-finance-page .family-finance-section-card > .ant-card-body,
   .family-finance-page .family-finance-metric > .ant-card-body {
-    padding: 20px;
+    padding: 16px;
   }
 
   .family-finance-page .family-finance-section__content {
-    margin-top: 20px;
+    margin-top: 16px;
   }
 
   .family-finance-page.family-ledger-page .family-ledger-structure-card > .ant-card-body {

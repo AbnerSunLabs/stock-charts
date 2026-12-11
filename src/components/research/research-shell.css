@@ -1,6 +1,6 @@
 .research-shell {
   --research-gutter: 24px;
-  --research-bar: 56px;
+  --research-bar: 52px;
   display: flex;
   height: 100vh;
   overflow: hidden;
@@ -138,10 +138,12 @@
   color: #1f2140;
 }
 
-/* 选中高亮：背景与文字色渐变，让高亮「移动到点了的那项」可感知 */
+/* 选中高亮：对齐 focus-colors 靛紫浅底 + 紫色细描边 + 深紫字 */
 .research-rail-item.is-active {
   background: var(--bg-sidebar-active);
-  color: var(--accent);
+  color: var(--text-accent);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--border-selected);
 }
 
 .research-rail-home:focus-visible,
@@ -164,9 +166,21 @@
   display: flex;
   flex: none;
   align-items: center;
+  gap: 10px;
   height: var(--research-bar);
   padding: 0 var(--research-gutter);
   background: var(--bg-sidebar);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.research-head-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .research-rail-toggle {
@@ -266,20 +280,22 @@
 }
 
 .research-stage:has(.grid-shell) {
-  background: #f3f5f8;
+  background: var(--bg-main);
 }
 
 .research-content:has(.grid-shell) {
-  padding: 16px;
+  padding: 16px var(--research-gutter) 24px;
   background: transparent;
 }
 
 .research-content .grid-shell {
+  max-width: 1440px;
+  margin-inline: auto;
   min-height: 100%;
-  border: 1px solid #e1e5ee;
-  border-radius: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
   background: #fff;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.04);
+  box-shadow: none;
 }
 
 .research-content .grid-shell .site-container.site-container--grid {
@@ -330,76 +346,71 @@
   white-space: nowrap;
 }
 
-/* 窄屏（≤720px）：侧栏默认收起成一条图标栏，点开后盖在内容上（.is-mobile-open）。
-   收起态由样式兜底，不依赖脚本先执行，页面首帧就是收着的；
-   外壳左侧常留 56px，所以侧栏展开前后内容宽度不变，图表不会重排。 */
+/* 窄屏（≤720px）：侧栏改为顶部抽屉入口，不再常驻占用左侧 56px（释放 390px 手机约 15% 内容宽度）。
+   收起态滑出视口并隐藏交互，点开后（.is-mobile-open）平滑滑入盖在内容上。 */
 @media (max-width: 720px) {
   .research-shell {
     --research-gutter: 14px;
     position: relative;
-    padding-left: 56px;
+    padding-left: 0;
   }
 
   .research-content {
     padding-bottom: 28px;
   }
 
-  /* 收起成图标栏时不设层级：它不压在内容上，页面自己的弹层（如「E大怎么说」抽屉的遮罩）
-     要盖得住它，否则点抽屉会误触底下的菜单图标。它的投影改画在内容区的左沿，看上去一样 */
+  .research-content:has(.grid-shell) {
+    padding: 12px;
+  }
+
+  .research-content .grid-shell .site-container.site-container--grid {
+    padding: 16px 14px;
+  }
+
   .research-rail {
-    position: absolute;
+    position: fixed;
     top: 0;
     bottom: 0;
     left: 0;
-    width: 56px;
+    z-index: 70;
+    width: 224px;
     height: 100%;
-    padding: 0 10px 8px;
+    padding: 0 10px 12px;
+    transform: translateX(-100%);
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      transform var(--motion-duration-medium) var(--motion-ease-standard),
+      visibility 0s linear var(--motion-duration-medium);
   }
 
-  .research-stage {
-    box-shadow: inset 12px 0 24px -12px rgba(15, 23, 42, 0.08);
+  .research-rail.is-mobile-open {
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+    transition:
+      transform var(--motion-duration-medium) var(--motion-ease-out),
+      visibility 0s;
   }
 
   .research-rail .research-rail-home,
   .research-rail .research-rail-item {
-    gap: 0;
-  }
-
-  .research-rail .research-rail-home {
-    padding: 0 5px;
-  }
-
-  .research-rail .research-rail-label,
-  .research-rail .research-brand-name {
-    max-width: 0;
-    opacity: 0;
-  }
-
-  /* 只有盖在内容上时才压在内容和遮罩之上 */
-  .research-rail.is-mobile-open {
-    z-index: 70;
-    width: 216px;
-    padding: 0 10px 12px;
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
-  }
-
-  .research-rail.is-mobile-open .research-rail-home,
-  .research-rail.is-mobile-open .research-rail-item {
     gap: 10px;
   }
 
-  .research-rail.is-mobile-open .research-rail-home {
+  .research-rail .research-rail-home {
     gap: 9px;
     padding: 0 9px;
   }
 
-  .research-rail.is-mobile-open .research-rail-label,
-  .research-rail.is-mobile-open .research-brand-name {
+  .research-rail .research-rail-label,
+  .research-rail .research-brand-name {
     max-width: 160px;
     opacity: 1;
   }
 
-  /* 盖在内容上时右上角的关闭按钮：折叠按钮被侧栏盖住了，键盘和触屏都要有现成的出口 */
+  /* 盖在内容上时右上角的关闭按钮：键盘和触屏都有现成的出口 */
   .research-rail-close {
     position: absolute;
     top: 10px;
@@ -425,8 +436,7 @@
     color: var(--text-primary);
   }
 
-  /* 窄屏首帧（脚本还没执行）侧栏由样式收着，折叠按钮的图标跟着按「收起态」画，
-     和真实状态对得上；点开后按钮被侧栏盖住，不用管 */
+  /* 窄屏首帧（脚本还没执行）侧栏由样式收着，折叠按钮的图标跟着按「收起态」画 */
   .research-toggle-icon:not(.is-folded) .research-toggle-icon-in {
     opacity: 0;
     transform: rotate(-90deg) scale(0.85);
@@ -437,14 +447,14 @@
     transform: rotate(0deg) scale(1);
   }
 
-  /* 遮罩只在点开后挂载：盖住侧栏以外的内容，点一下收起；出现时淡入 */
+  /* 遮罩只在点开后挂载：盖住侧栏以外的全部内容，点一下收起 */
   .rail-backdrop {
-    position: absolute;
-    inset: 0 0 0 56px;
+    position: fixed;
+    inset: 0;
     z-index: 60;
     padding: 0;
     border: 0;
-    background: rgba(241, 245, 249, 0.72);
+    background: rgba(15, 23, 42, 0.36);
     cursor: pointer;
     animation: railBackdropIn var(--motion-duration-medium) var(--motion-ease-out) both;
   }

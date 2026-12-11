@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { useFamilyAmountVisibility } from '@/components/family/family-amount-visibility';
 import { useFamilyChartAnimate } from '@/components/family/family-motion';
 import { formatCompactCny, formatCny } from '@/lib/family-finance/format';
+import { FAMILY_MENTAL_GOAL_COLORS } from '@/lib/family-finance/chart-colors';
 import type { MentalGoalPriorityAggregate } from '@/types/family-finance';
 
 const Column = dynamic(() => import('@ant-design/charts').then(mod => mod.Column), {
@@ -13,7 +14,7 @@ const Column = dynamic(() => import('@ant-design/charts').then(mod => mod.Column
   loading: () => <div className="motion-skeleton h-[280px] rounded-lg" />,
 });
 
-const BAR_COLORS = ['#0052ff', '#7c828a'] as const;
+const BAR_COLORS = FAMILY_MENTAL_GOAL_COLORS;
 
 interface FamilyMentalGoalsBarChartProps {
   aggregates: MentalGoalPriorityAggregate[];

@@ -111,7 +111,6 @@ export function GridParamsSummaryBar({
           />
           <Button
             type={draftDirty ? 'primary' : 'default'}
-            shape="round"
             className={draftDirty ? 'grid-summary-bar__regen' : undefined}
             onClick={onEdit}
           >

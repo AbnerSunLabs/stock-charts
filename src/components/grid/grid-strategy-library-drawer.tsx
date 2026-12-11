@@ -151,7 +151,7 @@ export function GridStrategyLibraryDrawer({
     body = (
       <div className="grid-strategy-library__center">
         <p className="grid-strategy-library__error">{error}</p>
-        <Button icon={<ReloadOutlined />} onClick={onRetry} shape="round">
+        <Button icon={<ReloadOutlined />} onClick={onRetry}>
           重试
         </Button>
       </div>
@@ -233,7 +233,6 @@ export function GridStrategyLibraryDrawer({
                 <div className="grid-strategy-library__actions">
                   <Button
                     type="primary"
-                    shape="round"
                     size="small"
                     className="grid-strategy-library__open"
                     loading={busy}

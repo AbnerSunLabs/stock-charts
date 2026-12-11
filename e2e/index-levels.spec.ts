@@ -534,23 +534,25 @@ test.describe('指数点位跟踪 · 前十大持仓', () => {
   });
 });
 
-/** 窄屏下侧栏默认收起、点开后盖在内容上，内容的宽度前后不变。 */
+/** 窄屏下侧栏改为顶部抽屉入口（收起态滑出视口不占宽度），点开后盖在内容上，内容宽度前后不变。 */
 test.describe('投研外壳 · 窄屏侧栏', () => {
-  test('手机宽度：默认收起，点开后带遮罩，点遮罩收起', async ({ page }) => {
+  test('手机宽度：默认收起不占内容宽度，点开后带遮罩，点遮罩收起', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/view/index-levels');
 
     const rail = page.locator('.research-rail');
     const content = page.locator('.research-content');
     const toggle = page.locator('.research-rail-toggle');
-    await expect.poll(() => rail.evaluate(el => Math.round(el.getBoundingClientRect().width))).toBe(56);
+    await expect.poll(() => rail.evaluate(el => Math.round(el.getBoundingClientRect().right))).toBeLessThanOrEqual(0);
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(page.locator('.rail-backdrop')).toHaveCount(0);
     const widthBefore = await content.evaluate(el => el.clientWidth);
+    expect(widthBefore).toBe(390);
 
     await toggle.focus();
     await page.keyboard.press('Enter');
-    await expect.poll(() => rail.evaluate(el => Math.round(el.getBoundingClientRect().width))).toBe(216);
+    await expect.poll(() => rail.evaluate(el => Math.round(el.getBoundingClientRect().left))).toBe(0);
+    await expect.poll(() => rail.evaluate(el => Math.round(el.getBoundingClientRect().width))).toBe(224);
     await expect(page.locator('.rail-backdrop')).toBeVisible();
     expect(await content.evaluate(el => el.clientWidth)).toBe(widthBefore);
     // 盖在内容上时：按对话框对待，焦点进了侧栏（落在关闭按钮上），内容对读屏隐藏
@@ -564,7 +566,7 @@ test.describe('投研外壳 · 窄屏侧栏', () => {
     await expect(page.locator('.research-rail-close')).toBeFocused();
     // 按关闭按钮收起，焦点回到折叠按钮
     await page.keyboard.press('Enter');
-    await expect.poll(() => rail.evaluate(el => Math.round(el.getBoundingClientRect().width))).toBe(56);
+    await expect.poll(() => rail.evaluate(el => Math.round(el.getBoundingClientRect().right))).toBeLessThanOrEqual(0);
     await expect(page.locator('.rail-backdrop')).toHaveCount(0);
     await expect(page.locator('.research-stage')).not.toHaveAttribute('inert');
     await expect(toggle).toBeFocused();
@@ -574,7 +576,7 @@ test.describe('投研外壳 · 窄屏侧栏', () => {
     await expect(page.locator('.rail-backdrop')).toBeVisible();
 
     await page.locator('.rail-backdrop').click({ position: { x: 280, y: 600 } });
-    await expect.poll(() => rail.evaluate(el => Math.round(el.getBoundingClientRect().width))).toBe(56);
+    await expect.poll(() => rail.evaluate(el => Math.round(el.getBoundingClientRect().right))).toBeLessThanOrEqual(0);
     await expect(page.locator('.rail-backdrop')).toHaveCount(0);
     await expect(page.locator('.research-stage')).not.toHaveAttribute('aria-hidden');
 
@@ -658,16 +660,15 @@ test.describe('投研外壳 · 窄屏侧栏', () => {
   });
 
   for (const width of [390, 720]) {
-    test(`「E大怎么说」抽屉开着时（${width}px），点到底下菜单图标的位置：点到的是抽屉，不会跳到别的工具`, async ({ page }) => {
+    test(`「E大怎么说」抽屉开着时（${width}px），点击视口左沿：点到的是抽屉，不会误触侧栏`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       await page.goto('/view/index-levels?index=000510.SH');
       const essay = page.locator('.essay-rail');
       await page.locator('.essay-open').click();
       await expect(essay).toHaveAttribute('data-open', 'true');
 
-      const gridIcon = (await page.locator('.research-rail nav a[aria-label="网格交易策略"]').boundingBox())!;
-      const point = { x: gridIcon.x + gridIcon.width / 2, y: gridIcon.y + gridIcon.height / 2 };
-      // 这个位置最上面画的是抽屉（面板或者它的遮罩），不是菜单图标
+      const point = { x: 28, y: 140 };
+      // 视口左沿最上面画的是抽屉（面板或者它的遮罩），不是隐藏的侧栏
       const topmost = await page.evaluate(([x, y]) => {
         const hit = document.elementFromPoint(x, y);
         return { essay: Boolean(hit?.closest('.essay-rail')), rail: Boolean(hit?.closest('.research-rail')) };
@@ -694,14 +695,14 @@ test.describe('投研外壳 · 窄屏侧栏', () => {
     await expect(page.locator('.rail-backdrop')).toHaveCount(0);
     await expect(page.locator('.research-rail-toggle')).toBeFocused();
 
-    // 反过来：宽屏时焦点在菜单项上，窗口变窄后它还是同一个节点、焦点还在
+    // 宽屏切回窄屏：侧栏自动滑出视口收起
     const link = page.locator('.research-rail nav a').nth(1);
     await link.focus();
     await page.setViewportSize({ width: 720, height: 844 });
     await expect
-      .poll(() => page.locator('.research-rail').evaluate(el => Math.round(el.getBoundingClientRect().width)))
-      .toBe(56);
-    await expect(link).toBeFocused();
+      .poll(() => page.locator('.research-rail').evaluate(el => Math.round(el.getBoundingClientRect().right)))
+      .toBeLessThanOrEqual(0);
+    await expect(page.locator('.rail-backdrop')).toHaveCount(0);
 
     // 窄屏菜单开着、焦点在菜单项上时窗口变宽：菜单收起，菜单项还在，焦点不挪到折叠按钮上
     await page.locator('.research-rail-toggle').click();

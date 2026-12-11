@@ -147,7 +147,6 @@ export function GridCalculatorView({
       <Button
         type="primary"
         size="large"
-        shape="round"
         block
         onClick={onClick}
         disabled={errors.length > 0}
@@ -203,7 +202,6 @@ export function GridCalculatorView({
                   ) : (
                     <Button
                       type="primary"
-                      shape="round"
                       className="mt-5"
                       disabled={errors.length > 0}
                       onClick={onGenerate}

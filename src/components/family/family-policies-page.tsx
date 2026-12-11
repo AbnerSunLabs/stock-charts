@@ -5,6 +5,7 @@ import {
   Alert,
   App,
   Button,
+  Card,
   Form,
   Input,
   InputNumber,
@@ -208,55 +209,94 @@ export function FamilyPoliciesPage({
     /* 内嵌总览时继承上级金额显隐，独立路由自治（origin/main 0d43b57 语义）；
        独立页面首次进入 —— 根容器统一 motion-enter，内嵌总览时不重复入场 */
     <FamilyAmountVisibilityProvider value={effectiveVisible}>
-      <div className={`space-y-4 ${embedded ? '' : 'family-finance-page motion-enter'}`}>
+      <div className={embedded ? 'space-y-4' : 'family-finance-page family-policies-page space-y-4'}>
       {!embedded ? <FamilyMotionStyles /> : null}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          {embedded ? (
+      {embedded ? (
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
             <h2 className="font-[var(--font-display)] text-base font-semibold m-0 mb-2">
               家庭保单
             </h2>
-          ) : (
-            <h1 className="font-[var(--font-display)] text-xl font-semibold m-0 mb-2">
-              保单管理
-            </h1>
-          )}
-          <Space wrap size="small">
-            <span className="text-sm text-[var(--text-muted)]">覆盖摘要：</span>
-            {loading && policies.length === 0 ? (
-              COVERAGE_POLICY_TYPES.map(type => (
-                <span
-                  key={type}
-                  className="motion-skeleton inline-block h-[22px] w-12 rounded"
-                  aria-hidden
-                />
-              ))
-            ) : (
-              /* 状态变化：保单增删后 ✓/○ 与配色翻转 —— Tag 颜色过渡（small 档），状态翻转有交代 */
-              coverage.map(c => (
-                <Tag
-                  key={c.policyType}
-                  color={c.covered ? 'success' : 'default'}
-                  className={TAG_TRANSITION_CLASS}
-                >
-                  {POLICY_TYPE_LABELS[c.policyType]}
-                  {c.covered ? '✓' : '○'}
-                </Tag>
-              ))
-            )}
+            <Space wrap size="small">
+              <span className="text-sm text-[var(--text-muted)]">覆盖摘要：</span>
+              {loading && policies.length === 0 ? (
+                COVERAGE_POLICY_TYPES.map(type => (
+                  <span
+                    key={type}
+                    className="motion-skeleton inline-block h-[22px] w-12 rounded"
+                    aria-hidden
+                  />
+                ))
+              ) : (
+                /* 状态变化：保单增删后 ✓/○ 与配色翻转 —— Tag 颜色过渡（small 档），状态翻转有交代 */
+                coverage.map(c => (
+                  <Tag
+                    key={c.policyType}
+                    color={c.covered ? 'success' : 'default'}
+                    className={TAG_TRANSITION_CLASS}
+                  >
+                    {POLICY_TYPE_LABELS[c.policyType]}
+                    {c.covered ? '✓' : '○'}
+                  </Tag>
+                ))
+              )}
+            </Space>
+          </div>
+          <Space>
+            <Button
+              type="primary"
+              className="family-finance-primary-action family-finance-action--primary"
+              onClick={openCreate}
+            >
+              + 添加保单
+            </Button>
           </Space>
         </div>
-        <Space>
-          {!embedded ? (
-            <FamilyAmountVisibilityButton
-              onToggle={() => setStandaloneVisible(v => !v)}
-            />
-          ) : null}
-          <Button type="primary" onClick={openCreate}>
-            + 添加保单
-          </Button>
-        </Space>
-      </div>
+      ) : (
+        <header className="family-finance-header">
+          <div>
+            <div className="family-finance-header__title-row">
+              <h1>保单管理</h1>
+              <FamilyAmountVisibilityButton
+                onToggle={() => setStandaloneVisible(v => !v)}
+              />
+            </div>
+            <p>维护家庭成员保障保单，集中核对寿险、重疾、医疗与意外覆盖情况。</p>
+            <Space wrap size="small" className="mt-3">
+              <span className="text-xs text-[var(--text-muted)]">覆盖摘要：</span>
+              {loading && policies.length === 0 ? (
+                COVERAGE_POLICY_TYPES.map(type => (
+                  <span
+                    key={type}
+                    className="motion-skeleton inline-block h-[22px] w-12 rounded"
+                    aria-hidden
+                  />
+                ))
+              ) : (
+                coverage.map(c => (
+                  <Tag
+                    key={c.policyType}
+                    color={c.covered ? 'success' : 'default'}
+                    className={TAG_TRANSITION_CLASS}
+                  >
+                    {POLICY_TYPE_LABELS[c.policyType]}
+                    {c.covered ? '✓' : '○'}
+                  </Tag>
+                ))
+              )}
+            </Space>
+          </div>
+          <div className="family-finance-header__actions">
+            <Button
+              type="primary"
+              className="family-finance-primary-action family-finance-action--primary"
+              onClick={openCreate}
+            >
+              + 添加保单
+            </Button>
+          </div>
+        </header>
+      )}
 
       {loadError ? (
         <Alert
@@ -272,6 +312,8 @@ export function FamilyPoliciesPage({
         />
       ) : null}
 
+      {(() => {
+        const policyTable = (
       <Table
         loading={loading}
         rowKey="id"
@@ -292,7 +334,7 @@ export function FamilyPoliciesPage({
             title: '名称',
             dataIndex: 'name',
             fixed: 'left',
-            width: 140,
+            width: 150,
             ellipsis: true,
           },
           {
@@ -302,6 +344,13 @@ export function FamilyPoliciesPage({
             onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
             onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
             render: (t: PolicyType) => POLICY_TYPE_LABELS[t],
+          },
+          {
+            title: '保险公司',
+            dataIndex: 'insurer',
+            width: 112,
+            ellipsis: true,
+            render: (v?: string | null) => v?.trim() || '—',
           },
           {
             title: '被保人',
@@ -340,6 +389,13 @@ export function FamilyPoliciesPage({
                 {POLICY_STATUS_META[s].label}
               </Tag>
             ),
+          },
+          {
+            title: '备注',
+            dataIndex: 'note',
+            width: 180,
+            ellipsis: true,
+            render: (v?: string | null) => v?.trim() || '—',
           },
           {
             title: '操作',
@@ -392,6 +448,15 @@ export function FamilyPoliciesPage({
           },
         ]}
       />
+        );
+        return embedded ? (
+          policyTable
+        ) : (
+          <Card className="family-finance-section-card" styles={{ body: { padding: 0 } }}>
+            {policyTable}
+          </Card>
+        );
+      })()}
 
       <Modal
         title={editing ? '编辑保单' : '添加保单'}

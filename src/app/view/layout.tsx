@@ -1,13 +1,12 @@
 import type { Metadata } from 'next';
-import { Suspense } from 'react';
-import { ViewBreadcrumb } from '@/components/navigation/view-breadcrumb';
 
 export const metadata: Metadata = {
   robots: 'noindex, nofollow',
 };
 
 /**
- * 分析视图通用布局：提供面包屑与主内容区域。
+ * 家庭财务视图根布局：外层仅提供全高浅灰背景，水平边距与单行顶栏由家庭壳层统一居中管理，
+ * 避免与页面内容容器叠加双重内边距。
  */
 export default function ViewLayout({
   children,
@@ -16,10 +15,7 @@ export default function ViewLayout({
 }) {
   return (
     <div className="flex min-h-screen bg-[var(--bg-main)]" id="view-layout-root">
-      <main className="flex-1 w-full overflow-auto py-6 px-4 sm:py-8 sm:px-6 lg:px-10 2xl:px-12">
-        <Suspense fallback={null}>
-          <ViewBreadcrumb />
-        </Suspense>
+      <main className="flex-1 w-full min-w-0 overflow-x-clip">
         {children}
       </main>
     </div>

@@ -60,8 +60,8 @@ const CHART_COLORS: ChartColors = {
   gridLine: '#dee1e6', // --border
   tooltipBg: '#ffffff', // --card
   tooltipBorder: '#dee1e6', // --border
-  buyPoint: '#0052ff', // --accent
-  buyPointBorder: '#003ecc', // --accent-secondary
+  buyPoint: '#6366f1', // --accent
+  buyPointBorder: '#4f46e5', // --accent-secondary
 };
 
 function formatBreakEvenRise(value: number): string {

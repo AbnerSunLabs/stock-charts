@@ -14,6 +14,7 @@ import {
   formatCny,
   formatMonthDay,
 } from '@/lib/family-finance/format';
+import { FAMILY_BALANCE_TREND_COLORS } from '@/lib/family-finance/chart-colors';
 import { useFamilyAmountVisibility } from '@/components/family/family-amount-visibility';
 import { FamilyChartAmountFade } from '@/components/family/family-chart-amount-fade';
 import { useFamilyChartAnimate } from '@/components/family/family-motion';
@@ -36,7 +37,7 @@ const RANGE_OPTIONS: { label: string; value: BalanceTrendRange }[] = [
   { label: '全部', value: 'all' },
 ];
 
-const TREND_COLORS = ['#0052ff', '#7c828a', '#05b169'] as const;
+const TREND_COLORS = FAMILY_BALANCE_TREND_COLORS;
 
 /** 容器高度变化的重绘防抖（审计建议 ~150ms），窗口 resize 时合并为一次重绘 */
 const CONTAINER_HEIGHT_DEBOUNCE_MS = 150;
@@ -234,7 +235,7 @@ export function FamilyBalanceTrendChart({
                 </Button>
               ) : points.length === 0 ? (
                 <Link href="/view/family/ledger">
-                  <Button type="primary" shape="round" size="small">
+                  <Button type="primary" size="small">
                     前往更新资产
                   </Button>
                 </Link>

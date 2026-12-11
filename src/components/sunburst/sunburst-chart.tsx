@@ -23,11 +23,12 @@ interface ChartDatumPayload {
   percentage?: string;
 }
 
+/** 高对比度柔和色板：浅明底色 + 深色文字（对比度 ≥ 7:1，满足 WCAG AA） */
 const L1_COLOR_MAP: Record<string, string> = {
-  A股: '#7c9cb5',
-  现金: '#2d8fb3',
-  海外新兴: '#e89a7d',
-  海外成熟: '#2ca89e',
+  A股: '#c7d2fe',
+  现金: '#cbd5e1',
+  海外新兴: '#fde68a',
+  海外成熟: '#bae6fd',
 };
 const DEFAULT_SECTOR_COLOR = '#fff';
 const L1_ORDER = ['A股', '海外新兴', '现金', '海外成熟'] as const;
@@ -175,15 +176,15 @@ export function SunburstChart({
           text: getLabelText,
           transform: [{ type: 'overflowHide' }],
           style: {
-            fill: 'white',
+            fill: '#1e293b',
             fontSize: (d: unknown) => {
               const { name, category, value } = readNodeFields(d as ChartDatumPayload);
-              if (isL1ChartNode(name, category)) return 14;
-              if (value >= 12) return 14;
-              if (value >= 5) return 12;
+              if (isL1ChartNode(name, category)) return 13;
+              if (value >= 12) return 13;
+              if (value >= 5) return 11;
               return 10;
             },
-            fontWeight: 700,
+            fontWeight: 600,
             lineHeight: 15,
             textAlign: 'center' as const,
           },
@@ -207,7 +208,7 @@ export function SunburstChart({
 
   return (
     <div
-      className="sunburst-chart-wrap relative mx-auto aspect-square w-full max-w-[920px] xl:max-w-[1024px] 2xl:max-w-[1160px] min-[1920px]:max-w-[1280px] bg-[var(--bg-card)] rounded-2xl p-2 border border-[var(--border-subtle)] shadow-[var(--shadow-elevated)] flex items-center justify-center overflow-hidden"
+      className="sunburst-chart-wrap relative mx-auto aspect-square w-full max-w-[680px] xl:max-w-[740px] bg-[var(--bg-card)] rounded-xl p-2 flex items-center justify-center overflow-hidden"
       ref={chartWrapRef}
     >
       <Sunburst {...config} />

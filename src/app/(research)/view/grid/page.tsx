@@ -525,34 +525,44 @@ function GridStrategyPageInner() {
   return (
     <div className="relative">
       <div className="site-container site-container--grid py-6 sm:py-8">
-        <header className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--foreground)] sm:text-3xl">
-              网格交易策略
-            </h1>
-            <p className="mt-2 max-w-2xl text-sm text-[var(--muted-foreground)]">
+        <header className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex items-center justify-between gap-3">
+              <h1 className="m-0 text-xl font-semibold tracking-[-0.025em] text-[var(--foreground)]">
+                网格交易策略
+              </h1>
+              {persistence.user ? (
+                <div className="sm:hidden shrink-0">
+                  <UserMenu
+                    user={persistence.user}
+                    onSignedOut={handleSignedOut}
+                  />
+                </div>
+              ) : null}
+            </div>
+            <p className="mt-1.5 max-w-2xl text-[13px] text-[var(--muted-foreground)]">
               配置价格边界与弹药，生成档位并查看资金压力与收益推演
             </p>
           </div>
           <div className="grid-header-actions">
             <Button
               type="primary"
-              shape="round"
               onClick={handleCreateGridStrategy}
             >
               创建网格策略
             </Button>
             <Button
-              shape="round"
               onClick={() => void persistence.openLibrary()}
             >
               我的策略
             </Button>
             {persistence.user ? (
-              <UserMenu
-                user={persistence.user}
-                onSignedOut={handleSignedOut}
-              />
+              <div className="hidden sm:inline-flex">
+                <UserMenu
+                  user={persistence.user}
+                  onSignedOut={handleSignedOut}
+                />
+              </div>
             ) : null}
           </div>
         </header>
@@ -582,7 +592,6 @@ function GridStrategyPageInner() {
                   <Empty description="登录后查看组合看板">
                     <Button
                       type="primary"
-                      shape="round"
                       onClick={() => persistence.setLoginOpen(true)}
                     >
                       登录
@@ -638,7 +647,6 @@ function GridStrategyPageInner() {
                   <Empty description="登录后查看成交流水">
                     <Button
                       type="primary"
-                      shape="round"
                       onClick={() => persistence.setLoginOpen(true)}
                     >
                       登录

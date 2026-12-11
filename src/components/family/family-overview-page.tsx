@@ -343,7 +343,7 @@ export function FamilyOverviewPage() {
           <Card className="family-finance-section-card family-finance-empty-card">
             <Empty description="还没有资产条目，前往资产记账添加后，总览会即时展示。">
               <Link href="/view/family/ledger">
-                <Button type="primary" shape="round">
+                <Button type="primary">
                   前往资产记账
                 </Button>
               </Link>

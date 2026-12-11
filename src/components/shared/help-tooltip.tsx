@@ -59,7 +59,7 @@ export function DsTooltip({
     <Tooltip
       title={title}
       placement={placement}
-      trigger={["hover", "focus"]}
+      trigger={["hover", "focus", "click"]}
       {...(open === undefined ? {} : { open })}
       onOpenChange={onOpenChange}
       color="#ffffff"

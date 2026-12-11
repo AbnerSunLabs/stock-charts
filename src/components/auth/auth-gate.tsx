@@ -8,10 +8,12 @@ import {
   type AnimationEvent,
   type ReactNode,
 } from 'react';
-import { Spin, Result, Button, App } from 'antd';
+import Link from 'next/link';
+import { Spin, Result, Button, App, Space } from 'antd';
 import type { User } from '@supabase/supabase-js';
 import { checkFamilyAccess, signOut } from '@/lib/supabase/auth';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
+import { FamilyShellTopbar } from '@/components/family/family-shell-topbar';
 import { LoginModal } from './login-modal';
 import { UserMenu } from './user-menu';
 
@@ -90,9 +92,14 @@ function GateResultView({
         title={denied ? '无访问权限' : '需要登录'}
         subTitle={denied ? '请使用已加入白名单的 GitHub 账号登录。' : '家庭财务仅对授权账号开放。'}
         extra={
-          <Button type="primary" onClick={() => onLoginOpenChange(true)}>
-            {denied ? '重新登录' : '使用 GitHub 登录'}
-          </Button>
+          <Space wrap>
+            <Link href="/">
+              <Button>返回首页</Button>
+            </Link>
+            <Button type="primary" onClick={() => onLoginOpenChange(true)}>
+              {denied ? '重新登录' : '使用 GitHub 登录'}
+            </Button>
+          </Space>
         }
       />
       <LoginModal
@@ -112,29 +119,37 @@ function CheckFailedGateView({ onRetry }: { onRetry: () => void }) {
       title="暂时无法验证家庭财务权限"
       subTitle="网络或服务暂时不可用，你的登录状态未受影响。"
       extra={
-        <Button type="primary" onClick={onRetry}>
-          重试
-        </Button>
+        <Space wrap>
+          <Link href="/">
+            <Button>返回首页</Button>
+          </Link>
+          <Button type="primary" onClick={onRetry}>
+            重试
+          </Button>
+        </Space>
       }
     />
   );
 }
 
-/** allowed 视图：门禁放行后的正文（入场由外层交叉淡切的淡入上移承担） */
+/** allowed 视图：门禁放行后的统一顶栏与正文（入场由外层交叉淡切的淡入上移承担） */
 function AllowedGateView({
   user,
+  currentPath,
   onSignedOut,
   children,
 }: {
   user: User;
+  currentPath: string;
   onSignedOut: () => void;
   children: ReactNode;
 }) {
   return (
     <div>
-      <div className="flex justify-end mb-3">
-        <UserMenu user={user} onSignedOut={onSignedOut} />
-      </div>
+      <FamilyShellTopbar
+        currentPath={currentPath}
+        rightSlot={<UserMenu user={user} onSignedOut={onSignedOut} />}
+      />
       {children}
     </div>
   );
@@ -371,6 +386,7 @@ export function AuthGate({ children, redirectPath }: AuthGateProps) {
       ) : effectiveState.status === 'allowed' ? (
         <AllowedGateView
           user={effectiveState.user}
+          currentPath={redirectPath}
           onSignedOut={() => void refresh(redirectPath)}
         >
           {children}

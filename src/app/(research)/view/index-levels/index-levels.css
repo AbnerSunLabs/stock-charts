@@ -25,6 +25,8 @@
   --z-tooltip: 99999;
   box-sizing: border-box;
   width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
   color: var(--text);
   font:
     14px/1.6 -apple-system,
@@ -108,7 +110,7 @@
 }
 
 .index-levels .page-date {
-  color: #8a918c;
+  color: #5c647d;
   font-family: var(--font-num);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -557,7 +559,7 @@
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: #8a918c;
+  color: #4b526c;
   min-height: 32px;
   padding: 6px 14px;
   font-size: 13px;
@@ -1185,10 +1187,11 @@
   background: #c4a15a;
 }
 .index-levels .series-legend button.off {
-  color: #b4bcc8;
+  color: #5c647d;
+  text-decoration: line-through;
 }
 .index-levels .series-legend button.off .swatch {
-  background: #d5dbe3;
+  background: #94a3b8;
 }
 .index-levels .chart .pe-line {
   fill: none;
@@ -1198,7 +1201,7 @@
   stroke-linejoin: round;
 }
 .index-levels .chart text.pe-tick {
-  fill: #a6843d;
+  fill: #8a6518;
   font-size: 11px;
 }
 .index-levels .tip-pe {

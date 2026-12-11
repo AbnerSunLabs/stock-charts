@@ -57,7 +57,17 @@ function MiniChart({ src, alt, label }: MiniChartProps) {
   };
   return (
     <div className={loaded ? 'mini-chart is-loaded' : 'mini-chart'}>
-      <Image src={src} alt={alt} width={120} height={120} unoptimized onLoad={() => setLoaded(true)} ref={syncCachedImage} />
+      <Image
+        src={src}
+        alt={alt}
+        width={120}
+        height={120}
+        priority
+        unoptimized
+        onLoad={() => setLoaded(true)}
+        onError={() => setLoaded(true)}
+        ref={syncCachedImage}
+      />
       <span>{label}</span>
     </div>
   );

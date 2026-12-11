@@ -21,25 +21,40 @@ export function AntdProvider({ children }: { children: React.ReactNode }) {
       locale={zhCN}
       theme={{
         token: {
-          colorPrimary: '#2563eb',
+          colorPrimary: '#6366f1',
+          colorPrimaryHover: '#4f46e5',
+          colorPrimaryActive: '#4338ca',
           colorBgContainer: '#ffffff',
           colorBgElevated: '#ffffff',
-          colorBorder: 'rgba(15, 23, 42, 0.08)',
-          colorText: '#0f172a',
-          colorTextSecondary: 'rgba(15, 23, 42, 0.72)',
-          colorTextTertiary: 'rgba(15, 23, 42, 0.52)',
-          borderRadius: 8,
-          fontFamily: "'DM Sans', system-ui, sans-serif",
+          colorBorder: '#e2e8f0',
+          colorText: '#30334b',
+          colorTextSecondary: '#4b526c',
+          colorTextTertiary: '#5c647d',
+          borderRadius: 6,
+          fontFamily:
+            "-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', 'Microsoft YaHei', sans-serif",
           ...motionTokens,
         },
         components: {
           Card: {
             colorBgContainer: '#ffffff',
-            colorBorderSecondary: 'rgba(15, 23, 42, 0.08)',
+            colorBorderSecondary: '#e2e8f0',
+            borderRadiusLG: 12,
           },
           Button: {
             colorBgContainer: '#ffffff',
-            colorBorder: 'rgba(15, 23, 42, 0.08)',
+            colorBorder: '#e2e8f0',
+            borderRadius: 6,
+            primaryColor: '#ffffff',
+          },
+          Input: {
+            borderRadius: 8,
+          },
+          InputNumber: {
+            borderRadius: 8,
+          },
+          Select: {
+            borderRadius: 8,
           },
         },
       }}

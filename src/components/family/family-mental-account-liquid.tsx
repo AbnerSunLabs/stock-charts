@@ -5,6 +5,7 @@ import { Tag, Tooltip } from 'antd';
 import { useFamilyAmountVisibility } from '@/components/family/family-amount-visibility';
 import { FamilyAmountText } from '@/components/family/family-amount-text';
 import { formatCny } from '@/lib/family-finance/format';
+import { FAMILY_LIQUID_PRIMARY_COLOR } from '@/lib/family-finance/chart-colors';
 import { computeMentalAccountTimeProgress } from '@/lib/family-finance/mental-account';
 import { useInViewport } from '@/components/family/family-motion';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
@@ -16,8 +17,8 @@ const Liquid = dynamic(() => import('@ant-design/charts').then(mod => mod.Liquid
   loading: () => <div className="motion-skeleton h-[140px] w-[140px] rounded-full" />,
 });
 
-/** 与资产结构图「活钱」色一致。 */
-const LIQUID_COLOR = '#2563eb';
+/** 与 focus-colors 方案 A 主色一致（靛紫）。 */
+const LIQUID_COLOR = FAMILY_LIQUID_PRIMARY_COLOR;
 
 interface FamilyMentalAccountLiquidProps {
   progress: MentalAccountProgress;

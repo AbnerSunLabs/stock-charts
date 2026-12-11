@@ -149,13 +149,12 @@ export function GridPortfolioCard({
         <Space className="grid-portfolio-card__actions">
           <Button
             type="primary"
-            shape="round"
             loading={opening}
             onClick={() => onOpenCalculator(s.id)}
           >
             打开计算器
           </Button>
-          <Button shape="round" onClick={() => onOpenJournal(s.id)}>
+          <Button onClick={() => onOpenJournal(s.id)}>
             流水
           </Button>
         </Space>

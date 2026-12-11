@@ -331,7 +331,6 @@ export function GridTradeJournal({
         loadError ? null : hasFilter ? (
           <Empty description="当前筛选没有流水">
             <Button
-              shape="round"
               onClick={() => {
                 onStrategyChange('all');
                 setSideFilter('all');

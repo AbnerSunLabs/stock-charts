@@ -13,6 +13,7 @@ import {
   formatMonthDay,
   formatSharePercent,
 } from '@/lib/family-finance/format';
+import { FAMILY_STRUCTURE_COLORS } from '@/lib/family-finance/chart-colors';
 import { useFamilyAmountVisibility } from '@/components/family/family-amount-visibility';
 import { FamilyAmountText } from '@/components/family/family-amount-text';
 import { FamilyChartAmountFade } from '@/components/family/family-chart-amount-fade';
@@ -29,7 +30,7 @@ interface FamilyAssetHistoryLineProps {
   points: AssetHistoryPoint[];
 }
 
-const HISTORY_COLORS = ['#2563eb', '#10b981', '#f59e0b'] as const;
+const HISTORY_COLORS = FAMILY_STRUCTURE_COLORS;
 const HISTORY_LABELS = STRUCTURE_FOUR_POTS.map(pot => FOUR_POT_LABELS[pot]);
 
 function formatHistoryDate(value: string): string {

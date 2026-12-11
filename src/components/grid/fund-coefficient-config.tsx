@@ -103,6 +103,10 @@ export function FundCoefficientConfig({
             >
               <span className="text-[var(--danger)]">*</span>
               保留利润系数
+              <HelpTooltip
+                size="sm"
+                title="每档卖出获利时，将部分利润折算为底仓继续持有。默认 1.0 表示保留 1 倍当期利润；设为 0 则盈利全部落袋。"
+              />
             </label>
             <InputNumber
               id="profitReserveMultiplier"
