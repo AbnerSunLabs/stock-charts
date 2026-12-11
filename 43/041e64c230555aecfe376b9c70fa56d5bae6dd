@@ -1,18 +1,13 @@
-src/components/research/research-shell.tsx
-  s_0b475219e07a1d::t_4abb19cd439825 298
-  s_0b475219e07a1d::t_1c050d933ec90a 198
-  s_0b475219e07a1d::t_cde273ad74ee57 177-187
-  s_0b475219e07a1d::t_76f48e9a20bc74 250-252,254-261
-src/lib/market/index-top-holdings.ts
-  s_0b475219e07a1d::t_91c3f0a4194083 138,151-152,156-157,159-161
-  s_0b475219e07a1d::t_11f2eb126a5769 84-85
-__tests__/index-levels/index-top-holdings.test.ts
-  s_0b475219e07a1d::t_eaf8fcc7194d9b 134-135
 __tests__/research/research-shell-narrow.test.ts
-  s_0b475219e07a1d::t_1cd165008b7d7e 246-277
+  s_0b475219e07a1d::t_f5907cb9381c85 246-277
 src/components/index-levels/index-holdings-block.tsx
-  s_0b475219e07a1d::t_34678d3a502a29 650-665
-  s_0b475219e07a1d::t_7265c05839f127 459,465-468,470,472-473,482-484
+  s_0b475219e07a1d::t_3a99938026df7e 459,465-468,470,472-473,482-484,650-665
+__tests__/index-levels/index-top-holdings.test.ts
+  s_0b475219e07a1d::t_756f57b1c44c0c 134-135
+src/components/research/research-shell.tsx
+  s_0b475219e07a1d::t_af6d19b89e48ee 177-187,198,250-252,254-261,298
+src/lib/market/index-top-holdings.ts
+  s_0b475219e07a1d::t_ec2bc6596ce8ae 84-85,138,151-152,156-157,159-161
 ---
 {
   "schema_version": "authorship/3.0.0",
