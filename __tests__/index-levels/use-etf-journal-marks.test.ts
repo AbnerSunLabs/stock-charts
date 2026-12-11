@@ -78,9 +78,9 @@ describe('点位跟踪三态与跨标的回归测试', () => {
   });
 
   it('切换 ETF 代码时立刻清空上一只标的的买卖点，新标的拉取失败也不残留旧标记', async () => {
-    let latest: EtfJournalMarks = { status: 'pending' };
+    const holder: { current: EtfJournalMarks } = { current: { status: 'pending' } };
     function Harness({ etfCode }: { etfCode?: string }) {
-      latest = useEtfJournalMarks(etfCode);
+      holder.current = useEtfJournalMarks(etfCode);
       return null;
     }
 
@@ -88,9 +88,9 @@ describe('点位跟踪三态与跨标的回归测试', () => {
       root.render(createElement(Harness, { etfCode: '512170' }));
       for (let i = 0; i < 6; i += 1) await Promise.resolve();
     });
-    expect(latest.status).toBe('live');
-    if (latest.status === 'live') {
-      expect(latest.marks).toHaveLength(1);
+    expect(holder.current.status).toBe('live');
+    if (holder.current.status === 'live') {
+      expect(holder.current.marks).toHaveLength(1);
     }
 
     let rejectNext!: (err: Error) => void;
@@ -104,13 +104,13 @@ describe('点位跟踪三态与跨标的回归测试', () => {
       root.render(createElement(Harness, { etfCode: '159938' }));
     });
     // 切换瞬间必须回到 pending，绝不能残留 512170 的 live 买卖点
-    expect(latest.status).toBe('pending');
+    expect(holder.current.status).toBe('pending');
 
     await act(async () => {
       rejectNext(new Error('network error'));
       for (let i = 0; i < 6; i += 1) await Promise.resolve();
     });
-    expect(latest.status).toBe('signed-out');
+    expect(holder.current.status).toBe('signed-out');
   });
 
   it('折线在 ready 且无数据或仅 1 点时渲染空态提示，支持自定义加载文案', () => {
