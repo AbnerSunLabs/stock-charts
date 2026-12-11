@@ -1,0 +1,27 @@
+__tests__/grid/format-trade-amount.test.ts
+  s_0b475219e07a1d::t_20e92abab112bc 1-12
+src/components/grid/grid-portfolio-board.tsx
+  s_0b475219e07a1d::t_a349b83f6fd0fe 182,193-197
+src/lib/grid/format-trade-amount.ts
+  s_0b475219e07a1d::t_ae3bf82b2f2408 1-14
+src/components/grid/grid-trade-entry-modal.tsx
+  s_0b475219e07a1d::t_d3c1affb92b0a9 3,5-6,37-124,136-137,153,157-159,161,163-169
+src/app/view/grid/grid.css
+  s_0b475219e07a1d::t_7e4efec7c72fa1 1006-1075
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "5e48005fea4bd0c988259eb100f5a6596fe67e3e",
+  "prompts": {},
+  "sessions": {
+    "s_0b475219e07a1d": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "e3c7d872-e473-4d94-8869-e04e9ba667b9",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
