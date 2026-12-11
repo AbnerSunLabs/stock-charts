@@ -1,0 +1,95 @@
+orca.yaml
+  s_3210204ec9c2a4::t_77e462f027c3f3 4-5
+  s_d95e9b30c4224d::t_8241ee6f013d53 1-3
+scripts/orca-setup.sh
+  s_14b55f5f38f463::t_79f86048748cf5 3,13-17,26,28-29,31-36
+  s_3210204ec9c2a4::t_f984126b5c4bdb 4,24-25
+  s_c2c96a1bb9b0b8::t_9efdc33aa533c7 18-23,30,39-42,101-110
+  s_6b11fe4221f3b3::t_b5f3432886f8e5 1-2,7-8,100
+  s_51f4ef0be0287c::t_43388040af0617 9-12,45-48,50-53,57-58,60,62,64-65,68,72,74-76,88,90,95-97,99
+  s_d95e9b30c4224d::t_5a5b0a9695daf7 5-6
+  s_74ac4b669ebacf::t_8c424222e5e8c5 27,43
+  s_2b3cad13aa12bc::t_51893b0fa58059 37,44,66,69,71,73,77-87,89,91-94
+  s_4dcf18fcd7c70d::t_e0d3fa64f07d21 49,54-56,59,61,63,67,70,98
+  s_14b55f5f38f463::t_4abfa1647073c9 38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "168f5a890210bd2db974f0973fc1a49548eeb0fd",
+  "prompts": {},
+  "sessions": {
+    "s_14b55f5f38f463": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "32aa0588-2cfd-4c8e-a19c-d550ac3c7a97",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    },
+    "s_2b3cad13aa12bc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21150-466b-7eb1-b4c4-1bc3d9317313",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    },
+    "s_3210204ec9c2a4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_3210204ec9c2a4",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    },
+    "s_4dcf18fcd7c70d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_4dcf18fcd7c70d",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    },
+    "s_51f4ef0be0287c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21720-c3e6-75e0-866d-1765f30ce9f1",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    },
+    "s_6b11fe4221f3b3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_6b11fe4221f3b3",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    },
+    "s_74ac4b669ebacf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21670-f868-7c93-b6ee-8c90b4607425",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    },
+    "s_c2c96a1bb9b0b8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a216ff-d55b-73e0-820f-090679352abe",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    },
+    "s_d95e9b30c4224d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_d95e9b30c4224d",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
