@@ -1,5 +1,6 @@
 'use client';
 
+import { describeError } from '@/lib/describe-error';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface UseGridStrategyBoardParams<T extends { id: string }> {
@@ -15,6 +16,8 @@ export interface UseGridStrategyBoardParams<T extends { id: string }> {
 export interface UseGridStrategyBoardResult<T> {
   boardStrategies: T[];
   boardLoading: boolean;
+  /** 最近一次列表拉取失败的错误文案（成功或登出后清空） */
+  boardError: string | null;
   /** 是否成功加载过至少一次；失败不算——失败≠空列表，深链筛选只基于成功结果归一 */
   boardFetched: boolean;
   refreshBoardStrategies: () => Promise<void>;
@@ -34,6 +37,7 @@ export function useGridStrategyBoard<T extends { id: string }>({
 }: UseGridStrategyBoardParams<T>): UseGridStrategyBoardResult<T> {
   const [boardStrategies, setBoardStrategies] = useState<T[]>([]);
   const [boardLoading, setBoardLoading] = useState(false);
+  const [boardError, setBoardError] = useState<string | null>(null);
   const [boardFetched, setBoardFetched] = useState(false);
   // 请求代际：仅当前最新一次请求可落地结果
   const requestGenerationRef = useRef(0);
@@ -47,6 +51,7 @@ export function useGridStrategyBoard<T extends { id: string }>({
     setBoardStrategies(prev => (prev.length > 0 ? [] : prev));
     setBoardFetched(prev => (prev ? false : prev));
     setBoardLoading(prev => (prev ? false : prev));
+    setBoardError(prev => (prev !== null ? null : prev));
   }, [userId]);
 
   const refreshBoardStrategies = useCallback(async () => {
@@ -54,6 +59,7 @@ export function useGridStrategyBoard<T extends { id: string }>({
     if (!userId) return;
     const generation = ++requestGenerationRef.current;
     setBoardLoading(true);
+    setBoardError(null);
     try {
       const list = await repository.listAll();
       if (generation !== requestGenerationRef.current) return;
@@ -61,6 +67,7 @@ export function useGridStrategyBoard<T extends { id: string }>({
       setBoardFetched(true);
     } catch (error) {
       if (generation !== requestGenerationRef.current) return;
+      setBoardError(describeError(error, '加载看板失败，请重试'));
       onListError(error);
       // 失败不清空最后成功列表：看板继续展示旧数据，归一判断不误伤有效筛选
     } finally {
@@ -73,6 +80,7 @@ export function useGridStrategyBoard<T extends { id: string }>({
   return {
     boardStrategies,
     boardLoading,
+    boardError,
     boardFetched,
     refreshBoardStrategies,
   };

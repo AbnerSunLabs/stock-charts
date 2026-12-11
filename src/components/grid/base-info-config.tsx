@@ -99,7 +99,7 @@ export function BaseInfoConfig({
               htmlFor={field.key}
               className="flex items-center gap-1 text-xs font-semibold text-[var(--foreground)]"
             >
-              <span className="text-[var(--loss)]">*</span>
+              <span className="text-[var(--danger)]">*</span>
               {field.label}
               <HelpTooltip title={field.tooltip} placement="topLeft" />
             </label>

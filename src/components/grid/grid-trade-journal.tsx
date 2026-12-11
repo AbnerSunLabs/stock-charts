@@ -1,9 +1,9 @@
 'use client';
 
 import {
-  formatGridAmount,
   formatGridPrice,
-  formatSignedGridAmount,
+  formatGridTableAmount,
+  formatSignedGridTableAmount,
 } from '@/lib/grid/format-grid-amount';
 import {
   computeDeletableTradeIds,
@@ -182,6 +182,7 @@ export function GridTradeJournal({
       title: '成交价',
       dataIndex: 'price',
       width: 100,
+      align: 'right',
       render: (_: unknown, r: JournalRow) => (
         <span className="font-mono tabular-nums">
           {formatGridPrice(r.price, r.priceUnit)}
@@ -192,6 +193,7 @@ export function GridTradeJournal({
       title: '股数',
       dataIndex: 'qty',
       width: 90,
+      align: 'right',
       render: (v: number) => (
         <span className="font-mono tabular-nums">
           {v.toLocaleString('zh-CN')}
@@ -201,15 +203,17 @@ export function GridTradeJournal({
     {
       title: '金额',
       dataIndex: 'amount',
-      width: 110,
+      width: 116,
+      align: 'right',
       render: (v: number) => (
-        <span className="font-mono tabular-nums">{formatGridAmount(v)}</span>
+        <span className="font-mono tabular-nums">{formatGridTableAmount(v)}</span>
       ),
     },
     {
       title: '盈利金额',
       dataIndex: 'pnl',
-      width: 110,
+      width: 116,
+      align: 'right',
       render: (v: number | null) =>
         v == null ? (
           '-'
@@ -221,7 +225,7 @@ export function GridTradeJournal({
                 v > 0 ? 'var(--profit)' : v < 0 ? 'var(--loss)' : undefined,
             }}
           >
-            {formatSignedGridAmount(v)}
+            {formatSignedGridTableAmount(v)}
           </span>
         ),
     },
@@ -283,7 +287,7 @@ export function GridTradeJournal({
         <Select
           value={strategyId}
           onChange={onStrategyChange}
-          style={{ minWidth: 180 }}
+          style={{ minWidth: 180, maxWidth: '100%' }}
           options={[
             { value: 'all', label: '全部策略' },
             ...strategies.map(s => ({
@@ -308,7 +312,21 @@ export function GridTradeJournal({
           </span>
         ) : null}
       </Space>
-      {rows.length === 0 ? (
+      {loading && rows.length === 0 ? (
+        <div
+          className="space-y-3 py-2"
+          role="status"
+          aria-busy="true"
+          aria-label="正在加载成交流水"
+        >
+          {[0, 1, 2, 3, 4].map(index => (
+            <div
+              key={index}
+              className="motion-skeleton h-10 w-full rounded-lg"
+            />
+          ))}
+        </div>
+      ) : rows.length === 0 ? (
         /* 读失败不算"无流水"：错误横幅已交代失败与重试，空态文案反而误导 */
         loadError ? null : hasFilter ? (
           <Empty description="当前筛选没有流水">
@@ -329,10 +347,11 @@ export function GridTradeJournal({
         <Table
           size="middle"
           rowKey="key"
+          loading={Boolean(loading)}
           columns={columns}
           dataSource={rows}
-          pagination={{ pageSize: 20 }}
-          scroll={{ x: 900 }}
+          pagination={{ pageSize: 20, hideOnSinglePage: true }}
+          scroll={{ x: 920 }}
         />
       )}
     </Space>

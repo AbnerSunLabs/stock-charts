@@ -221,7 +221,7 @@ export function GridStepConfig({
               htmlFor="base-step-input"
               className="flex items-center gap-1 text-xs font-semibold text-[var(--foreground)]"
             >
-              <span className="text-[var(--loss)]">*</span>
+              <span className="text-[var(--danger)]">*</span>
               基础步长（小网）
             </label>
           </div>
@@ -254,7 +254,7 @@ export function GridStepConfig({
                 htmlFor="medium-step-input"
                 className="flex items-center gap-1 text-xs font-semibold text-[var(--foreground)]"
               >
-                <span className="text-[var(--loss)]">*</span>
+                <span className="text-[var(--danger)]">*</span>
                 中网步长
               </label>
             </div>
@@ -285,7 +285,7 @@ export function GridStepConfig({
                 htmlFor="large-step-input"
                 className="flex items-center gap-1 text-xs font-semibold text-[var(--foreground)]"
               >
-                <span className="text-[var(--loss)]">*</span>
+                <span className="text-[var(--danger)]">*</span>
                 大网步长
               </label>
             </div>

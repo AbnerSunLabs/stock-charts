@@ -45,7 +45,7 @@ export function FundCoefficientConfig({
             htmlFor="amountPerGrid"
             className="flex items-center gap-1 text-xs font-semibold text-[var(--foreground)]"
           >
-            <span className="text-[var(--loss)]">*</span>
+            <span className="text-[var(--danger)]">*</span>
             每份金额
           </label>
           <InputNumber
@@ -71,7 +71,7 @@ export function FundCoefficientConfig({
               htmlFor="amountMultiplier"
               className="flex items-center gap-1 text-xs font-semibold text-[var(--foreground)]"
             >
-              <span className="text-[var(--loss)]">*</span>
+              <span className="text-[var(--danger)]">*</span>
               金额加码系数
               <HelpTooltip
                 title="控制越跌单档买入金额越大（资金维度）。与「动态间距」不同：动态间距只放大价格步长，不改变单档金额。"
@@ -101,7 +101,7 @@ export function FundCoefficientConfig({
               htmlFor="profitReserveMultiplier"
               className="flex items-center gap-1 text-xs font-semibold text-[var(--foreground)]"
             >
-              <span className="text-[var(--loss)]">*</span>
+              <span className="text-[var(--danger)]">*</span>
               保留利润系数
             </label>
             <InputNumber

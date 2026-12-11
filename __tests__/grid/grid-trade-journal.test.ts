@@ -153,4 +153,83 @@ describe('GridTradeJournal', () => {
     expect(container.textContent).not.toContain('111');
     expect(container.textContent).not.toContain('打开计算器');
   });
+
+  it('流水加载中且暂无数据时显示骨架占位，不闪烁空态文案', () => {
+    act(() => {
+      root.render(
+        createElement(
+          App,
+          null,
+          createElement(GridTradeJournal, {
+            strategies: [],
+            trades: [],
+            strategyId: 'all',
+            onStrategyChange: () => undefined,
+            loading: true,
+          })
+        )
+      );
+    });
+
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(container.textContent).not.toContain('还没有成交流水');
+  });
+
+  it('组合看板加载失败时展示错误横幅与重试按钮，不伪装成空策略列表', () => {
+    const onRetry = jest.fn();
+    act(() => {
+      root.render(
+        createElement(
+          App,
+          null,
+          createElement(GridPortfolioBoard, {
+            strategies: [],
+            trades: [],
+            fetched: false,
+            loadError: '网络异常',
+            onRetry,
+            onOpenCalculator: () => undefined,
+            onOpenJournal: () => undefined,
+          })
+        )
+      );
+    });
+
+    expect(container.textContent).toContain('组合看板加载失败');
+    expect(container.textContent).not.toContain('还没有保存的策略');
+    const retryBtn = Array.from(container.querySelectorAll('button')).find(
+      btn => btn.textContent?.replace(/\s+/g, '') === '重试'
+    );
+    expect(retryBtn).toBeDefined();
+    act(() => retryBtn?.click());
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('组合看板空态提供「去计算器创建」快捷按钮', () => {
+    const onGoCalculator = jest.fn();
+    act(() => {
+      root.render(
+        createElement(
+          App,
+          null,
+          createElement(GridPortfolioBoard, {
+            strategies: [],
+            trades: [],
+            fetched: true,
+            onGoCalculator,
+            onOpenCalculator: () => undefined,
+            onOpenJournal: () => undefined,
+          })
+        )
+      );
+    });
+
+    expect(container.textContent).toContain('还没有保存的策略');
+    const goBtn = Array.from(container.querySelectorAll('button')).find(btn =>
+      btn.textContent?.includes('去计算器创建')
+    );
+    expect(goBtn).toBeDefined();
+    act(() => goBtn?.click());
+    expect(onGoCalculator).toHaveBeenCalledTimes(1);
+  });
 });

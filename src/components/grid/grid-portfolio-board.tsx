@@ -3,11 +3,12 @@
 import { GridPortfolioCard, toPortfolioCardView } from '@/components/grid/grid-portfolio-card';
 import { useGridLatestCloses } from '@/hooks/use-grid-latest-close';
 import { formatGridAmount, formatSignedGridAmount } from '@/lib/grid/format-grid-amount';
+import { describeError } from '@/lib/describe-error';
 import { extractEtfCode } from '@/lib/market/market-primitives';
 import { MOTION, isReducedMotion } from '@/lib/motion';
 import type { GridStrategyTrade } from '@/types/grid-strategy-trade';
 import type { SavedGridStrategyV1 } from '@/types/grid-strategy-storage';
-import { Card, Empty, Input, Select } from 'antd';
+import { Alert, Button, Card, Empty, Input, Select } from 'antd';
 import { Flip } from 'gsap/Flip';
 import { gsap } from 'gsap';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -19,6 +20,13 @@ export interface GridPortfolioBoardProps {
   strategies: SavedGridStrategyV1[];
   trades: GridStrategyTrade[];
   loading?: boolean;
+  /** 是否已完成至少一次成功拉取（用于区分首帧未加载与真实空态） */
+  fetched?: boolean;
+  /** 看板策略或流水加载失败时的错误提示 */
+  loadError?: string | null;
+  onRetry?: () => void;
+  /** 空态快捷跳转计算器 */
+  onGoCalculator?: () => void;
   /** 正在打开进计算器的策略 id，对应卡片按钮转 loading */
   openingStrategyId?: string | null;
   onOpenCalculator: (strategyId: string) => void;
@@ -64,7 +72,7 @@ function useDebouncedSearch(onBeforeApply: () => void) {
 }
 
 /** 加载骨架：与真实 KPI/卡片同构（复用看板栅格），扫光走全局 .motion-skeleton */
-function BoardSkeleton() {
+export function BoardSkeleton() {
   return (
     <div className="grid-portfolio-board" role="status" aria-busy="true">
       <p className="sr-only">正在加载组合看板…</p>
@@ -154,6 +162,10 @@ export function GridPortfolioBoard({
   strategies,
   trades,
   loading,
+  fetched,
+  loadError,
+  onRetry,
+  onGoCalculator,
   openingStrategyId,
   onOpenCalculator,
   onOpenJournal,
@@ -245,20 +257,64 @@ export function GridPortfolioBoard({
     });
   }, [visible]);
 
-  if (!strategies.length && !loading) {
+  const waitingInitialFetch =
+    !strategies.length && !loadError && (Boolean(loading) || fetched === false);
+
+  if (waitingInitialFetch) {
+    return <BoardSkeleton />;
+  }
+
+  if (!strategies.length && loadError) {
     return (
       <Card>
-        <Empty description="还没有保存的策略，请先在计算器中生成并保存" />
+        <Alert
+          type="error"
+          showIcon
+          message="组合看板加载失败"
+          description={describeError(loadError, '网络或服务暂时不可用，请稍后重试')}
+          action={
+            onRetry ? (
+              <Button size="small" loading={loading} onClick={onRetry}>
+                重试
+              </Button>
+            ) : undefined
+          }
+        />
       </Card>
     );
   }
 
-  if (loading && !strategies.length) {
-    return <BoardSkeleton />;
+  if (!strategies.length) {
+    return (
+      <Card>
+        <Empty description="还没有保存的策略，请先在计算器中生成并保存">
+          {onGoCalculator ? (
+            <Button type="primary" shape="round" onClick={onGoCalculator}>
+              去计算器创建
+            </Button>
+          ) : null}
+        </Empty>
+      </Card>
+    );
   }
 
   return (
     <div className="grid-portfolio-board">
+      {loadError ? (
+        <Alert
+          type="error"
+          showIcon
+          message="部分数据刷新失败，当前显示上次结果"
+          description={describeError(loadError, '网络或服务暂时不可用，请稍后重试')}
+          action={
+            onRetry ? (
+              <Button size="small" loading={loading} onClick={onRetry}>
+                重试
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : null}
       <BoardSummaryRow kpis={kpis} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -293,18 +349,28 @@ export function GridPortfolioBoard({
         </div>
       </div>
 
-      <div className="grid-portfolio-board__cards" ref={cardsRef}>
-        {visible.map(view => (
-          <GridPortfolioCard
-            key={view.s.id}
-            view={view}
-            opening={openingStrategyId === view.s.id}
-            onOpenCalculator={onOpenCalculator}
-            onOpenJournal={onOpenJournal}
-            onEdit={onEdit}
-          />
-        ))}
-      </div>
+      {visible.length === 0 ? (
+        <Card>
+          <Empty description="没有匹配的策略">
+            <Button shape="round" onClick={() => setSearchInput('')}>
+              清除搜索
+            </Button>
+          </Empty>
+        </Card>
+      ) : (
+        <div className="grid-portfolio-board__cards" ref={cardsRef}>
+          {visible.map(view => (
+            <GridPortfolioCard
+              key={view.s.id}
+              view={view}
+              opening={openingStrategyId === view.s.id}
+              onOpenCalculator={onOpenCalculator}
+              onOpenJournal={onOpenJournal}
+              onEdit={onEdit}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

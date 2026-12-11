@@ -45,6 +45,8 @@ export interface UseGridDeepLinkResult {
   /** 清掉 URL 中残留的深链 strategy 参数（保留其它 query 与 hash）。
    * 供用户主动另起新建等场景调用：深链已消费/作废，残留参数会让刷新复活旧策略 */
   clearStaleStrategyParam: () => void;
+  /** 正在打开网址深链指定的策略（供计算器页展示加载态，避免先露空白表单） */
+  openingDeepLink: boolean;
 }
 
 /** 挂载时读到的深链快照 */
@@ -104,9 +106,10 @@ function useOpenDeepLinkedStrategy(
   userId: string | null,
   openStrategy: (id: string) => Promise<boolean>,
   onOpenStrategyError: (error: unknown) => void
-): void {
+): boolean {
   // ref 防重入：StrictMode 重跑时网址里的深链还没消费完，需幂等跳过
   const openedStrategyQuery = useRef(false);
+  const [openingDeepLink, setOpeningDeepLink] = useState(false);
   useEffect(() => {
     if (!userId || openedStrategyQuery.current) return;
     const search = new URLSearchParams(window.location.search);
@@ -114,11 +117,17 @@ function useOpenDeepLinkedStrategy(
     const tab = search.get('tab');
     if (!id || tab === 'journal' || tab === 'board') return;
     openedStrategyQuery.current = true;
-    void openStrategy(id).catch((error: unknown) => {
-      if (isGridStrategyNotFoundError(error)) removeStrategyParam(id);
-      onOpenStrategyError(error);
-    });
+    setOpeningDeepLink(true);
+    void openStrategy(id)
+      .catch((error: unknown) => {
+        if (isGridStrategyNotFoundError(error)) removeStrategyParam(id);
+        onOpenStrategyError(error);
+      })
+      .finally(() => {
+        setOpeningDeepLink(false);
+      });
   }, [userId, openStrategy, onOpenStrategyError]);
+  return openingDeepLink;
 }
 
 /** 流水筛选归一：列表成功加载后丢弃已不存在的策略筛选；失败与未加载不归一——
@@ -244,7 +253,11 @@ export function useGridDeepLink({
     setJournalStrategyFilterState,
     initialDeepLinkRef
   );
-  useOpenDeepLinkedStrategy(userId, openStrategy, onOpenStrategyError);
+  const openingDeepLink = useOpenDeepLinkedStrategy(
+    userId,
+    openStrategy,
+    onOpenStrategyError
+  );
   useNormalizeJournalFilter(
     journalStrategyFilter,
     setJournalStrategyFilterState,
@@ -267,5 +280,6 @@ export function useGridDeepLink({
     journalStrategyFilter,
     setJournalStrategyFilter,
     clearStaleStrategyParam,
+    openingDeepLink,
   };
 }

@@ -55,6 +55,8 @@ export interface UseGridStrategyPersistenceReturn {
   clearCurrentStrategy: () => void;
   actionId: string | null;
   writeLoading: boolean;
+  /** 仅针对当前策略的新建/更新保存态（与抽屉内改名/删除解耦） */
+  saveLoading: boolean;
 }
 
 function toMeta(strategy: SavedGridStrategyV1): GridStrategyMetadata {
@@ -104,6 +106,7 @@ export function useGridStrategyPersistence(
   );
   const [actionId, setActionId] = useState<string | null>(null);
   const [writeLoading, setWriteLoading] = useState(false);
+  const [saveLoading, setSaveLoading] = useState(false);
   const openingRef = useRef(false);
   // 在途打开的策略 id：取消时据此只清属于它的加载态
   const openingIdRef = useRef<string | null>(null);
@@ -170,6 +173,8 @@ export function useGridStrategyPersistence(
           }
           if (readPendingGridStrategyLibrary(storage)) {
             setLibraryOpen(true);
+            setListLoading(true);
+            setListError(null);
             try {
               const rows = await repo.list();
               if (!cancelled) {
@@ -182,6 +187,8 @@ export function useGridStrategyPersistence(
                   setListError(describeError(listError, '加载策略列表失败'));
                 }
               }
+            } finally {
+              if (!cancelled) setListLoading(false);
             }
           }
         }
@@ -265,6 +272,7 @@ export function useGridStrategyPersistence(
   const createStrategy = useCallback(
     async (name: string, payload: GridStrategySavePayload) => {
       setWriteLoading(true);
+      setSaveLoading(true);
       const userSession = userSessionRef.current;
       try {
         const created = await repo.create(name, payload);
@@ -285,6 +293,7 @@ export function useGridStrategyPersistence(
         throw error;
       } finally {
         setWriteLoading(false);
+        setSaveLoading(false);
       }
     },
     [handleAuthError, repo]
@@ -296,6 +305,7 @@ export function useGridStrategyPersistence(
         throw new Error('策略不存在或无权访问');
       }
       setWriteLoading(true);
+      setSaveLoading(true);
       const userSession = userSessionRef.current;
       try {
         const updated = await repo.update(currentStrategy.id, payload);
@@ -314,6 +324,7 @@ export function useGridStrategyPersistence(
         throw error;
       } finally {
         setWriteLoading(false);
+        setSaveLoading(false);
       }
     },
     [currentStrategy, handleAuthError, repo]
@@ -419,5 +430,6 @@ export function useGridStrategyPersistence(
     clearCurrentStrategy,
     actionId,
     writeLoading,
+    saveLoading,
   };
 }

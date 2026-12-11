@@ -81,10 +81,26 @@ type ResultTableRow = GroupTableRow | DetailTableRow;
 const DETAIL_CELL_CLS =
   'p-2 sm:p-4 text-sm text-[var(--foreground)] whitespace-nowrap';
 
-/** 与 Ant Design 展开列宽度对齐 */
+/** 与 Ant Design 展开列及数据列宽度严格对齐（总宽 1160px） */
 const EXPAND_COL_WIDTH = 48;
-const EXEC_COL_WIDTH = 160;
+const TYPE_COL_WIDTH = 168;
+const LEVEL_COL_WIDTH = 72;
 const ROUNDS_COL_WIDTH = 64;
+const PRICE_COL_WIDTH = 88;
+const DROP_COL_WIDTH = 88;
+const AMOUNT_COL_WIDTH = 96;
+const SHARES_COL_WIDTH = 96;
+const EXEC_COL_WIDTH = 160;
+const RESULT_TABLE_SCROLL_X =
+  EXPAND_COL_WIDTH +
+  TYPE_COL_WIDTH +
+  LEVEL_COL_WIDTH +
+  ROUNDS_COL_WIDTH +
+  PRICE_COL_WIDTH * 2 +
+  DROP_COL_WIDTH +
+  AMOUNT_COL_WIDTH * 2 +
+  SHARES_COL_WIDTH * 2 +
+  EXEC_COL_WIDTH;
 
 function renderRoundsCell(
   record: ResultTableRow,
@@ -294,16 +310,16 @@ function ExpandedLegRows({
         <table className="grid-result-expanded-table w-full border-collapse">
           <colgroup>
             <col style={{ width: EXPAND_COL_WIDTH }} />
-            <col />
-            <col />
+            <col style={{ width: TYPE_COL_WIDTH }} />
+            <col style={{ width: LEVEL_COL_WIDTH }} />
             <col style={{ width: ROUNDS_COL_WIDTH }} />
-            <col />
-            <col />
-            <col />
-            <col />
-            <col />
-            <col />
-            <col />
+            <col style={{ width: PRICE_COL_WIDTH }} />
+            <col style={{ width: DROP_COL_WIDTH }} />
+            <col style={{ width: AMOUNT_COL_WIDTH }} />
+            <col style={{ width: SHARES_COL_WIDTH }} />
+            <col style={{ width: PRICE_COL_WIDTH }} />
+            <col style={{ width: SHARES_COL_WIDTH }} />
+            <col style={{ width: AMOUNT_COL_WIDTH }} />
             {hasExecCol ? <col style={{ width: EXEC_COL_WIDTH }} /> : null}
           </colgroup>
           <tbody>
@@ -509,7 +525,8 @@ function GridResultTableView({
         rowKey="key"
         pagination={false}
         tableLayout="fixed"
-        className="grid-result-table min-w-[800px]"
+        scroll={{ x: RESULT_TABLE_SCROLL_X }}
+        className="grid-result-table"
         expandable={{
           expandedRowKeys,
           onExpandedRowsChange: onExpandedRowsChange
@@ -574,6 +591,10 @@ export function GridResultTable({
   const visibleTableRef = useRef<HTMLDivElement>(null);
   const exportCaptureRef = useRef<HTMLDivElement>(null);
   const [expandedRowKeys, setExpandedRowKeys] = useState<string[]>([]);
+  const strategyId = tradeActions?.strategyId ?? null;
+  useEffect(() => {
+    setExpandedRowKeys([]);
+  }, [strategyId, aggregatedRows]);
   const [isDownloading, setIsDownloading] = useState(false);
   const [isExportSnapshotActive, setIsExportSnapshotActive] = useState(false);
   const [exportTableWidth, setExportTableWidth] = useState(0);
@@ -682,7 +703,7 @@ export function GridResultTable({
 
   return (
     <div className="mb-8">
-      <div className="mb-3 flex items-end justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <PositionQuoteRow {...positionQuote} />
         <button
           type="button"

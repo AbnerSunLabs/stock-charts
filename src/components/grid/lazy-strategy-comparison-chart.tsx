@@ -13,14 +13,17 @@ export const LazyStrategyComparisonChart = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex min-h-[360px] flex-col items-center justify-center gap-4 rounded-lg border border-dashed border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-subtle)_65%,var(--card))] px-8">
-        <div
-          className="h-9 w-9 animate-pulse rounded-full bg-[color-mix(in_srgb,var(--accent)_20%,transparent)]"
-          aria-hidden
-        />
-        <p className="text-sm font-medium text-[var(--muted-foreground)]">
-          正在加载图表…
-        </p>
+      <div
+        className="flex min-h-[420px] xl:min-h-[480px] flex-col justify-between gap-4 rounded-lg p-1"
+        role="status"
+        aria-busy="true"
+      >
+        <p className="sr-only">正在加载策略对比图…</p>
+        <div className="space-y-2">
+          <div className="motion-skeleton h-5 w-40 rounded-md" />
+          <div className="motion-skeleton h-3.5 w-64 rounded-md" />
+        </div>
+        <div className="motion-skeleton min-h-[340px] w-full flex-1 rounded-xl" />
       </div>
     ),
   }

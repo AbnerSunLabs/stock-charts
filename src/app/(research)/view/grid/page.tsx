@@ -4,7 +4,10 @@ import { LoginModal } from '@/components/auth/login-modal';
 import { UserMenu } from '@/components/auth/user-menu';
 import { GridAntdProvider } from '@/components/grid/grid-antd-provider';
 import { GridCalculatorView } from '@/components/grid/grid-calculator-view';
-import { GridPortfolioBoard } from '@/components/grid/grid-portfolio-board';
+import {
+  BoardSkeleton,
+  GridPortfolioBoard,
+} from '@/components/grid/grid-portfolio-board';
 import { GridStrategyLibraryDrawer } from '@/components/grid/grid-strategy-library-drawer';
 import { GridStrategyNameOverlay } from '@/components/grid/grid-strategy-name-overlay';
 import { GridTradeEntryModal } from '@/components/grid/grid-trade-entry-modal';
@@ -43,7 +46,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
  */
 export default function GridStrategyPage() {
   return (
-    <div className="relative overflow-x-hidden text-[var(--foreground)] animate-[opacityFadeIn_var(--motion-duration-medium)_var(--motion-ease-out)_both]">
+    <div className="relative overflow-x-clip text-[var(--foreground)] animate-[opacityFadeIn_var(--motion-duration-medium)_var(--motion-ease-out)_both]">
       <GridAntdProvider>
         <GridStrategyPageInner />
       </GridAntdProvider>
@@ -174,6 +177,7 @@ function GridStrategyPageInner() {
   const {
     boardStrategies,
     boardLoading,
+    boardError,
     boardFetched,
     refreshBoardStrategies,
   } = useGridStrategyBoard({
@@ -196,6 +200,7 @@ function GridStrategyPageInner() {
     journalStrategyFilter,
     setJournalStrategyFilter,
     clearStaleStrategyParam,
+    openingDeepLink,
   } = useGridDeepLink({
     userId: persistence.user?.id ?? null,
     openStrategy: persistence.openStrategy,
@@ -570,7 +575,9 @@ function GridStrategyPageInner() {
         >
           {mainTab === 'board' ? (
             <div key="board" className="grid-tab-panel">
-              {!persistence.user ? (
+              {persistence.authLoading ? (
+                <BoardSkeleton />
+              ) : !persistence.user ? (
                 <Card>
                   <Empty description="登录后查看组合看板">
                     <Button
@@ -587,6 +594,13 @@ function GridStrategyPageInner() {
                   strategies={boardStrategies}
                   trades={tradesApi.trades}
                   loading={boardLoading || tradesApi.loading}
+                  fetched={boardFetched}
+                  loadError={boardError ?? tradesApi.error}
+                  onRetry={() => {
+                    void refreshBoardStrategies();
+                    void tradesApi.refresh();
+                  }}
+                  onGoCalculator={() => switchMainTab('calc')}
                   openingStrategyId={openingStrategyId}
                   onOpenCalculator={id => {
                     handleOpenStrategy(id, () => {
@@ -605,7 +619,21 @@ function GridStrategyPageInner() {
 
           {mainTab === 'journal' ? (
             <div key="journal" className="grid-tab-panel">
-              {!persistence.user ? (
+              {persistence.authLoading ? (
+                <div
+                  className="grid-card space-y-3 p-4 sm:p-6"
+                  role="status"
+                  aria-busy="true"
+                  aria-label="正在核验登录状态"
+                >
+                  {[0, 1, 2, 3, 4].map(index => (
+                    <div
+                      key={index}
+                      className="motion-skeleton h-10 w-full rounded-lg"
+                    />
+                  ))}
+                </div>
+              ) : !persistence.user ? (
                 <div className="grid-card p-4 sm:p-6">
                   <Empty description="登录后查看成交流水">
                     <Button
@@ -624,9 +652,12 @@ function GridStrategyPageInner() {
                     trades={tradesApi.trades}
                     strategyId={journalStrategyFilter}
                     onStrategyChange={setJournalStrategyFilter}
-                    loadError={tradesApi.error}
-                    onRetry={() => void tradesApi.refresh()}
-                    loading={tradesApi.loading}
+                    loadError={tradesApi.error ?? boardError}
+                    onRetry={() => {
+                      void tradesApi.refresh();
+                      void refreshBoardStrategies();
+                    }}
+                    loading={tradesApi.loading || boardLoading}
                     onDelete={async id => {
                       await tradesApi.deleteTrade(id);
                     }}
@@ -647,7 +678,8 @@ function GridStrategyPageInner() {
                 strategyName={persistence.currentStrategy?.name ?? null}
                 draftDirty={draftDirty}
                 saveState={saveState}
-                saveLoading={persistence.writeLoading}
+                saveLoading={persistence.saveLoading}
+                deepLinkLoading={openingDeepLink}
                 paramsDrawerOpen={paramsDrawerOpen}
                 isMobile={isMobile}
                 shellRef={shellRef}
@@ -689,7 +721,9 @@ function GridStrategyPageInner() {
         isMobile={isMobile}
         onClose={persistence.closeLibrary}
         onRetry={() => void persistence.openLibrary()}
-        onOpenStrategy={handleOpenStrategy}
+        onOpenStrategy={id =>
+          handleOpenStrategy(id, () => switchMainTab('calc'))
+        }
         onRenameStrategy={nameModal.openRename}
         onDeleteStrategy={handleDeleteStrategy}
       />

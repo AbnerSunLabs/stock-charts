@@ -1,7 +1,7 @@
 'use client';
 
 import { useGSAP } from '@gsap/react';
-import { Button, Drawer } from 'antd';
+import { Button, Drawer, Spin } from 'antd';
 import { gsap } from 'gsap';
 import { useRef, type ComponentProps } from 'react';
 
@@ -35,6 +35,8 @@ export interface GridCalculatorViewProps {
   draftDirty: boolean;
   saveState: GridStrategySaveState;
   saveLoading: boolean;
+  /** 正在按深链打开指定云端策略 */
+  deepLinkLoading?: boolean;
   paramsDrawerOpen: boolean;
   isMobile: boolean;
   shellRef: React.RefObject<HTMLElement | null>;
@@ -63,6 +65,7 @@ export function GridCalculatorView({
   draftDirty,
   saveState,
   saveLoading,
+  deepLinkLoading = false,
   paramsDrawerOpen,
   isMobile,
   shellRef,
@@ -152,7 +155,7 @@ export function GridCalculatorView({
         {label}
       </Button>
       {errors.length > 0 ? (
-        <p className="text-xs text-[var(--loss)]">{errors[0]}</p>
+        <p className="text-xs text-[var(--danger)]">{errors[0]}</p>
       ) : null}
     </div>
   );
@@ -173,27 +176,43 @@ export function GridCalculatorView({
 
           <div className="col-span-12 xl:col-span-8">
             <div className="flex min-h-[320px] items-center justify-center rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--card)] px-4 sm:min-h-[480px] sm:px-6 lg:min-h-[520px]">
-              <div className="max-w-sm text-center">
-                <p className="mb-2 text-sm font-medium text-[var(--foreground)]">
-                  {calculationErrors.length > 0
-                    ? '未能生成有效档位'
-                    : '尚无计算结果'}
-                </p>
-                <p className="text-[13px] leading-relaxed text-[var(--muted-foreground)]">
-                  {calculationErrors.length > 0
-                    ? calculationErrors[0]
-                    : '完成左侧参数配置后点击「生成策略」，策略优势推演与明细表格将在此呈现'}
-                </p>
-                {calculationErrors.length > 0 ? (
-                  <button
-                    type="button"
-                    className="mt-4 text-sm font-semibold text-[var(--accent)]"
-                    onClick={onResetResult}
-                  >
-                    返回修改
-                  </button>
-                ) : null}
-              </div>
+              {deepLinkLoading ? (
+                <Spin size="large" tip="正在打开策略…">
+                  <div className="h-16 w-48" aria-hidden />
+                </Spin>
+              ) : (
+                <div className="max-w-sm text-center">
+                  <p className="mb-2 text-sm font-medium text-[var(--foreground)]">
+                    {calculationErrors.length > 0
+                      ? '未能生成有效档位'
+                      : '尚无计算结果'}
+                  </p>
+                  <p className="text-[13px] leading-relaxed text-[var(--muted-foreground)]">
+                    {calculationErrors.length > 0
+                      ? calculationErrors[0]
+                      : '完成左侧参数配置后点击「生成策略」，策略优势推演与明细表格将在此呈现'}
+                  </p>
+                  {calculationErrors.length > 0 ? (
+                    <Button
+                      type="link"
+                      className="mt-3 font-semibold"
+                      onClick={onResetResult}
+                    >
+                      返回修改
+                    </Button>
+                  ) : (
+                    <Button
+                      type="primary"
+                      shape="round"
+                      className="mt-5"
+                      disabled={errors.length > 0}
+                      onClick={onGenerate}
+                    >
+                      按当前参数生成策略
+                    </Button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -230,7 +249,7 @@ export function GridCalculatorView({
                   role="alert"
                   className={`rounded-[var(--radius-compact)] border px-4 py-3 text-sm ${
                     warning.level === 'error'
-                      ? 'border-[var(--loss)] bg-[color-mix(in_srgb,var(--loss)_8%,var(--card))]'
+                      ? 'border-[var(--danger)] bg-[color-mix(in_srgb,var(--danger)_8%,var(--card))]'
                       : 'border-[color-mix(in_srgb,var(--accent-warm)_40%,var(--border))] bg-[color-mix(in_srgb,var(--accent-warm)_6%,var(--card))]'
                   }`}
                 >
@@ -247,7 +266,7 @@ export function GridCalculatorView({
           <div className="grid-reveal__inner">
             <div
               role="status"
-              className="mb-4 rounded-[var(--radius-compact)] border border-[var(--loss)] bg-[color-mix(in_srgb,var(--loss)_8%,var(--card))] px-4 py-3 text-sm"
+              className="mb-4 rounded-[var(--radius-compact)] border border-[var(--danger)] bg-[color-mix(in_srgb,var(--danger)_8%,var(--card))] px-4 py-3 text-sm"
             >
               当前价格已跌破最低价边界。本策略不再自动加码，等待价格回到网格区间，或重新调整基准价与最低价。
             </div>
@@ -293,16 +312,14 @@ export function GridCalculatorView({
             </p>
           </div>
 
-          <div className="overflow-x-auto">
-            <GridResultTable
-              aggregatedRows={aggregatedRows}
-              legs={legs}
-              basePrice={summaryParams.basePrice}
-              priceDecimals={priceDecimals}
-              positionQuote={positionQuote}
-              tradeActions={tradeActions}
-            />
-          </div>
+          <GridResultTable
+            aggregatedRows={aggregatedRows}
+            legs={legs}
+            basePrice={summaryParams.basePrice}
+            priceDecimals={priceDecimals}
+            positionQuote={positionQuote}
+            tradeActions={tradeActions}
+          />
         </div>
       </div>
 

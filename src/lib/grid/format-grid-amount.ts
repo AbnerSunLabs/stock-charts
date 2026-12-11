@@ -21,6 +21,27 @@ export function formatSignedGridAmount(value: number): string {
 }
 
 /**
+ * 表格列固定两位小数金额展示，确保纵向小数点对齐。
+ */
+export function formatGridTableAmount(value: number): string {
+  if (!Number.isFinite(value)) return '—';
+  const rounded = Math.round((value + Number.EPSILON) * 100) / 100;
+  return rounded.toLocaleString('zh-CN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+/**
+ * 带正负号的表格列固定两位小数金额展示。
+ */
+export function formatSignedGridTableAmount(value: number): string {
+  if (!Number.isFinite(value)) return '—';
+  const body = formatGridTableAmount(value);
+  return value > 0 ? `+${body}` : body;
+}
+
+/**
  * 网格报价展示：按最小报价单位保留位数，不截成金额两位。
  */
 export function formatGridPrice(price: number, priceUnit: number): string {

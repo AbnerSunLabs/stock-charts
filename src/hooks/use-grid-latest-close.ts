@@ -43,7 +43,7 @@ export function useGridLatestCloses(
         if (!cancelled) setCloses(map);
       })
       .catch(() => {
-        if (!cancelled) setCloses(new Map());
+        // 刷新失败保留已有收盘价，不清空旧数据
       });
     return () => {
       cancelled = true;
