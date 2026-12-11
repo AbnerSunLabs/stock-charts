@@ -51,10 +51,10 @@ interface CustomTooltipProps {
   priceDecimals: number;
 }
 
-/** 与 `.grid-shell` token 对齐的图表色（recharts 需实色字符串） */
+/** 与 `.grid-shell` A 股红赚绿亏 token 对齐的图表色（recharts 需实色字符串） */
 const CHART_COLORS: ChartColors = {
-  lumpSum: '#cf202f', // --loss
-  grid: '#05b169', // --profit
+  lumpSum: '#05b169', // --loss（绿亏）
+  grid: '#cf202f', // --profit（红赚/更优）
   text: '#0a0b0d', // --foreground
   textLight: '#5b616e', // --muted-foreground
   gridLine: '#dee1e6', // --border

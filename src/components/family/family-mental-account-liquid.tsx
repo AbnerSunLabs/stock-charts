@@ -1,7 +1,6 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useState } from 'react';
 import { Tag, Tooltip } from 'antd';
 import { useFamilyAmountVisibility } from '@/components/family/family-amount-visibility';
 import { FamilyAmountText } from '@/components/family/family-amount-text';
@@ -90,7 +89,6 @@ export function FamilyMentalAccountLiquid({
   const amountsVisible = useFamilyAmountVisibility();
   const timePercent = computeMentalAccountTimeProgress(startDate, targetDate);
   const currentAmountLabel = formatCny(progress.current, { visible: amountsVisible });
-  const [liquidTipOpen, setLiquidTipOpen] = useState(false);
   const [liquidBoxRef, inViewport] = useInViewport<HTMLDivElement>();
   // 减少动态效果：canvas 波浪无法被 CSS 降级，切换为静态水位环
   const reducedMotion = usePrefersReducedMotion();
@@ -98,12 +96,12 @@ export function FamilyMentalAccountLiquid({
   return (
     <div className="flex flex-col items-center gap-3 sm:flex-row sm:gap-4">
       <Tooltip
-        open={liquidTipOpen}
+        trigger={['hover', 'focus', 'click']}
         title={`当前金额：${currentAmountLabel}`}
         placement="top"
         mouseEnterDelay={0.05}
       >
-        {/* 状态变化：滚动进出视口——波浪是无限循环动画，离开视口即卸载图表停止重绘；支持聚焦与点按查看当前金额 */}
+        {/* 状态变化：滚动进出视口——波浪是无限循环动画，离开视口即卸载图表停止重绘；支持悬停、聚焦与点按查看当前金额 */}
         <div
           ref={liquidBoxRef}
           tabIndex={0}
@@ -111,11 +109,6 @@ export function FamilyMentalAccountLiquid({
           aria-label={`存款进度 ${percentLabel}，当前已攒 ${currentAmountLabel}`}
           className="family-mental-account-liquid-chart shrink-0 cursor-default rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
           style={{ width: height, height }}
-          onMouseEnter={() => setLiquidTipOpen(true)}
-          onMouseLeave={() => setLiquidTipOpen(false)}
-          onFocus={() => setLiquidTipOpen(true)}
-          onBlur={() => setLiquidTipOpen(false)}
-          onClick={() => setLiquidTipOpen(prev => !prev)}
         >
           {inViewport ? (
             reducedMotion ? (

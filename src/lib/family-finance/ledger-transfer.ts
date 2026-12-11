@@ -37,15 +37,16 @@ export function computeLedgerTransfer(params: {
 }
 
 /**
- * 转移目标下拉文案：名称 · 成员 · 金额。
+ * 转移目标下拉文案：名称 · 成员 · 金额（受金额显隐态控制）。
  */
 export function formatTransferTargetLabel(
   item: FamilyLedgerItem,
-  memberNameById: Map<string, string>
+  memberNameById: Map<string, string>,
+  amountsVisible = true
 ): string {
   const memberName =
     item.memberId != null ? (memberNameById.get(item.memberId) ?? '未知成员') : '—';
-  return `${item.name} · ${memberName} · ${formatCny(item.amount)}`;
+  return `${item.name} · ${memberName} · ${formatCny(item.amount, { visible: amountsVisible })}`;
 }
 
 /**
@@ -55,8 +56,9 @@ export function listTransferTargetOptions(params: {
   items: FamilyLedgerItem[];
   members: FamilyMember[];
   sourceId: string;
+  amountsVisible?: boolean;
 }): Array<{ value: string; label: string }> {
-  const { items, members, sourceId } = params;
+  const { items, members, sourceId, amountsVisible = true } = params;
   const memberNameById = new Map(members.map(m => [m.id, m.name]));
 
   return items
@@ -65,6 +67,6 @@ export function listTransferTargetOptions(params: {
     .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
     .map(item => ({
       value: item.id,
-      label: formatTransferTargetLabel(item, memberNameById),
+      label: formatTransferTargetLabel(item, memberNameById, amountsVisible),
     }));
 }

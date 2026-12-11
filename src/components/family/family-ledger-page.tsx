@@ -215,8 +215,9 @@ export function FamilyLedgerPage() {
       items,
       members,
       sourceId: editing.id,
+      amountsVisible,
     });
-  }, [editing, items, members]);
+  }, [editing, items, members, amountsVisible]);
 
   const saveItem = async () => {
     // 同步锁：避免 validateFields 完成前连点并行进入
@@ -484,7 +485,13 @@ export function FamilyLedgerPage() {
                   animationTimingFunction: 'var(--motion-ease-out)',
                 }}
               >
-                <Empty description="还没有活钱/稳钱/长钱标注的资产" />
+                <Empty
+                  description={
+                    loadError && items.length === 0
+                      ? '资产结构加载失败，请点击上方重试'
+                      : '还没有活钱/稳钱/长钱标注的资产'
+                  }
+                />
               </div>
             ) : (
               <div

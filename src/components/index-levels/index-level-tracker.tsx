@@ -144,8 +144,11 @@ function useCloseSeries(
 
   useResetOnChange(code, () => {
     setPoints([]);
-    setEtfPoints([]);
     setPhase("loading");
+  });
+
+  useResetOnChange(etfCode, () => {
+    setEtfPoints([]);
     setEtfPhase(etfCode ? "loading" : "ready");
   });
 

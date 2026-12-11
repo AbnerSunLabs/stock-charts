@@ -91,16 +91,6 @@ const DROP_COL_WIDTH = 88;
 const AMOUNT_COL_WIDTH = 96;
 const SHARES_COL_WIDTH = 96;
 const EXEC_COL_WIDTH = 160;
-const RESULT_TABLE_SCROLL_X =
-  EXPAND_COL_WIDTH +
-  TYPE_COL_WIDTH +
-  LEVEL_COL_WIDTH +
-  ROUNDS_COL_WIDTH +
-  PRICE_COL_WIDTH * 2 +
-  DROP_COL_WIDTH +
-  AMOUNT_COL_WIDTH * 2 +
-  SHARES_COL_WIDTH * 2 +
-  EXEC_COL_WIDTH;
 
 function renderRoundsCell(
   record: ResultTableRow,
@@ -467,7 +457,6 @@ function buildGridResultColumns(
     {
       title: '执行',
       width: EXEC_COL_WIDTH,
-      fixed: 'right',
       render: (_: unknown, record: ResultTableRow) =>
         renderExecuteCell(record, tradeActions),
     },
@@ -525,8 +514,7 @@ function GridResultTableView({
         rowKey="key"
         pagination={false}
         tableLayout="fixed"
-        scroll={{ x: RESULT_TABLE_SCROLL_X }}
-        className="grid-result-table"
+        className="grid-result-table min-w-[1160px]"
         expandable={{
           expandedRowKeys,
           onExpandedRowsChange: onExpandedRowsChange

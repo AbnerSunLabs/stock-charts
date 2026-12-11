@@ -25,7 +25,7 @@ export function formatSignedGridAmount(value: number): string {
  */
 export function formatGridTableAmount(value: number): string {
   if (!Number.isFinite(value)) return '—';
-  const rounded = Math.round((value + Number.EPSILON) * 100) / 100;
+  const rounded = Math.round((value + Number.EPSILON) * 100) / 100 || 0;
   return rounded.toLocaleString('zh-CN', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -37,8 +37,9 @@ export function formatGridTableAmount(value: number): string {
  */
 export function formatSignedGridTableAmount(value: number): string {
   if (!Number.isFinite(value)) return '—';
-  const body = formatGridTableAmount(value);
-  return value > 0 ? `+${body}` : body;
+  const rounded = Math.round((value + Number.EPSILON) * 100) / 100 || 0;
+  const body = formatGridTableAmount(rounded);
+  return rounded > 0 ? `+${body}` : body;
 }
 
 /**
