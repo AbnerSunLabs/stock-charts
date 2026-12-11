@@ -1,0 +1,31 @@
+src/lib/index-levels/forward-split.ts
+  s_54e155c02d6ea1::t_2d60f8162b07b5 1-71
+__tests__/index-levels/forward-split.test.ts
+  s_54e155c02d6ea1::t_7962c136011409 1-69
+src/lib/index-levels/catalog.ts
+  s_54e155c02d6ea1::t_4bcc61a52787f3 372-373
+  s_54e155c02d6ea1::t_89e3f68097c76b 32-33
+  s_54e155c02d6ea1::t_a5875b30e8ef9f 1-2
+src/lib/index-levels/chart-geometry.ts
+  s_54e155c02d6ea1::t_755f6cf1e7d556 230-231
+  s_54e155c02d6ea1::t_48fa5073cb8fbe 48
+  s_54e155c02d6ea1::t_9bebd4463c3afb 371
+  s_54e155c02d6ea1::t_3c490a0eb79440 267-269,273
+  s_54e155c02d6ea1::t_0809f74d62adb9 421,429-430,432-434
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "9f9ccbe8b03c657550b99da399da55526b02265a",
+  "prompts": {},
+  "sessions": {
+    "s_54e155c02d6ea1": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "5c28d08a-f5b7-4c8f-99a7-c200ae3e4b5b",
+        "model": "grok-4.7"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
