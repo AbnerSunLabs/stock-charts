@@ -106,6 +106,11 @@ export function HelpTooltip({
         className="inline-flex shrink-0 cursor-help align-middle"
         tabIndex={0}
         aria-label="查看说明"
+        onClick={(e) => {
+          // 阻止嵌套在 <label htmlFor="..."> 内时误触发关联开关翻转或抢占输入框焦点；
+          // 不调用 stopPropagation，保持 antd Tooltip 自身的点击开关生效。
+          e.preventDefault();
+        }}
       >
         {/* 状态变化：悬停/聚焦问号图标时颜色与透明度同步升高——color 与 opacity 一起过渡（micro token），避免颜色瞬跳闪变 */}
         <QuestionCircleOutlined

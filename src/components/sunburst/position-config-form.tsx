@@ -12,7 +12,6 @@ import {
   type PositionNodeResult,
 } from '@/lib/sunburst/calculate-position-tree';
 import {
-  collectAllPaths,
   POSITION_CATEGORY_TREE,
   POSITION_META,
   type CategoryNode,
@@ -295,8 +294,6 @@ export function PositionConfigForm({
   const toggleAllGroups = () => {
     setActiveKeys(prev => (prev.length === rootKeys.length ? [] : rootKeys));
   };
-  // 保留 collectAllPaths 引用不再需要时省略，避免未用告警
-  void collectAllPaths;
 
   return (
     <section

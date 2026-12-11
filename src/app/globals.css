@@ -906,7 +906,7 @@ body::after {
   z-index: 1100 !important;
 }
 
-/* 家庭资产记账页面：总览与明细分层展示，避免重复汇总数字。 */
+/* 家庭资产记账页面：总览与明细分层展示，避免重复汇总数字（页头字阶继承通用 .family-finance-header）。 */
 .family-finance-page.family-ledger-page .family-finance-eyebrow {
   margin-bottom: 8px;
   color: var(--family-primary);
@@ -914,21 +914,6 @@ body::after {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-}
-
-.family-finance-page.family-ledger-page .family-finance-header h1 {
-  margin: 0;
-  color: var(--family-ink);
-  font-family: var(--font-display);
-  font-size: clamp(1.75rem, 3vw, 2.25rem);
-  line-height: 1.2;
-}
-
-.family-finance-page.family-ledger-page .family-finance-header p {
-  max-width: 640px;
-  margin: 12px 0 0;
-  color: var(--family-body);
-  line-height: 1.6;
 }
 
 .family-finance-page.family-ledger-page .family-ledger-structure-card,

@@ -34,8 +34,8 @@ const DEFAULT_SECTOR_COLOR = '#fff';
 const L1_ORDER = ['A股', '海外新兴', '现金', '海外成熟'] as const;
 
 const CHART_MIN_SIZE = 200;
-/* 与容器 max-w 分档（920/1024/1160/1280）对齐：图随视口放大但仍为正方形 */
-const CHART_MAX_SIZE = 1280;
+/* 双栏布局下图表正方形上限（与容器 max-w-[680px]/xl:max-w-[740px] 匹配） */
+const CHART_MAX_SIZE = 740;
 
 function resolveChartSize(width: number, height: number): number {
   const available = Math.floor(Math.min(width, height, CHART_MAX_SIZE));

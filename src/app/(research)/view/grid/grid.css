@@ -302,7 +302,7 @@
 }
 
 .grid-shell .grid-summary-bar__regen.ant-btn-primary {
-  min-height: 44px;
+  min-height: 36px;
 }
 
 .grid-shell .grid-params-panel--embedded {
@@ -662,8 +662,8 @@
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  min-height: 44px;
-  padding: 0 1.25rem;
+  min-height: 36px;
+  padding: 0 1rem;
   border: none;
   border-radius: var(--radius-pill);
   background: var(--accent);
