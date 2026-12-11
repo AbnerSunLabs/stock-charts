@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 
 import { EssayRail } from "@/components/index-levels/index-essay-rail";
 import { IndexHoldingsBlock } from "@/components/index-levels/index-holdings-block";
@@ -123,7 +123,7 @@ function useStaleWhileLoading<T>(value: T | null, scope: unknown): T | null {
   return value ?? state.kept;
 }
 
-/** 指数与场内 ETF 的收盘序列。 */
+/** 指数与场内 ETF 的收盘序列：两条链路独立重试，互不重置已就绪的另一张图。 */
 function useCloseSeries(
   code: string,
   etfCode?: string,
@@ -132,14 +132,15 @@ function useCloseSeries(
   etfPoints: IndexClosePoint[];
   phase: Phase;
   etfPhase: Phase;
-  reload: () => void;
+  reloadIndex: () => void;
+  reloadEtf: () => void;
 } {
   const [points, setPoints] = useState<IndexClosePoint[]>([]);
   const [etfPoints, setEtfPoints] = useState<IndexClosePoint[]>([]);
   const [phase, setPhase] = useState<Phase>("loading");
   const [etfPhase, setEtfPhase] = useState<Phase>(etfCode ? "loading" : "ready");
-  // 出错态「重新加载」按钮：递增 token 重跑同一个拉取 effect。
-  const [retry, setRetry] = useState(0);
+  const [indexRetry, setIndexRetry] = useState(0);
+  const [etfRetry, setEtfRetry] = useState(0);
 
   useResetOnChange(code, () => {
     setPoints([]);
@@ -153,8 +154,6 @@ function useCloseSeries(
     let cancelled = false;
     setPhase("loading");
     setPoints([]);
-    setEtfPoints([]);
-    setEtfPhase(etfCode ? "loading" : "ready");
     const client = createBrowserSupabaseClient();
     fetchIndexCloseSeries(client, code)
       .then(async (series) => {
@@ -173,24 +172,38 @@ function useCloseSeries(
       .catch(() => {
         if (!cancelled) setPhase("error");
       });
-    if (etfCode) {
-      fetchEtfCloseSeries(client, etfCode)
-        .then((series) => {
-          if (cancelled) return;
-          setEtfPoints(series);
-          setEtfPhase("ready");
-        })
-        .catch(() => {
-          if (!cancelled) setEtfPhase("error");
-        });
-    }
     return () => {
       cancelled = true;
     };
-  }, [code, etfCode, retry]);
+  }, [code, indexRetry]);
 
-  const reload = useCallback(() => setRetry((count) => count + 1), []);
-  return { points, etfPoints, phase, etfPhase, reload };
+  useEffect(() => {
+    if (!etfCode) {
+      setEtfPoints([]);
+      setEtfPhase("ready");
+      return undefined;
+    }
+    let cancelled = false;
+    setEtfPhase("loading");
+    setEtfPoints([]);
+    const client = createBrowserSupabaseClient();
+    fetchEtfCloseSeries(client, etfCode)
+      .then((series) => {
+        if (cancelled) return;
+        setEtfPoints(series);
+        setEtfPhase("ready");
+      })
+      .catch(() => {
+        if (!cancelled) setEtfPhase("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [etfCode, etfRetry]);
+
+  const reloadIndex = useCallback(() => setIndexRetry((count) => count + 1), []);
+  const reloadEtf = useCallback(() => setEtfRetry((count) => count + 1), []);
+  return { points, etfPoints, phase, etfPhase, reloadIndex, reloadEtf };
 }
 
 /** 场外基金单位净值。已列入共享表的代码优先读落库序列，没有行时走 fund-nav 接口。 */
@@ -217,7 +230,7 @@ export function IndexLevelTracker() {
   const [code, setCode] = useWatchedIndex();
   const current =
     INDEX_WATCHES.find((item) => item.code === code) ?? INDEX_WATCHES[0];
-  const { points, etfPoints, phase, etfPhase, reload: reloadClose } =
+  const { points, etfPoints, phase, etfPhase, reloadIndex, reloadEtf } =
     useCloseSeries(code, current?.chartEtf?.code);
   const chartEtfCode = current?.chartEtf?.code;
   const journalMarks = useEtfJournalMarks(
@@ -308,12 +321,14 @@ export function IndexLevelTracker() {
   const chooseLevel = (id: string) =>
     setLevelId((currentId) => (currentId === id ? null : id));
   const essays = essaysForIndex(current.code);
+  const readoutLoading = phase === "loading" && !shownClose;
   const main = (
     <>
-      <section className="panel">
+      <section className={current.levels.length === 0 ? "panel is-plain" : "panel"}>
         <TrackerHead
           current={current}
           date={shownClose?.tradeDate}
+          loading={readoutLoading}
           essayCount={essays.length}
           onOpenEssays={() => setEssayOpen(true)}
           onSelect={setCode}
@@ -325,11 +340,29 @@ export function IndexLevelTracker() {
               className="quote quote-fresh"
               key={`${shownClose?.indexCode ?? "none"}-${shownClose?.tradeDate ?? ""}-${shownClose?.close ?? ""}`}
             >
-              <div className="px-row">
-                <b className="px">{shownClose ? formatClose(shownClose.close) : "—"}</b>
-                <ChangeText close={shownClose} />
-              </div>
-              <GapText below={edge.below} above={edge.above} />
+              {readoutLoading ? (
+                <>
+                  <div className="px-row" aria-hidden="true">
+                    <span className="readout-sk readout-sk--px motion-skeleton" />
+                    <span className="readout-sk readout-sk--chg motion-skeleton" />
+                  </div>
+                  {current.levels.length > 0 ? (
+                    <span className="readout-sk readout-sk--gap motion-skeleton" aria-hidden="true" />
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  <div className="px-row">
+                    <b className="px">{shownClose ? formatClose(shownClose.close) : "—"}</b>
+                    <ChangeText close={shownClose} />
+                  </div>
+                  <GapText
+                    below={edge.below}
+                    above={edge.above}
+                    hasLevels={current.levels.length > 0}
+                  />
+                </>
+              )}
             </div>
             <div className="time-side">
               <SpanTabs span={span} onChange={setSpan} />
@@ -345,10 +378,11 @@ export function IndexLevelTracker() {
           points={windowed}
           phase={indexChartPhase}
           errorLabel={csindexSymbol(code) ? "点位或市盈率暂时无法读取" : "收盘数据暂时无法读取"}
-          onRetry={reloadClose}
+          onRetry={reloadIndex}
           span={span}
           levels={levelPoints}
           peHistory={peHistory}
+          hasPeSeries={Boolean(csindexSymbol(code))}
           activeLevel={selected?.point ?? null}
           onActiveLevel={
             selected ? () => chooseLevel(String(selected.point)) : undefined
@@ -391,7 +425,7 @@ export function IndexLevelTracker() {
         fundPoints={fundWindow}
         phase={etfPhase}
         fundPhase={fundPhase}
-        reloadEtf={reloadClose}
+        reloadEtf={reloadEtf}
         reloadFund={reloadFund}
         span={span}
         etfMarks={resolveEtfChartMarks(
@@ -470,9 +504,11 @@ function CmbFxCharts({
             code="USD.ASK"
             points={ask}
             phase={quotes.phase}
+            loadingLabel="正在读取牌价…"
+            errorLabel="汇卖牌价暂时无法读取"
             onRetry={quotes.reload}
             span={span}
-            priceDigits={5}
+            priceDigits={4}
             marks={CMB_USD_BUY_MARKS}
           />
         </article>
@@ -490,6 +526,8 @@ function CmbFxCharts({
             code="USD.BID"
             points={bid}
             phase={quotes.phase}
+            loadingLabel="正在读取牌价…"
+            errorLabel="汇买牌价暂时无法读取"
             onRetry={quotes.reload}
             span={span}
             priceDigits={4}
@@ -504,25 +542,32 @@ function CmbFxCharts({
 function TrackerHead({
   current,
   date,
+  loading,
   essayCount,
   onOpenEssays,
   onSelect,
 }: {
   current: IndexWatch;
   date?: string;
+  loading: boolean;
   essayCount: number;
   onOpenEssays: () => void;
   onSelect: (next: string) => void;
 }) {
+  const selectorLabelId = useId();
   return (
     <header className="head">
       <div className="title-block">
         <h1>
           {current.name} <span className="code">{current.code}</span>
         </h1>
-        <time className="page-date" dateTime={date}>
-          {date ? date.replaceAll("-", "/") : "—"}
-        </time>
+        {loading ? (
+          <span className="readout-sk readout-sk--date motion-skeleton" aria-hidden="true" />
+        ) : (
+          <time className="page-date" dateTime={date}>
+            {date ? date.replaceAll("-", "/") : "—"}
+          </time>
+        )}
       </div>
       <div className="head-actions">
         {essayCount > 0 ? (
@@ -535,10 +580,14 @@ function TrackerHead({
             E大怎么说 <b>{essayCount}</b>
           </button>
         ) : null}
-        <label className="selector">
-          <span className="selector-label">跟踪指数</span>
-          <IndexLevelPicker value={current.code} onChange={onSelect} />
-        </label>
+        <div className="selector">
+          <span id={selectorLabelId} className="selector-label">跟踪指数</span>
+          <IndexLevelPicker
+            value={current.code}
+            onChange={onSelect}
+            labelledBy={selectorLabelId}
+          />
+        </div>
       </div>
     </header>
   );
@@ -625,6 +674,8 @@ function LinkedFundCharts({
         code={watch.chartFund.code}
         points={fundPoints}
         phase={fundPhase}
+        loadingLabel="正在读取净值…"
+        errorLabel="净值数据暂时无法读取"
         onRetry={reloadFund}
         span={span}
         marks={FUND_TRADE_MARKS[watch.chartFund.code] ?? []}
@@ -656,15 +707,29 @@ function QuoteSheet({ quotes }: { quotes: IndexQuote[] }) {
       <div className="level-sheet-inner" key={contentKey}>
         {quotes.map((quote) => {
           const href = quoteHref(quote);
+          const paragraphs = quote.text
+            .split(/\n{2,}/)
+            .map((part) => part.trim())
+            .filter(Boolean);
+          const lines = paragraphs.length > 0 ? paragraphs : [quote.text];
           return (
             <article className="utter" key={quote.postId}>
               <time dateTime={quote.date}>{quote.date.replaceAll("-", "/")}</time>
-              <p className="words">
-                {quote.text}{" "}
-                <a href={href} data-source={quoteSource(href)} target="_blank" rel="noreferrer">
-                  查看原文
-                </a>
-              </p>
+              <div className="words">
+                {lines.map((line, index) => (
+                  <p className="words-para" key={`${quote.postId}-${index}`}>
+                    {line}
+                    {index === lines.length - 1 ? (
+                      <>
+                        {" "}
+                        <a href={href} data-source={quoteSource(href)} target="_blank" rel="noreferrer">
+                          查看原文
+                        </a>
+                      </>
+                    ) : null}
+                  </p>
+                ))}
+              </div>
             </article>
           );
         })}
@@ -674,7 +739,7 @@ function QuoteSheet({ quotes }: { quotes: IndexQuote[] }) {
 }
 
 function ChangeText({ close }: { close: IndexLatestClose | null }) {
-  if (!close) return <span className="chg">—</span>;
+  if (!close) return <span className="chg flat">—</span>;
   const change = changePct(close.close, close.previousClose);
   const kind = classifyChange(change);
   const text =
@@ -685,16 +750,35 @@ function ChangeText({ close }: { close: IndexLatestClose | null }) {
 function GapText({
   below,
   above,
+  hasLevels,
 }: {
   below: IndexLevelMark | null;
   above: IndexLevelMark | null;
+  hasLevels: boolean;
 }) {
-  if (!below || !above) return <span className="gap">—</span>;
-  return (
-    <span className="gap">
-      介于 <b>{`${below.name} ${formatMarkLabel(below.label)}`}</b>
-      {" 与 "}
-      <b>{`${above.name} ${formatMarkLabel(above.label)}`}</b>
-    </span>
-  );
+  if (!hasLevels) return null;
+  if (below && above) {
+    return (
+      <span className="gap">
+        介于 <b>{`${below.name} ${formatMarkLabel(below.label)}`}</b>
+        {" 与 "}
+        <b>{`${above.name} ${formatMarkLabel(above.label)}`}</b>
+      </span>
+    );
+  }
+  if (below) {
+    return (
+      <span className="gap">
+        高于 <b>{`${below.name} ${formatMarkLabel(below.label)}`}</b>
+      </span>
+    );
+  }
+  if (above) {
+    return (
+      <span className="gap">
+        低于 <b>{`${above.name} ${formatMarkLabel(above.label)}`}</b>
+      </span>
+    );
+  }
+  return <span className="gap">—</span>;
 }

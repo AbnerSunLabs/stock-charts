@@ -606,22 +606,79 @@
   cursor: crosshair;
 }
 .index-levels .chart.chart-loading,
-.index-levels .chart.chart-error {
+.index-levels .chart.chart-error,
+.index-levels .chart.chart-empty {
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: default;
 }
-/* 状态变化：加载/出错占位进场 = 与内容同构的纯淡入（同高不跳动） */
+/* 状态变化：加载/出错/空态占位进场 = 与内容同构的纯淡入（同高不跳动） */
 .index-levels .chart.chart-loading,
-.index-levels .chart.chart-error {
+.index-levels .chart.chart-error,
+.index-levels .chart.chart-empty {
   animation: ilFade var(--motion-duration-micro) var(--motion-ease-out) both;
 }
-.index-levels .chart.chart-error {
+.index-levels .chart.chart-error,
+.index-levels .chart.chart-empty {
   flex-direction: column;
   gap: 14px;
   color: var(--muted);
   font-size: 13px;
+}
+.index-levels .chart.chart-loading .ant-spin-text,
+.index-levels .holdings-state .ant-spin-text {
+  white-space: nowrap;
+}
+.index-levels .chart-reset-zoom {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--body);
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-duration-micro) var(--motion-ease-out),
+    color var(--motion-duration-micro) var(--motion-ease-out);
+}
+.index-levels .chart-reset-zoom:hover {
+  border-color: #a5b4fc;
+  color: #4338ca;
+}
+.index-levels .series-legend-slot {
+  min-height: 28px;
+}
+.index-levels .readout-sk {
+  display: inline-block;
+  border-radius: 6px;
+}
+.index-levels .readout-sk--date {
+  width: 84px;
+  height: 16px;
+  margin-top: 6px;
+}
+.index-levels .readout-sk--px {
+  width: 176px;
+  height: 44px;
+  border-radius: 8px;
+}
+.index-levels .readout-sk--chg {
+  width: 64px;
+  height: 20px;
+}
+.index-levels .readout-sk--gap {
+  width: 210px;
+  height: 18px;
+  margin-top: 8px;
+}
+.index-levels .panel.is-plain {
+  padding-bottom: 24px;
 }
 /* 状态变化：数据就绪 = SVG 整图 180ms 淡入（各图统一节奏） */
 .index-levels .chart-host > svg.chart {
@@ -661,7 +718,7 @@
   transform: scale(var(--motion-press-scale));
 }
 .index-levels .chart-loading-holder {
-  width: 88px;
+  min-width: 180px;
   height: 48px;
 }
 .index-levels .fund-panel .chart {
@@ -705,6 +762,11 @@
   stroke-width: 1;
   stroke-dasharray: 3 3;
 }
+.index-levels .hover-y-tag rect {
+  fill: #ffffff;
+  stroke: #e2e8f0;
+  stroke-width: 1;
+}
 .index-levels .hover-label {
   fill: #30334b;
   font-weight: 600;
@@ -738,6 +800,11 @@
     box-shadow var(--motion-duration-small) var(--motion-ease-out),
     color var(--motion-duration-small) var(--motion-ease-out),
     transform var(--motion-duration-micro) var(--motion-ease-out);
+}
+.index-levels .level-picker button:hover {
+  border-color: #c7d2fe;
+  background: #f8fafc;
+  color: var(--text);
 }
 .index-levels .level-picker button:active:not(:disabled) {
   transform: scale(var(--motion-press-scale));
@@ -789,8 +856,15 @@
   overflow: hidden;
   min-height: 0;
   margin: 0;
+  padding: 0;
   opacity: 0;
   transition: opacity var(--motion-duration-small) var(--motion-ease-out);
+}
+.index-levels .level-sheet-wrap .level-sheet-inner {
+  padding: 24px;
+}
+.index-levels .level-sheet-wrap[data-open='false'] {
+  margin-top: 0;
 }
 .index-levels .level-sheet-wrap[data-open='true'] .level-sheet {
   opacity: 1;
@@ -831,6 +905,12 @@
   line-height: 1.9;
   letter-spacing: 0.015em;
   overflow-wrap: anywhere;
+}
+.index-levels .words-para {
+  margin: 0;
+}
+.index-levels .words-para + .words-para {
+  margin-top: 12px;
 }
 .index-levels .words a {
   display: inline-flex;
@@ -1652,7 +1732,7 @@
     margin-left: 8px;
   }
   .index-levels .selector {
-    align-items: stretch;
+    align-items: center;
   }
   .index-levels .index-select-wrap {
     width: 100%;
@@ -1711,6 +1791,20 @@
   .index-levels .level-sheet {
     margin: 8px -16px 0;
     padding: 20px 18px;
+  }
+  .index-levels .level-sheet-wrap {
+    margin: 8px -16px -16px;
+  }
+  .index-levels .level-sheet-wrap[data-open='false'] {
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+  .index-levels .level-sheet-wrap .level-sheet-inner {
+    padding: 20px 18px;
+  }
+  .index-levels .readout-sk--px {
+    width: 148px;
+    height: 36px;
   }
   .index-levels .utter {
     grid-template-columns: 1fr;

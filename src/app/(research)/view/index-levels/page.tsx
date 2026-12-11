@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 
+import ResearchViewLoading from '@/app/(research)/view/loading';
 import { IndexLevelTracker } from '@/components/index-levels/index-level-tracker';
 
 /**
@@ -8,7 +9,7 @@ import { IndexLevelTracker } from '@/components/index-levels/index-level-tracker
  */
 export default function IndexLevelsPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<ResearchViewLoading />}>
       <IndexLevelTracker />
     </Suspense>
   );

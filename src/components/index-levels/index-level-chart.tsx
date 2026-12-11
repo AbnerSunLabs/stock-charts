@@ -108,12 +108,21 @@ function ChartTitle({
 }
 
 /** 折线还没到时占住图高，用 Ant Design 的 Spin。 */
-function ChartLoading() {
+function ChartLoading({ label }: { label: string }) {
   return (
     <div className="chart chart-loading">
-      <Spin tip="正在读取收盘…">
+      <Spin tip={label}>
         <div className="chart-loading-holder" />
       </Spin>
+    </div>
+  );
+}
+
+/** 已就绪但当前时间窗口没有足够点数绘制折线时的空态。 */
+function ChartEmpty({ label }: { label: string }) {
+  return (
+    <div className="chart chart-empty" role="status">
+      <span>{label}</span>
     </div>
   );
 }
@@ -177,6 +186,7 @@ export function IndexLevelChart({
   code,
   points,
   phase,
+  loadingLabel = "正在读取收盘…",
   errorLabel = "收盘数据暂时无法读取",
   onRetry,
   marks = [],
@@ -192,6 +202,7 @@ export function IndexLevelChart({
   onActiveLevel,
   presliced = false,
   peHistory = [],
+  hasPeSeries = false,
   salutePrice = null,
   saluteDate = null,
   saluteSells = [],
@@ -201,6 +212,7 @@ export function IndexLevelChart({
   code: string;
   points: IndexClosePoint[];
   phase: "loading" | "ready" | "error";
+  loadingLabel?: string;
   errorLabel?: string;
   /** 出错态的「重新加载」回调：复用父级各自的加载函数。 */
   onRetry?: () => void;
@@ -233,6 +245,8 @@ export function IndexLevelChart({
    * 可见窗口只决定折线，分位不能跟着「近 5 年」被截短。
    */
   peHistory?: PePoint[];
+  /** 是否预期存在市盈率曲线（用于加载期预留图例高度，消除就绪后的垂直跳动）。 */
+  hasPeSeries?: boolean;
   /** 致敬买点价格。纵轴按这个价格留位置。 */
   salutePrice?: number | null;
   /** 成交日。徽章落在这一天，不是离价格最近的收盘。 */
@@ -259,8 +273,8 @@ export function IndexLevelChart({
   const tipRef = useRef<HTMLDivElement>(null);
   const indexTip = /\.(SH|SZ|CSI|HI|OTH)$/.test(code);
   const drag = useRef<{
-    x: number;
-    view: [number, number];
+    startX: number;
+    startView: [number, number];
     moved: boolean;
   } | null>(null);
 
@@ -406,6 +420,7 @@ export function IndexLevelChart({
   }, [span]);
 
   useEffect(() => {
+    setView(null);
     setHover(null);
     setSeriesOn({ price: true, pe: true });
   }, [code]);
@@ -413,13 +428,15 @@ export function IndexLevelChart({
   useEffect(() => {
     const svg = hostRef.current?.querySelector("svg");
     if (!svg) return undefined;
+    // 仅在捏合缩放（ctrlKey）或按住 Cmd/Ctrl 滚轮时拦截缩放，不劫持正常页面纵向滚动。
     const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
       zoomAt(event.clientX, event.deltaY);
     };
     svg.addEventListener("wheel", onWheel, { passive: false });
     return () => svg.removeEventListener("wheel", onWheel);
-  }, [zoomAt]);
+  }, [zoomAt, phase, rows.length]);
 
   useEffect(() => {
     const stop = () => {
@@ -427,8 +444,26 @@ export function IndexLevelChart({
       setDragging(false);
     };
     window.addEventListener("mouseup", stop);
-    return () => window.removeEventListener("mouseup", stop);
+    window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
+    return () => {
+      window.removeEventListener("mouseup", stop);
+      window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
+    };
   }, []);
+
+  // 触控点出悬停卡后，点按图表外部任意处即可收起。
+  useEffect(() => {
+    if (!hover) return undefined;
+    const onDocPointerDown = (event: PointerEvent) => {
+      if (!hostRef.current?.contains(event.target as Node)) {
+        setHover(null);
+      }
+    };
+    document.addEventListener("pointerdown", onDocPointerDown);
+    return () => document.removeEventListener("pointerdown", onDocPointerDown);
+  }, [hover]);
 
   const onPointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
     const svg = event.currentTarget;
@@ -437,18 +472,18 @@ export function IndexLevelChart({
     const y = (event.clientY - rect.top) * (geom.height / (rect.height || 1));
 
     const state = drag.current;
-    if (state && geom.width > 0) {
-      const dx = event.clientX - state.x;
+    if (state && geom.width > 0 && geom.innerW > 0) {
+      const dx = event.clientX - state.startX;
       if (Math.abs(dx) > 3) state.moved = true;
       if (state.moved) {
-        const innerW = geom.innerW;
-        const winLen = state.view[1] - state.view[0];
-        let start = state.view[0] - Math.round((dx / innerW) * winLen);
+        const winLen = state.startView[1] - state.startView[0];
+        let start = state.startView[0] - Math.round((dx / geom.innerW) * winLen);
         start = Math.max(0, Math.min(plotted.length - winLen, start));
-        if (start !== state.view[0]) {
-          state.view = [start, start + winLen];
-          setView([start, start + winLen]);
-        }
+        setView((prev) =>
+          prev && prev[0] === start && prev[1] === start + winLen
+            ? prev
+            : [start, start + winLen],
+        );
       }
       return;
     }
@@ -492,15 +527,28 @@ export function IndexLevelChart({
   const ariaLabel = wide
     ? `${name}收盘折线与策略信号`
     : `${name}历史走势${usableSplit(forwardSplit) ? "，前复权" : ""}`;
+  const zoomed = view != null && (win[0] > 0 || win[1] < plotted.length);
+  const showLegendSlot = hasPeSeries || peHistory.length > 0;
   const plot = (
     <>
       <div className="chart-host" ref={hostRef}>
         {phase === "loading" ? (
-          <ChartLoading />
+          <ChartLoading label={loadingLabel} />
         ) : phase === "error" ? (
           <ChartError label={errorLabel} onRetry={onRetry} />
+        ) : rows.length < 2 ? (
+          <ChartEmpty label={rows.length === 0 ? "当前时间范围暂无走势数据" : "数据点不足，暂无法绘制折线"} />
         ) : (
           <>
+            {zoomed ? (
+              <button
+                type="button"
+                className="chart-reset-zoom"
+                onClick={() => setView(null)}
+              >
+                重置缩放
+              </button>
+            ) : null}
             <svg
               className={dragging ? "chart dragging" : "chart"}
               viewBox={`0 0 ${Math.max(geom.width, 1)} ${Math.max(geom.height, 1)}`}
@@ -515,7 +563,7 @@ export function IndexLevelChart({
                   onPointerMove(event);
                   return;
                 }
-                drag.current = { x: event.clientX, view: win, moved: false };
+                drag.current = { startX: event.clientX, startView: win, moved: false };
                 setDragging(true);
               }}
               onDoubleClick={() => setView(null)}
@@ -579,14 +627,23 @@ export function IndexLevelChart({
           </>
         )}
       </div>
-      {phase === "ready" && peHistory.length > 0 ? (
-        <SeriesLegend
-          priceOn={seriesOn.price}
-          peOn={seriesOn.pe}
-          onToggle={(key) =>
-            setSeriesOn((current) => ({ ...current, [key]: !current[key] }))
-          }
-        />
+      {showLegendSlot ? (
+        <div className="series-legend-slot">
+          {phase === "ready" && peHistory.length > 0 ? (
+            <SeriesLegend
+              priceOn={seriesOn.price}
+              peOn={seriesOn.pe}
+              onToggle={(key) =>
+                setSeriesOn((current) => {
+                  const next = { ...current, [key]: !current[key] };
+                  // 至少保留一条折线可见，避免把整张图关成空网格。
+                  if (!next.price && !next.pe) return current;
+                  return next;
+                })
+              }
+            />
+          ) : null}
+        </div>
       ) : null}
       {bare ? null : (
         <div className="chart-foot">
@@ -750,14 +807,11 @@ function ChartPlot({
         visibility={showPrice && showCross ? "visible" : "hidden"}
       />
       {showPrice && showCross && hoverLabel ? (
-        <text
-          className="hover-label"
-          x={geom.left - 8}
-          y={(hoverY ?? 0) + 3}
-          textAnchor="end"
-        >
-          {hoverLabel}
-        </text>
+        <HoverAxisTag
+          left={geom.left}
+          y={hoverY ?? 0}
+          label={hoverLabel}
+        />
       ) : null}
       {geom.now ? (
         <g className="now-tag" style={{ opacity: showPrice ? 1 : 0 }}>
@@ -823,6 +877,20 @@ function ChartPlot({
         </g>
       ))}
       {adjustLabel ? <AdjustTag geom={geom} label={adjustLabel} /> : null}
+    </g>
+  );
+}
+
+/** 悬停纵轴读数：带不透明浅底遮住底层刻度文字，且大数值不冲出左边界。 */
+function HoverAxisTag({ left, y, label }: { left: number; y: number; label: string }) {
+  const width = Math.max(40, label.length * 6.4 + 10);
+  const rx = Math.max(2, left - width - 4);
+  return (
+    <g className="hover-y-tag" pointerEvents="none">
+      <rect x={rx} y={y - 9} width={width} height={18} rx={4} />
+      <text className="hover-label" x={rx + width / 2} y={y + 3} textAnchor="middle">
+        {label}
+      </text>
     </g>
   );
 }

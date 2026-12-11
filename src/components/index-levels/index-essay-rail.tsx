@@ -21,14 +21,18 @@ export function EssayRail({
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  // 状态变化：关闭 = 面板滑出 + 遮罩淡出后再卸载（禁止早卸载斩断退场）。
+  // 状态变化：打开时先以 data-open="false" 首帧挂载，下一帧再翻为 true 触发滑入/淡入过渡；
+  // 关闭时保持挂载至退场结束再卸载（禁止早卸载斩断退场）。
   const [mounted, setMounted] = useState(open);
+  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     if (open) {
       setMounted(true);
-      return undefined;
+      const frame = window.requestAnimationFrame(() => setVisible(true));
+      return () => window.cancelAnimationFrame(frame);
     }
+    setVisible(false);
     const timer = window.setTimeout(() => setMounted(false), RAIL_EXIT_MS);
     return () => window.clearTimeout(timer);
   }, [open]);
@@ -54,7 +58,7 @@ export function EssayRail({
   return (
     <aside
       className="essay-rail"
-      data-open={open ? 'true' : 'false'}
+      data-open={visible ? 'true' : 'false'}
       role="dialog"
       aria-modal="true"
       aria-label="E大怎么说"

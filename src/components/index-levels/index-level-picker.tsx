@@ -21,9 +21,12 @@ const MENU_EXIT_MS = 140;
 export function IndexLevelPicker({
   value,
   onChange,
+  labelledBy,
 }: {
   value: string;
   onChange: (code: string) => void;
+  /** 外部静态标签 id（避免用 <label> 包裹多个 <button>） */
+  labelledBy?: string;
 }) {
   const [open, setOpen] = useState(false);
   // 菜单在收起动画结束前保持挂载，避免淡出被卸载斩断。
@@ -92,7 +95,8 @@ export function IndexLevelPicker({
         type="button"
         className="index-select"
         ref={triggerRef}
-        aria-label="选择指数"
+        aria-label={labelledBy ? undefined : '选择指数'}
+        aria-labelledby={labelledBy}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listId}
