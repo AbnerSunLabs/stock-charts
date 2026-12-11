@@ -1,0 +1,37 @@
+AGENTS.md
+  s_d2ab87c25b9eda::t_8542c42ea66389 136-138
+  s_14b55f5f38f463::t_04e7d8668730d5 139
+.cursor/rules/dual-repo-branch-sync.mdc
+  s_14b55f5f38f463::t_26f9f089064b84 28
+CLAUDE.md
+  s_d2ab87c25b9eda::t_edacb4961ad7f3 58,61-66,74
+  s_14b55f5f38f463::t_49d19014708aca 71
+  s_d2ab87c25b9eda::t_b2a6cc714232ea 75
+  s_d2ab87c25b9eda::t_655d47ba04d790 67-70,72-73
+.gitignore
+  s_14b55f5f38f463::t_e0805246c32301 32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "4d19b924ef0052d133e5ef169520591152df98bf",
+  "prompts": {},
+  "sessions": {
+    "s_14b55f5f38f463": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "32aa0588-2cfd-4c8e-a19c-d550ac3c7a97",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    },
+    "s_d2ab87c25b9eda": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_d2ab87c25b9eda",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
