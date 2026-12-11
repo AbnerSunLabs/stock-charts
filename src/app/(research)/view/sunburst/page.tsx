@@ -30,6 +30,17 @@ const SUNBURST_BTN_SHARED =
 const SUNBURST_BTN_SECONDARY = `${SUNBURST_BTN_SHARED} text-[var(--text-primary)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:bg-[var(--bg-sidebar-hover)] hover:border-[var(--border-muted)]`;
 const SUNBURST_BTN_PRIMARY = `${SUNBURST_BTN_SHARED} text-white bg-[var(--accent)] border border-[var(--accent)] hover:bg-[var(--text-accent-soft)] hover:border-[var(--text-accent-soft)] hover:text-white`;
 
+const SAMPLE_TOTAL_INVESTMENT = 1_000_000;
+const SAMPLE_LEAF_AMOUNTS: Record<string, number> = {
+  'A股/价值/红利': 200_000,
+  'A股/行业/科技': 150_000,
+  'A股/行业/消费': 120_000,
+  'A股/行业/医疗': 100_000,
+  '海外成熟/美国/标普500': 230_000,
+  '海外新兴/海外科技/中概互联': 80_000,
+  '海外新兴/香港/恒生': 70_000,
+};
+
 interface SunburstStageProps {
   hasChart: boolean;
   chartSectionRef: React.RefObject<HTMLElement>;
@@ -37,6 +48,7 @@ interface SunburstStageProps {
   chartData: ChartNode[];
   chartSize: { width: number; height: number };
   setChartSize: React.Dispatch<React.SetStateAction<{ width: number; height: number }>>;
+  onFillSample: () => void;
 }
 
 /**
@@ -52,11 +64,12 @@ function SunburstStage({
   chartData,
   chartSize,
   setChartSize,
+  onFillSample,
 }: SunburstStageProps) {
   return (
     <section ref={chartSectionRef} aria-label="旭日图预览" className="grid flex-1">
       <div
-        className={`[grid-area:1/1] flex-1 flex items-center justify-center min-h-[min(280px,50vh)] p-4 sm:p-8 bg-[var(--bg-card)] border border-dashed border-[var(--border-muted)] rounded-2xl [transition:opacity_var(--motion-duration-exit-medium)_var(--motion-ease-in)] ${
+        className={`[grid-area:1/1] flex-1 flex flex-col items-center justify-center gap-4 min-h-[min(420px,55vh)] p-4 sm:p-8 bg-[var(--bg-card)] border border-dashed border-[var(--border-muted)] rounded-2xl [transition:opacity_var(--motion-duration-exit-medium)_var(--motion-ease-in)] ${
           hasChart ? 'pointer-events-none opacity-0' : 'opacity-100'
         }`}
         aria-hidden={hasChart}
@@ -64,6 +77,14 @@ function SunburstStage({
         <p className="m-0 text-[0.9375rem] text-[var(--text-muted)] text-center max-w-[40ch]">
           填写各分类持仓金额后点击「生成图表」；总投资额可留空，将按持仓合计作图。
         </p>
+        <button
+          type="button"
+          className={SUNBURST_BTN_SECONDARY}
+          tabIndex={hasChart ? -1 : 0}
+          onClick={onFillSample}
+        >
+          填入示例数据
+        </button>
       </div>
       {hasChart && (
         <div className="[grid-area:1/1] animate-[viewFadeIn_var(--motion-duration-medium)_var(--motion-ease-out)_both]">
@@ -89,7 +110,7 @@ export default function SunburstPage() {
   const [chartData, setChartData] = useState<ChartNode[] | null>(null);
   const chartWrapRef = useRef<HTMLDivElement>(null);
   const chartSectionRef = useRef<HTMLElement>(null);
-  const [chartSize, setChartSize] = useState({ width: 800, height: 600 });
+  const [chartSize, setChartSize] = useState({ width: 640, height: 640 });
 
   /** 已填持仓合计：总额留空时按它作图（与 sumAllocatedAmount 同一按分归一精度） */
   const allocatedTotal = useMemo(
@@ -174,16 +195,29 @@ export default function SunburstPage() {
     message,
   ]);
 
+  const handleFillSample = useCallback(() => {
+    setTotalInvestment(SAMPLE_TOTAL_INVESTMENT);
+    setLeafAmounts({ ...SAMPLE_LEAF_AMOUNTS });
+    message.info('已填入示例配置，点击「生成图表」查看效果');
+  }, [message]);
+
+  const handleReset = useCallback(() => {
+    setTotalInvestment(null);
+    setLeafAmounts({});
+    setChartData(null);
+    chartSnapshotRef.current = '';
+    message.info('已清空配置与图表');
+  }, [message]);
+
   useEffect(() => {
     if (!chartData?.length) return;
     const timer = window.setTimeout(() => {
-      // 状态变化：生成后滚动定位到图表——reduced-motion 时退化为即时定位，
-      // 与入场淡切错峰 300ms，避免滚动进行中内容还在闪现
+      // 对齐顶部而非居中：首次加载图表 chunk 展开变高时，顶部始终留在视口内不会滑到屏下
       chartSectionRef.current?.scrollIntoView({
         behavior: isReducedMotion() ? 'auto' : 'smooth',
-        block: 'center',
+        block: 'start',
       });
-    }, 300);
+    }, 180);
     return () => window.clearTimeout(timer);
   }, [chartData]);
 
@@ -212,6 +246,8 @@ export default function SunburstPage() {
   }, [message]);
 
   const hasChart = (chartData?.length ?? 0) > 0;
+  const hasAnyInput =
+    totalInvestment != null || Object.keys(leafAmounts).length > 0 || hasChart;
 
   return (
     <div className="sunburst-page min-h-[60vh] flex flex-col w-full text-[var(--text-primary)]">
@@ -244,6 +280,21 @@ export default function SunburstPage() {
         >
           下载图表 PNG
         </button>
+        <button
+          type="button"
+          className={SUNBURST_BTN_SECONDARY}
+          onClick={handleFillSample}
+        >
+          填入示例
+        </button>
+        <button
+          type="button"
+          className={SUNBURST_BTN_SECONDARY}
+          onClick={handleReset}
+          disabled={!hasAnyInput}
+        >
+          清空重置
+        </button>
         {chartStale ? (
           <span className="text-xs text-[var(--text-muted)]">
             金额已修改，重新生成后可下载
@@ -258,6 +309,7 @@ export default function SunburstPage() {
         chartData={chartData ?? []}
         chartSize={chartSize}
         setChartSize={setChartSize}
+        onFillSample={handleFillSample}
       />
     </div>
   );
