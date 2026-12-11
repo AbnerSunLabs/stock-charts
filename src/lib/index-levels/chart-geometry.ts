@@ -45,7 +45,7 @@ export interface ChartGeom {
   levelY: number | null;
   /** 最新收盘的琥珀线与右侧价格。窗口没落到最新一天时为空。 */
   now: { x: number; y: number; tagY: number; label: string } | null;
-  /** 致敬买点。横坐标是成交日，纵坐标是成交价。 */
+  /** 致敬买点。横坐标是成交日，price 是成交价；纵坐标可以是前复权落点。 */
   salute: { x: number; y: number; tagY: number; price: number; date: string } | null;
   /** 致敬卖出。窗口外的成交日不画。 */
   saluteSells: Array<{
@@ -227,6 +227,8 @@ export function buildChartGeom(
     saluteDate?: string | null;
     /** 致敬卖出。只画落在当前窗口里的成交日。 */
     saluteSells?: ReadonlyArray<{ price: number; date: string; portion?: number }> | null;
+    /** 纵轴和落点用的价格。缺省时与成交价相同。 */
+    salutePlotPrice?: number | null;
   }
 ): ChartGeom {
   const empty: ChartGeom = {
@@ -262,10 +264,13 @@ export function buildChartGeom(
   const innerH = size.height - top - bottom;
   const saluteAt = saluteIndex(rows, options.saluteDate);
   const salutePrice = saluteAt == null ? null : finitePrice(options.salutePrice);
+  const salutePlot = saluteAt == null
+    ? null
+    : finitePrice(options.salutePlotPrice ?? options.salutePrice);
   const visibleSells = visibleSaluteSells(rows, options.saluteSells);
   const domainExtras = [
     ...options.extras,
-    ...(salutePrice == null ? [] : [salutePrice]),
+    ...(salutePlot == null ? [] : [salutePlot]),
     ...visibleSells.map(item => item.price),
   ];
   const [y0, y1] = plotDomain(rows, code, options.fromZero, domainExtras);
@@ -363,7 +368,7 @@ export function buildChartGeom(
     peTicks: pe.ticks,
     levelY,
     now,
-    salute: placeSalute(salutePrice, saluteAt, rows, xs, yAt, top, innerH),
+    salute: placeSalute(salutePrice, saluteAt, rows, xs, yAt, top, innerH, salutePlot),
     saluteSells: visibleSells.flatMap(item => {
       const placed = placeSalute(item.price, item.index, rows, xs, yAt, top, innerH);
       return placed ? [{ ...placed, portion: item.portion }] : [];
@@ -413,7 +418,7 @@ function saluteIndex(
   return prev <= next ? lo - 1 : lo;
 }
 
-/** 横轴用成交日，纵轴用成交价，并夹在绘图区内。 */
+/** 横轴用成交日。纵轴默认用成交价；前复权时落点用拆后价格，price 仍记成交价。 */
 function placeSalute(
   price: number | null,
   index: number | null,
@@ -421,10 +426,12 @@ function placeSalute(
   xs: number[],
   yAt: (value: number) => number,
   top: number,
-  innerH: number
+  innerH: number,
+  plotPrice?: number | null,
 ): ChartGeom['salute'] {
-  if (price == null || index == null) return null;
-  const y = yAt(price);
+  const yPrice = plotPrice ?? price;
+  if (price == null || yPrice == null || index == null) return null;
+  const y = yAt(yPrice);
   return {
     x: xs[index],
     y,

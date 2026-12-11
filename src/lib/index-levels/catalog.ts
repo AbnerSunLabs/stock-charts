@@ -1,3 +1,5 @@
+import type { ForwardSplit } from '@/lib/index-levels/forward-split';
+
 /** E 大公开帖里给出的指数判断点位。区间展示原文范围，阶梯按下沿定位。 */
 
 export interface IndexLevelMark {
@@ -27,6 +29,8 @@ export interface IndexChartEtf {
   saluteDate?: string;
   /** 已成交的致敬卖出。portion 是这一笔占致敬仓位的百分比。 */
   saluteSells?: ReadonlyArray<{ price: number; date: string; portion: number }>;
+  /** 前复权。除权日之前的收盘和买点落点 ÷ ratio。 */
+  forwardSplit?: ForwardSplit;
 }
 
 /** 折线徽章上的短文案。EB 是致敬买入，ES 是致敬卖出。 */
@@ -365,6 +369,8 @@ export const INDEX_WATCHES: IndexWatch[] = [
         // 卖掉剩余仓位并留 100 份。30% 与 50% 之后按 20% 记。
         { price: 0.726, date: '2025-02-21', portion: 20 },
       ],
+      // 广发 2023-02-16 份额拆分 1:2。折线用前复权，拆分前的价格 ÷2。
+      forwardSplit: { exDate: '2023-02-16', ratio: 2 },
     },
     levels: [{ name: '压力', point: 7000, label: '7000' }],
     quotes: [
