@@ -1,0 +1,45 @@
+src/components/index-levels/index-level-tracker.tsx
+  s_54e155c02d6ea1::t_c7a5d88fbe020a 605
+src/app/(research)/view/index-levels/index-levels.css
+  s_54e155c02d6ea1::t_2a3af5925d3b41 1027-1041
+src/components/index-levels/index-level-chart.tsx
+  s_54e155c02d6ea1::t_d07e248cc2ba74 1115
+  s_54e155c02d6ea1::t_efa231e81b4c1b 633-634,643-644
+  s_54e155c02d6ea1::t_5b8c773ab1fbe6 487
+  s_54e155c02d6ea1::t_97dd1cc147213e 941-942
+  s_54e155c02d6ea1::t_bbd0e287e73bb8 492-494
+  s_54e155c02d6ea1::t_aa54896ac1daf9 400
+  s_54e155c02d6ea1::t_6387c5f6bb7495 376
+  s_54e155c02d6ea1::t_fdf8b18c7ce87c 463-469,471
+  s_54e155c02d6ea1::t_ec6ad7a1653910 535-540
+  s_54e155c02d6ea1::t_1410c2f43cca61 274,825-856
+  s_54e155c02d6ea1::t_f64a8f456a6e17 447
+  s_54e155c02d6ea1::t_15ebf5b2a63486 558,562-566
+  s_54e155c02d6ea1::t_bf7fdb5df7b2de 41-49
+  s_54e155c02d6ea1::t_9bf65afae4f658 983-989,1001-1003
+  s_54e155c02d6ea1::t_418534d868b527 1017,1022,1026,1030
+  s_54e155c02d6ea1::t_eb9ac9af62decd 329-338,341,348,352,363,367
+  s_54e155c02d6ea1::t_999a39b2f5697f 800
+  s_54e155c02d6ea1::t_a3543c2cfb4bb2 198
+  s_54e155c02d6ea1::t_9afd0444f56185 1098-1102
+  s_54e155c02d6ea1::t_dd301d2a66736b 271-273
+  s_54e155c02d6ea1::t_2d14e3bc73e0b3 242-243,276-277,279-280
+docs/superpowers/specs/2026-10-20-index-level-sync.md
+  s_54e155c02d6ea1::t_895dee7e026483 37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "17d57b379e72b4c533c3edef3e1d26339a6b0296",
+  "prompts": {},
+  "sessions": {
+    "s_54e155c02d6ea1": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "5c28d08a-f5b7-4c8f-99a7-c200ae3e4b5b",
+        "model": "grok-4.7"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
