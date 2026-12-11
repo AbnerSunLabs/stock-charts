@@ -1,0 +1,28 @@
+AGENTS.md
+  s_2b3cad13aa12bc::t_839e1d4fcb0acd 2,6-8,12,16-27,40,46,52,64,70,82,88,94,106,112,118,124,130
+  s_14b55f5f38f463::t_6b98c7aecae917 34,58,76,100
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "04577596b39e898e482e61dd52aadc0ee29b8773",
+  "prompts": {},
+  "sessions": {
+    "s_14b55f5f38f463": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "32aa0588-2cfd-4c8e-a19c-d550ac3c7a97",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    },
+    "s_2b3cad13aa12bc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21150-466b-7eb1-b4c4-1bc3d9317313",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
