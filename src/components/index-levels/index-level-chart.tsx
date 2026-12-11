@@ -38,6 +38,15 @@ import {
   type PePoint,
 } from "@/lib/index-levels/pe-series";
 import { SALUTE_BUY_LABEL, SALUTE_SELL_LABEL } from "@/lib/index-levels/catalog";
+import {
+  applyForwardSplit,
+  forwardClose,
+  splitAnchorIndex,
+  splitHoverText,
+  splitMarkLabel,
+  usableSplit,
+  type ForwardSplit,
+} from "@/lib/index-levels/forward-split";
 
 export { domainOf, labelOf };
 
@@ -186,6 +195,7 @@ export function IndexLevelChart({
   salutePrice = null,
   saluteDate = null,
   saluteSells = [],
+  forwardSplit = null,
 }: {
   name: string;
   code: string;
@@ -229,6 +239,8 @@ export function IndexLevelChart({
   saluteDate?: string | null;
   /** 致敬卖出。每笔落在自己的成交日，portion 是占致敬仓位的百分比。 */
   saluteSells?: ReadonlyArray<{ price: number; date: string; portion?: number }>;
+  /** 前复权。除权日之前的收盘和买点落点按倍数折算。 */
+  forwardSplit?: ForwardSplit | null;
 }) {
   const [innerSpan, setSpan] = useState<CloseSpan>("5");
   const span = spanProp ?? innerSpan;
@@ -256,12 +268,16 @@ export function IndexLevelChart({
     () => (presliced ? points : filterCloseSpan(points, span)),
     [points, span, presliced],
   );
+  const plotted = useMemo(
+    () => applyForwardSplit(full, forwardSplit),
+    [full, forwardSplit],
+  );
   const win = useMemo<[number, number]>(() => {
-    if (!view || view[1] - view[0] < 2 || view[1] > full.length)
-      return [0, full.length];
+    if (!view || view[1] - view[0] < 2 || view[1] > plotted.length)
+      return [0, plotted.length];
     return view;
-  }, [view, full.length]);
-  const rows = useMemo(() => full.slice(win[0], win[1]), [full, win]);
+  }, [view, plotted.length]);
+  const rows = useMemo(() => plotted.slice(win[0], win[1]), [plotted, win]);
 
   useLayoutEffect(() => {
     const host = hostRef.current;
@@ -310,21 +326,30 @@ export function IndexLevelChart({
   const fromZero =
     axisFromZero &&
     span === "all" &&
-    (view == null || (win[0] === 0 && win[1] === full.length));
-  const rangePeak = useMemo(() => findSeriesPeak(full), [full]);
+    (view == null || (win[0] === 0 && win[1] === plotted.length));
+  const rangePeak = useMemo(() => findSeriesPeak(plotted), [plotted]);
+  const salutePlotPrice =
+    salutePrice == null || saluteDate == null
+      ? salutePrice
+      : forwardClose(saluteDate, salutePrice, forwardSplit);
+  const splitAt = useMemo(
+    () => splitAnchorIndex(rows.map(row => row.tradeDate), forwardSplit),
+    [rows, forwardSplit],
+  );
   const geom = useMemo(
     () =>
-      buildChartGeom(rows, code, marks, size, {
+      buildChartGeom([...rows], code, marks, size, {
         fromZero,
         extras: levels,
         digits,
         level: activeLevel,
         showNow:
           levels.length > 0 &&
-          rows[rows.length - 1]?.tradeDate === full[full.length - 1]?.tradeDate,
+          rows[rows.length - 1]?.tradeDate === plotted[plotted.length - 1]?.tradeDate,
         salutePrice,
         saluteDate,
         saluteSells,
+        salutePlotPrice,
       }),
     [
       rows,
@@ -335,10 +360,11 @@ export function IndexLevelChart({
       levels,
       digits,
       activeLevel,
-      full,
+      plotted,
       salutePrice,
       saluteDate,
       saluteSells,
+      salutePlotPrice,
     ],
   );
   const last = rows[rows.length - 1];
@@ -347,7 +373,7 @@ export function IndexLevelChart({
     (clientX: number, deltaY: number) => {
       const host = hostRef.current;
       if (!host) return;
-      const len = full.length;
+      const len = plotted.length;
       const width = host.clientWidth;
       const left = geom.left;
       const rect = host.getBoundingClientRect();
@@ -371,7 +397,7 @@ export function IndexLevelChart({
       ns = Math.max(0, Math.min(len - newLen, ns));
       setView([Math.round(ns), Math.round(ns + newLen)]);
     },
-    [full.length, geom.left, geom.innerW, geom.width, win],
+    [plotted.length, geom.left, geom.innerW, geom.width, win],
   );
 
   useEffect(() => {
@@ -418,7 +444,7 @@ export function IndexLevelChart({
         const innerW = geom.innerW;
         const winLen = state.view[1] - state.view[0];
         let start = state.view[0] - Math.round((dx / innerW) * winLen);
-        start = Math.max(0, Math.min(full.length - winLen, start));
+        start = Math.max(0, Math.min(plotted.length - winLen, start));
         if (start !== state.view[0]) {
           state.view = [start, start + winLen];
           setView([start, start + winLen]);
@@ -434,8 +460,15 @@ export function IndexLevelChart({
     // 落在 B/S 徽章上时直接取那个买卖点，指标点太密时也能读到成交价。
     const badge = geom.marks.find((mark) => Math.abs(mark.x - x) <= 6);
     const nearest = nearestIndex(geom.xs, x);
-    const salute = saluteUnderPointer(geom, x, y, rows[nearest]?.tradeDate ?? "");
+    const salute = saluteUnderPointer(
+      geom,
+      x,
+      y,
+      rows[nearest]?.tradeDate ?? "",
+      forwardSplit,
+    );
     const index = salute?.index ?? (badge ? badge.index : nearest);
+    const onSplit = splitAt != null && index === splitAt;
     const showPeTip =
       seriesOn.pe &&
       peHistory.some((point) => point.tradeDate === rows[index]?.tradeDate);
@@ -451,12 +484,14 @@ export function IndexLevelChart({
     }
     const lift = (indexTip
       ? showPeTip ? 370 : 150
-      : showPeTip ? 292 : badge?.note ? 168 : 118) + (salute?.side === "sell" ? 44 : salute ? 24 : 0);
+      : showPeTip ? 292 : badge?.note ? 168 : 118) + (salute?.side === "sell" ? 44 : salute ? 24 : 0) + (onSplit ? 22 : 0);
     const top = Math.max(4, event.clientY - (hostRect?.top ?? rect.top) - lift);
     setHover({ index, left, top, salute });
   };
 
-  const ariaLabel = wide ? `${name}收盘折线与策略信号` : `${name}历史走势`;
+  const ariaLabel = wide
+    ? `${name}收盘折线与策略信号`
+    : `${name}历史走势${usableSplit(forwardSplit) ? "，前复权" : ""}`;
   const plot = (
     <>
       <div className="chart-host" ref={hostRef}>
@@ -497,6 +532,12 @@ export function IndexLevelChart({
                     : null
                 }
                 onActiveLevel={onActiveLevel}
+                adjustLabel={usableSplit(forwardSplit) ? "前复权" : null}
+                splitMark={
+                  splitAt == null || forwardSplit == null || geom.xs[splitAt] == null
+                    ? null
+                    : { x: geom.xs[splitAt], label: splitMarkLabel(forwardSplit) }
+                }
               />
             </svg>
             <div
@@ -514,10 +555,15 @@ export function IndexLevelChart({
                     index={hover.index}
                     digits={digits}
                     indexTip={indexTip}
-                    rangePoints={full}
+                    rangePoints={plotted}
                     rangePeak={rangePeak}
                     mark={geom.marks.find((item) => item.index === hover.index)}
                     salute={hover.salute}
+                    splitNote={
+                      splitAt != null && hover.index === splitAt && forwardSplit
+                        ? splitHoverText(forwardSplit)
+                        : null
+                    }
                     pe={
                       seriesOn.pe
                         ? peHoverStats(
@@ -584,6 +630,8 @@ function ChartPlot({
   hoverIndex,
   hoverLabel,
   onActiveLevel,
+  adjustLabel = null,
+  splitMark = null,
 }: {
   geom: Geom;
   code: string;
@@ -592,6 +640,8 @@ function ChartPlot({
   hoverIndex: number | null;
   hoverLabel: string | null;
   onActiveLevel?: () => void;
+  adjustLabel?: string | null;
+  splitMark?: { x: number; label: string } | null;
 }) {
   if (geom.width < 40 || geom.height < 40) return null;
   const gradientId = `area-${code.replace(/[^a-zA-Z0-9]/g, "")}`;
@@ -747,6 +797,7 @@ function ChartPlot({
           </text>
         </g>
       ) : null}
+      {splitMark ? <SplitGuide geom={geom} x={splitMark.x} label={splitMark.label} /> : null}
       <SaluteTags geom={geom} />
       {geom.marks.map((mark) => (
         <g className="trade-mark" key={`${mark.side}-${mark.date}`}>
@@ -771,6 +822,38 @@ function ChartPlot({
           </text>
         </g>
       ))}
+      {adjustLabel ? <AdjustTag geom={geom} label={adjustLabel} /> : null}
+    </g>
+  );
+}
+
+/** 图内标明这张线用前复权，避免和当日成交价图混在一起。 */
+function AdjustTag({ geom, label }: { geom: Geom; label: string }) {
+  const width = Math.max(46, label.length * 12);
+  return (
+    <g className="adjust-tag" pointerEvents="none">
+      <rect x={geom.left + 6} y={geom.top + 4} width={width} height={16} rx={4} fill="#eef0f6" />
+      <text x={geom.left + 6 + width / 2} y={geom.top + 15} textAnchor="middle">
+        {label}
+      </text>
+    </g>
+  );
+}
+
+/** 除权日一条浅灰竖线。靠近左上角的「前复权」时，文字往下让开。 */
+function SplitGuide({ geom, x, label }: { geom: Geom; x: number; label: string }) {
+  const textW = 52;
+  let tx = x + 6;
+  let anchor: "start" | "end" = "start";
+  if (tx + textW > geom.left + geom.innerW) {
+    tx = x - 6;
+    anchor = "end";
+  }
+  const ty = tx < geom.left + 64 && anchor === "start" ? geom.top + 32 : geom.top + 14;
+  return (
+    <g className="split-mark" pointerEvents="none">
+      <line className="split-line" x1={x} y1={geom.top} x2={x} y2={geom.top + geom.innerH} />
+      <text x={tx} y={ty} textAnchor={anchor}>{label}</text>
     </g>
   );
 }
@@ -855,6 +938,8 @@ interface SaluteHover {
   side: "buy" | "sell";
   price: number;
   portion: number | null;
+  /** 和成交价不同时，提示写成「拆后」。 */
+  plotPrice: number | null;
 }
 
 interface SaluteTagLayout {
@@ -895,7 +980,13 @@ function saluteTagLayouts(geom: Geom): SaluteTagLayout[] {
 }
 
 /** 指针在徽章上时用这一笔；否则十字线落到成交日也补上。 */
-function saluteUnderPointer(geom: Geom, x: number, y: number, date: string): SaluteHover | null {
+function saluteUnderPointer(
+  geom: Geom,
+  x: number,
+  y: number,
+  date: string,
+  split: ForwardSplit | null,
+): SaluteHover | null {
   const tags = saluteTagLayouts(geom);
   const pad = 4;
   const hit = tags.find(
@@ -907,7 +998,9 @@ function saluteUnderPointer(geom: Geom, x: number, y: number, date: string): Sal
   );
   const tag = hit ?? tags.find(item => item.date === date);
   if (!tag || tag.index < 0) return null;
-  return { index: tag.index, side: tag.side, price: tag.price, portion: tag.portion };
+  const plot = tag.side === "buy" ? forwardClose(tag.date, tag.price, split) : tag.price;
+  const plotPrice = Math.abs(plot - tag.price) > 1e-9 ? plot : null;
+  return { index: tag.index, side: tag.side, price: tag.price, portion: tag.portion, plotPrice };
 }
 
 function TipBody({
@@ -921,18 +1014,20 @@ function TipBody({
   rangePeak,
   mark,
   salute,
+  splitNote = null,
   pe,
 }: {
   name: string;
   code: string;
-  rows: IndexClosePoint[];
+  rows: readonly IndexClosePoint[];
   index: number;
   digits: number;
   indexTip: boolean;
-  rangePoints: IndexClosePoint[];
+  rangePoints: readonly IndexClosePoint[];
   rangePeak: SeriesPeak | null;
   mark?: { side: "buy" | "sell"; price: number; note: BuyPointNote | null };
   salute: SaluteHover | null;
+  splitNote?: string | null;
   pe: PeHoverStats | null;
 }) {
   const point = rows[index];
@@ -1000,6 +1095,11 @@ function TipBody({
       ) : null}
       {mark?.note ? <BuyNote note={mark.note} /> : null}
       {salute ? <SaluteNote salute={salute} digits={digits} /> : null}
+      {splitNote ? (
+        <div className="tip-salute">
+          <div>{splitNote}</div>
+        </div>
+      ) : null}
       {pe ? <PeNote stats={pe} /> : null}
     </>
   );
@@ -1012,6 +1112,7 @@ function SaluteNote({ salute, digits }: { salute: SaluteHover; digits: number })
       <div>
         <em>{sell ? "E大致敬卖出：" : "E大致敬买入："}</em>
         {fmtClose(salute.price, digits)}
+        {salute.plotPrice != null ? `（拆后 ${fmtClose(salute.plotPrice, digits)}）` : ""}
       </div>
       {sell && salute.portion != null ? (
         <div>

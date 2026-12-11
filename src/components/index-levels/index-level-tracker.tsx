@@ -602,6 +602,7 @@ function LinkedFundCharts({
         salutePrice={watch.chartEtf.saluteBuy}
         saluteDate={watch.chartEtf.saluteDate}
         saluteSells={watch.chartEtf.saluteSells}
+        forwardSplit={watch.chartEtf.forwardSplit}
       />
     </article>
   ) : null;

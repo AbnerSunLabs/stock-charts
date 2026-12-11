@@ -1024,6 +1024,21 @@
 .index-levels .tip-salute.sell em {
   color: #1d4ed8;
 }
+.index-levels .adjust-tag text {
+  fill: #3c4458;
+  font-size: 10px;
+  font-weight: 650;
+}
+.index-levels .split-line {
+  stroke: #b7bdd0;
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.index-levels .split-mark text {
+  fill: #8b90a5;
+  font-size: 10px;
+  font-weight: 600;
+}
 .index-levels .tip-buy-note {
   display: grid;
   grid-template-columns: 1fr 1fr;
