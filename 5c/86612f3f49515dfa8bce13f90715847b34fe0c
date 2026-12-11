@@ -1,9 +1,7 @@
 __tests__/strategy-comparison.test.ts
-  s_e724e11b93e1e4::t_8e5b734f9dff97 131-164
-  s_e724e11b93e1e4::t_f9cf35c78eba81 1-2,8
+  s_0b475219e07a1d::t_dd85ffeca4ec36 1-2,8,131-164
 src/lib/strategy-comparison.ts
-  s_e724e11b93e1e4::t_15f3959b8635bb 102,104,113,120,122
-  s_e724e11b93e1e4::t_91e5dfcd71a9ce 49-56,61,63,69-70,72
+  s_0b475219e07a1d::t_8e1ea9cef0587c 49-56,61,63,69-70,72,102,104,113,120,122
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -16,11 +14,11 @@ src/lib/strategy-comparison.ts
     }
   },
   "sessions": {
-    "s_e724e11b93e1e4": {
+    "s_0b475219e07a1d": {
       "agent_id": {
         "tool": "cursor",
-        "id": "5cf5c8f2-2818-47ae-8b4f-43ca5eee857d",
-        "model": "grok-4.7"
+        "id": "e3c7d872-e473-4d94-8869-e04e9ba667b9",
+        "model": "unknown"
       },
       "human_author": "AbnerSun <sunyujiejohn@sina.com>"
     }
