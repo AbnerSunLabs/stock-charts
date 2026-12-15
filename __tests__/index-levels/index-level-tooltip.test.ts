@@ -2,6 +2,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import { IndexLevelChart } from '@/components/index-levels/index-level-chart';
+import { A500_LINK_TRADES } from '@/lib/index-levels/a500-link-trades';
 import { filterCloseSpan, type CloseSpan } from '@/lib/index-levels/close-series';
 import { MEDIA_ETF_TRADES } from '@/lib/index-levels/media-etf-trades';
 
@@ -294,5 +295,84 @@ describe('指数悬停', () => {
     expect(321 + top).toBeGreaterThanOrEqual(0);
     expect(top + tip.offsetHeight).toBeLessThanOrEqual(352);
     expect(321 + top + tip.offsetHeight).toBeLessThanOrEqual(window.innerHeight);
+  });
+
+  it('022424 滚轮缩放或窗口截断到 12 月 11 日时，12 月 14 日买点消失且不会吸附到 12 月 11 日悬停卡', () => {
+    const fullFundPoints = [
+      { tradeDate: '2026-11-16', close: 1.0241 },
+      { tradeDate: '2026-11-18', close: 1.0220 },
+      { tradeDate: '2026-11-19', close: 1.0250 },
+      { tradeDate: '2026-11-20', close: 1.0210 },
+      { tradeDate: '2026-11-23', close: 1.0180 },
+      { tradeDate: '2026-11-24', close: 1.0136 },
+      { tradeDate: '2026-11-25', close: 0.9927 },
+      { tradeDate: '2026-11-26', close: 0.9919 },
+      { tradeDate: '2026-11-27', close: 1.0408 },
+      { tradeDate: '2026-11-30', close: 1.0609 },
+      { tradeDate: '2026-12-01', close: 1.0522 },
+      { tradeDate: '2026-12-03', close: 1.0512 },
+      { tradeDate: '2026-12-07', close: 1.0290 },
+      { tradeDate: '2026-12-09', close: 1.0342 },
+      { tradeDate: '2026-12-11', close: 1.0319 },
+      { tradeDate: '2026-12-14', close: 1.0349 },
+    ];
+
+    act(() => root.render(createElement(IndexLevelChart, {
+      bare: true,
+      presliced: true,
+      name: '广发中证A500ETF联接A',
+      code: '022424',
+      points: fullFundPoints,
+      fullPoints: fullFundPoints,
+      phase: 'ready',
+      span: '5',
+      marks: A500_LINK_TRADES,
+      priceDigits: 4,
+    })));
+
+    expect(container.querySelectorAll('.trade-mark')).toHaveLength(2);
+    const initialTip = hoverLatest();
+    expect(initialTip.textContent).toContain('2026-12-14');
+    expect(initialTip.textContent).toContain('买入 B');
+    expect(initialTip.textContent).toContain('1.0349');
+
+    // Ctrl + 滚轮向左侧锚点放大一档（16 -> MIN_WINDOW 15），可见窗口右端正好停在 2026-12-11
+    const svg = container.querySelector('svg')!;
+    act(() => {
+      svg.dispatchEvent(
+        new WheelEvent('wheel', {
+          bubbles: true,
+          cancelable: true,
+          ctrlKey: true,
+          clientX: 0,
+          deltaY: -100,
+        })
+      );
+    });
+
+    expect(container.querySelectorAll('.trade-mark')).toHaveLength(1);
+    const zoomedTip = hoverLatest();
+    expect(zoomedTip.textContent).toContain('2026-12-11');
+    expect(zoomedTip.textContent).not.toContain('买入 B');
+    expect(zoomedTip.textContent).not.toContain('1.0349');
+
+    // 父级 sliceSpan 截止到 2026-12-11 时同样只剩 11-16 一笔买点，不把 12-14 贴到 12-11
+    act(() => root.render(createElement(IndexLevelChart, {
+      bare: true,
+      presliced: true,
+      name: '广发中证A500ETF联接A',
+      code: '022424',
+      points: fullFundPoints.slice(0, -1),
+      fullPoints: fullFundPoints,
+      phase: 'ready',
+      span: '5',
+      marks: A500_LINK_TRADES,
+      priceDigits: 4,
+    })));
+    expect(container.querySelectorAll('.trade-mark')).toHaveLength(1);
+    const slicedTip = hoverLatest();
+    expect(slicedTip.textContent).toContain('2026-12-11');
+    expect(slicedTip.textContent).not.toContain('买入 B');
+    expect(slicedTip.textContent).not.toContain('1.0349');
   });
 });

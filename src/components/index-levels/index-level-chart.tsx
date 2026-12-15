@@ -28,9 +28,10 @@ import {
   type ChartGeom,
   type SeriesPeak,
 } from "@/lib/index-levels/chart-geometry";
-import type {
-  BuyPointNote,
-  EtfTradeMark,
+import {
+  snapTradeMarksToSeries,
+  type BuyPointNote,
+  type EtfTradeMark,
 } from "@/lib/index-levels/trade-marks";
 import {
   peHoverStats,
@@ -201,6 +202,7 @@ export function IndexLevelChart({
   activeLevel = null,
   onActiveLevel,
   presliced = false,
+  fullPoints,
   peHistory = [],
   hasPeSeries = false,
   salutePrice = null,
@@ -240,6 +242,11 @@ export function IndexLevelChart({
   onActiveLevel?: () => void;
   /** 点数已经按页面时间范围切过，图内不再按自身最后一天重切。 */
   presliced?: boolean;
+  /**
+   * 全历史收盘序列，用来先确定买卖点的真实成交落点，再按当前可见窗口裁剪。
+   * 避免缩放或按时间段切分时，窗口外的成交被吸附到可见窗口边缘。
+   */
+  fullPoints?: readonly IndexClosePoint[];
   /**
    * 全历史市盈率，用来算悬停分位。
    * 可见窗口只决定折线，分位不能跟着「近 5 年」被截短。
@@ -350,6 +357,10 @@ export function IndexLevelChart({
     () => splitAnchorIndex(rows.map(row => row.tradeDate), forwardSplit),
     [rows, forwardSplit],
   );
+  const placedMarks = useMemo(
+    () => snapTradeMarksToSeries(fullPoints ?? points, marks),
+    [fullPoints, points, marks],
+  );
   const geom = useMemo(
     () =>
       buildChartGeom([...rows], code, marks, size, {
@@ -364,6 +375,7 @@ export function IndexLevelChart({
         saluteDate,
         saluteSells,
         salutePlotPrice,
+        placedMarks,
       }),
     [
       rows,
@@ -379,6 +391,7 @@ export function IndexLevelChart({
       saluteDate,
       saluteSells,
       salutePlotPrice,
+      placedMarks,
     ],
   );
   const last = rows[rows.length - 1];

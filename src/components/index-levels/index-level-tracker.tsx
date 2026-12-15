@@ -425,7 +425,9 @@ export function IndexLevelTracker() {
       <LinkedFundCharts
         watch={current}
         etfPoints={etfWindow}
+        fullEtfPoints={etfPoints}
         fundPoints={fundWindow}
+        fullFundPoints={fundPoints}
         phase={etfPhase}
         fundPhase={fundPhase}
         reloadEtf={reloadEtf}
@@ -506,6 +508,7 @@ function CmbFxCharts({
             name="招行汇卖"
             code="USD.ASK"
             points={ask}
+            fullPoints={quotes.points.ask}
             phase={quotes.phase}
             loadingLabel="正在读取牌价…"
             errorLabel="汇卖牌价暂时无法读取"
@@ -616,7 +619,9 @@ const FUND_TRADE_MARKS: Record<string, EtfTradeMark[]> = {
 function LinkedFundCharts({
   watch,
   etfPoints,
+  fullEtfPoints,
   fundPoints,
+  fullFundPoints,
   phase,
   fundPhase,
   reloadEtf,
@@ -626,7 +631,9 @@ function LinkedFundCharts({
 }: {
   watch: IndexWatch;
   etfPoints: IndexClosePoint[];
+  fullEtfPoints: readonly IndexClosePoint[];
   fundPoints: IndexClosePoint[];
+  fullFundPoints: readonly IndexClosePoint[];
   phase: Phase;
   fundPhase: Phase;
   reloadEtf: () => void;
@@ -646,6 +653,7 @@ function LinkedFundCharts({
         name={watch.chartEtf.name}
         code={watch.chartEtf.code}
         points={etfPoints}
+        fullPoints={fullEtfPoints}
         phase={phase}
         onRetry={reloadEtf}
         span={span}
@@ -676,6 +684,7 @@ function LinkedFundCharts({
         name={watch.chartFund.name}
         code={watch.chartFund.code}
         points={fundPoints}
+        fullPoints={fullFundPoints}
         phase={fundPhase}
         loadingLabel="正在读取净值…"
         errorLabel="净值数据暂时无法读取"

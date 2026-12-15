@@ -229,6 +229,8 @@ export function buildChartGeom(
     saluteSells?: ReadonlyArray<{ price: number; date: string; portion?: number }> | null;
     /** 纵轴和落点用的价格。缺省时与成交价相同。 */
     salutePlotPrice?: number | null;
+    /** 已在全历史序列上确定落点的买卖点映射；传入后只按当前窗口裁剪，不向窗口边缘二次吸附。 */
+    placedMarks?: ReadonlyMap<string, EtfTradeMark>;
   }
 ): ChartGeom {
   const empty: ChartGeom = {
@@ -318,7 +320,7 @@ export function buildChartGeom(
   const baseY = (top + innerH).toFixed(2);
   const area = `${line.trim()} L${(xs[xs.length - 1] ?? left).toFixed(2)} ${baseY} L${(xs[0] ?? left).toFixed(2)} ${baseY} Z`;
 
-  const placed = snapTradeMarksToSeries(rows, marks);
+  const placed = options.placedMarks ?? snapTradeMarksToSeries(rows, marks);
   const places: GeomMark[] = [];
   placed.forEach((mark, date) => {
     const index = indexByDate.get(date);
