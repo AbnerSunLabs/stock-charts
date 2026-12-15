@@ -49,12 +49,13 @@ describe('中证A500', () => {
     ]);
   });
 
-  it('场外四笔都是买入，净值与发车记录一致', () => {
+  it('场外五笔都是买入，净值与发车记录一致', () => {
     expect(A500_LINK_TRADES).toEqual([
       { tradeDate: '2026-07-29', price: 1.1920, side: 'buy' },
       { tradeDate: '2026-09-28', price: 1.1380, side: 'buy' },
       { tradeDate: '2026-10-22', price: 1.0505, side: 'buy' },
       { tradeDate: '2026-11-16', price: 1.0241, side: 'buy' },
+      { tradeDate: '2026-12-14', price: 1.0349, side: 'buy' },
     ]);
   });
 });
