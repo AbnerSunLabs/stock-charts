@@ -12,6 +12,8 @@ test.describe('指数点位跟踪 · 关联标的布局', () => {
     // 名称互为子串，改用代码断言各自在列
     await expect(row.getByText('512980')).toBeVisible();
     await expect(row.getByText('004752')).toBeVisible();
+    await expect(row.getByText('成立于 2017/12/27')).toBeVisible();
+    await expect(row.getByText('成立于 2018/01/02')).toBeVisible();
     const fund = row.getByRole('link', { name: '广发中证传媒ETF联接A' });
     await expect(fund).toBeVisible();
     await expect(fund).toHaveAttribute('href', 'https://qieman.com/longwin/funds/004752?prodCode=LONG_WIN');
@@ -51,10 +53,19 @@ test.describe('指数点位跟踪 · 关联标的布局', () => {
     await expect(row.locator(':scope > article')).toHaveCount(2);
     await expect(row.getByText('512880')).toBeVisible();
     await expect(row.getByText('502010')).toBeVisible();
+    await expect(row.getByText('成立于 2016/07/26')).toBeVisible();
+    await expect(row.getByText('成立于 2015/07/08')).toBeVisible();
     const fund = row.getByRole('link', { name: '易方达中证全指证券公司指数(LOF)A' });
     await expect(fund).toBeVisible();
     await expect(fund).toHaveAttribute('href', 'https://qieman.com/longwin/funds/502010?prodCode=LONG_WIN');
     expect(await countGridTracks(page, row)).toBe(2);
+
+    // 即使左右基金名称长短悬殊（证券ETF vs 易方达…LOF），两张折线顶边在双列窄窗口下仍严格水平对齐
+    await page.setViewportSize({ width: 820, height: 900 });
+    const [leftChartTop, rightChartTop] = await row
+      .locator('.chart-host')
+      .evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().top)));
+    expect(leftChartTop).toBe(rightChartTop);
   });
 
   test('中证500：未配置关联标的时不渲染该区块', async ({ page }) => {

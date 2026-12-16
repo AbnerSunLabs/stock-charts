@@ -15,6 +15,7 @@ import {
   quoteHref,
   quoteSource,
   resolveWatchedIndex,
+  type IndexChartEtf,
   type IndexLevelMark,
   type IndexQuote,
   type IndexWatch,
@@ -612,6 +613,30 @@ const FUND_TRADE_MARKS: Record<string, EtfTradeMark[]> = {
   "162412": MEDICAL_LINK_TRADES,
 };
 
+/** 关联基金标题区：名称（场外链到且慢）、代码，以及下一行的基金成立日期。 */
+function LinkedFundHead({ fund }: { fund: IndexChartEtf }) {
+  return (
+    <div className="fund-head">
+      <h3 className="fund-title">
+        {fund.href ? (
+          <a href={fund.href} target="_blank" rel="noreferrer">
+            {fund.name}
+          </a>
+        ) : (
+          fund.name
+        )}{" "}
+        <span className="code">{fund.code}</span>
+      </h3>
+      <p className="fund-established">
+        成立于{" "}
+        <time dateTime={fund.establishedAt}>
+          {fund.establishedAt.replaceAll("-", "/")}
+        </time>
+      </p>
+    </div>
+  );
+}
+
 /**
  * 关联标的折线。场内 ETF 始终占半行，和已有场内图同宽。
  * 只有场外、没有场内时才整行。
@@ -642,11 +667,8 @@ function LinkedFundCharts({
   etfMarks: EtfTradeMark[];
 }) {
   const etf = watch.chartEtf ? (
-    <article className="fund-panel" key={watch.chartEtf.code}>
-      <h3 className="fund-title">
-        {watch.chartEtf.name}{" "}
-        <span className="code">{watch.chartEtf.code}</span>
-      </h3>
+    <article className="fund-panel linked-fund-panel" key={watch.chartEtf.code}>
+      <LinkedFundHead fund={watch.chartEtf} />
       <IndexLevelChart
         bare
         presliced
@@ -667,17 +689,8 @@ function LinkedFundCharts({
     </article>
   ) : null;
   const fund = watch.chartFund ? (
-    <article className="fund-panel" key={watch.chartFund.code}>
-      <h3 className="fund-title">
-        {watch.chartFund.href ? (
-          <a href={watch.chartFund.href} target="_blank" rel="noreferrer">
-            {watch.chartFund.name}
-          </a>
-        ) : (
-          watch.chartFund.name
-        )}
-        <span className="code">{watch.chartFund.code}</span>
-      </h3>
+    <article className="fund-panel linked-fund-panel" key={watch.chartFund.code}>
+      <LinkedFundHead fund={watch.chartFund} />
       <IndexLevelChart
         bare
         presliced

@@ -5,13 +5,21 @@ import { IndexLevelTracker } from '@/components/index-levels/index-level-tracker
 import { attachIndexPe } from '@/lib/index-levels/pe-series';
 import { fetchIndexCloseSeries } from '@/lib/supabase/index-daily-repository';
 
+let mockQuery = 'index=000905.SH';
+
 jest.mock('next/navigation', () => ({
   usePathname: () => '/view/index-levels',
   useRouter: () => ({ replace: jest.fn() }),
-  useSearchParams: () => new URLSearchParams('index=000905.SH'),
+  useSearchParams: () => new URLSearchParams(mockQuery),
 }));
 jest.mock('@/lib/supabase/client', () => ({ createBrowserSupabaseClient: () => ({}) }));
 jest.mock('@/lib/supabase/index-daily-repository', () => ({ fetchIndexCloseSeries: jest.fn() }));
+jest.mock('@/lib/supabase/etf-daily-repository', () => ({
+  fetchEtfCloseSeries: jest.fn(() => Promise.resolve([])),
+}));
+jest.mock('@/lib/index-levels/fund-nav-loader', () => ({
+  loadChartFundNav: jest.fn(() => Promise.resolve([])),
+}));
 jest.mock('@/lib/index-levels/pe-series', () => ({
   ...jest.requireActual('@/lib/index-levels/pe-series'),
   attachIndexPe: jest.fn(),
@@ -24,6 +32,11 @@ jest.mock('@/hooks/use-etf-journal-marks', () => ({
   useEtfJournalMarks: () => ({ status: 'signed-out' }),
 }));
 jest.mock('@/components/index-levels/index-level-chart', () => ({
+  CLOSE_SPANS: [
+    { id: 'all', label: '有记录以来' },
+    { id: '10', label: '近 10 年' },
+    { id: '5', label: '近 5 年' },
+  ],
   // SpanTabs 与图表同模块导出（页面统一渲染时间范围分段），mock 需一并提供
   SpanTabs: () => null,
   IndexLevelChart: ({ code, phase, points, onRetry }: {
@@ -56,6 +69,7 @@ describe('指数折线加载时序', () => {
   });
 
   beforeEach(() => {
+    mockQuery = 'index=000905.SH';
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
@@ -111,5 +125,29 @@ describe('指数折线加载时序', () => {
     });
 
     expect(chart()?.dataset.phase).toBe('error');
+  });
+
+  it('关联场内 ETF 与场外基金在标题下方渲染各自的成立日期', async () => {
+    mockQuery = 'index=000510.SH';
+    mockAttachIndexPe.mockResolvedValue(
+      closes.map((point, index) => ({ ...point, peTtm: 14 + index }))
+    );
+
+    await act(async () => {
+      root.render(createElement(IndexLevelTracker));
+      await Promise.resolve();
+    });
+
+    const items = Array.from(
+      container.querySelectorAll<HTMLElement>('.linked-fund-panel .fund-established')
+    ).map(node => ({
+      text: node.textContent?.trim(),
+      datetime: node.querySelector('time')?.getAttribute('datetime'),
+    }));
+
+    expect(items).toEqual([
+      { text: '成立于 2024/09/25', datetime: '2024-09-25' },
+      { text: '成立于 2024/11/05', datetime: '2024-11-05' },
+    ]);
   });
 });
