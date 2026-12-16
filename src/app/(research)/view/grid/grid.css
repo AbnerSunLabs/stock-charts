@@ -134,38 +134,142 @@
   box-shadow: none;
 }
 
-.grid-shell .grid-summary-bar {
+/* 吸顶哨兵：1px 高度配合 -1px 负外边距保持零布局占位，确保首屏顶端有正交叉面积 */
+.grid-shell .grid-summary-sentinel {
+  height: 1px;
+  margin-bottom: -1px;
+  pointer-events: none;
+}
+
+.grid-shell .grid-summary-sticky-wrap {
   position: sticky;
   top: 0;
   z-index: 20;
+  margin-bottom: 1.25rem;
+}
+
+/* 吸顶柔化雾幕：常态透明，滑动吸顶后渐现——上沿实白遮蔽滚动区 16px 顶距防文字外露，中段留透交给毛玻璃雾化，下沿宽幅羽化消解硬切边 */
+.grid-shell .grid-summary-sticky-wrap::before {
+  content: '';
+  position: absolute;
+  inset: -18px -24px -36px -24px;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    180deg,
+    var(--page-bg) 0px,
+    var(--page-bg) 18px,
+    color-mix(in srgb, var(--page-bg) 38%, transparent) 32px,
+    color-mix(in srgb, var(--page-bg) 28%, transparent) calc(100% - 42px),
+    color-mix(in srgb, var(--page-bg) 84%, transparent) calc(100% - 32px),
+    color-mix(in srgb, var(--page-bg) 48%, transparent) calc(100% - 16px),
+    transparent 100%
+  );
+  transition: opacity var(--motion-duration-exit-medium) var(--motion-ease-out);
+}
+
+.grid-shell .grid-summary-bar {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  margin-bottom: 1.25rem;
   padding: 0.875rem 1.25rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-compact);
   background: color-mix(in srgb, var(--card) 92%, transparent);
+  -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   box-shadow: var(--ds-shadow-sm);
-  /* 脏态换肤（边框/底色）small 档过渡；dirty 渐变底无法插值，允许瞬切 */
+  /* 退场走 exit-medium（快于进场），仅过渡 transform 与颜色属性，零布局抖动 */
   transition:
-    border-color var(--motion-duration-small) var(--motion-ease-out),
-    background-color var(--motion-duration-small) var(--motion-ease-out);
+    transform var(--motion-duration-exit-medium) var(--motion-ease-out),
+    border-color var(--motion-duration-exit-medium) var(--motion-ease-out),
+    background-color var(--motion-duration-exit-medium) var(--motion-ease-out);
+}
+
+/* 吸顶漫射柔影独立叠层：仅通过 opacity 渐显/渐隐，避免对 box-shadow 插值重绘 */
+.grid-shell .grid-summary-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow:
+    0 16px 38px -14px color-mix(in srgb, var(--accent) 11%, transparent),
+    0 8px 22px -10px color-mix(in srgb, var(--foreground) 8%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--card) 85%, transparent);
+  transition: opacity var(--motion-duration-exit-medium) var(--motion-ease-out);
+}
+
+@media (min-width: 721px) {
+  .grid-shell .grid-summary-sticky-wrap.is-stuck::before {
+    opacity: 1;
+    transition-duration: var(--motion-duration-medium);
+  }
+
+  .grid-shell .grid-summary-sticky-wrap.is-stuck .grid-summary-bar {
+    transform: translateY(2px);
+    border-radius: 16px;
+    border-color: color-mix(in srgb, var(--accent) 8%, var(--card));
+    /* 全白底页面下用淡雾靛灰半透底替代纯白，靠温润色阶与毛玻璃而非硬灰框线托出层次 */
+    background-color: color-mix(
+      in srgb,
+      color-mix(in srgb, var(--hover-bg) 54%, var(--surface-subtle)) 84%,
+      transparent
+    );
+    -webkit-backdrop-filter: saturate(145%) blur(18px);
+    backdrop-filter: saturate(145%) blur(18px);
+    transition-duration: var(--motion-duration-medium);
+  }
+
+  .grid-shell .grid-summary-sticky-wrap.is-stuck .grid-summary-bar::after {
+    opacity: 1;
+    transition-duration: var(--motion-duration-medium);
+  }
+
+  .grid-shell .grid-summary-sticky-wrap.is-stuck .grid-summary-bar--dirty {
+    border-color: color-mix(in srgb, var(--accent-warm) 22%, transparent);
+    background-color: color-mix(
+      in srgb,
+      color-mix(in srgb, var(--accent-warm) 9%, var(--surface-subtle)) 86%,
+      transparent
+    );
+  }
+
+  .grid-shell
+    .grid-summary-sticky-wrap.is-stuck
+    .grid-summary-bar__identity {
+    border-bottom-color: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+
+  .grid-shell
+    .grid-summary-sticky-wrap.is-stuck
+    .grid-summary-bar--dirty
+    .grid-summary-bar__identity {
+    border-bottom-color: color-mix(
+      in srgb,
+      var(--accent-warm) 15%,
+      transparent
+    );
+  }
 }
 
 @media (max-width: 720px) {
-  .grid-shell .grid-summary-bar {
+  .grid-shell .grid-summary-sticky-wrap {
     position: static;
+  }
+
+  .grid-shell .grid-summary-sticky-wrap::before,
+  .grid-shell .grid-summary-bar::after {
+    display: none;
   }
 }
 
 .grid-shell .grid-summary-bar--dirty {
   border-color: color-mix(in srgb, var(--accent-warm) 45%, var(--border));
-}
-
-.grid-shell .grid-summary-bar--dirty::before {
-  opacity: 1;
 }
 
 .grid-shell .grid-summary-bar__identity {
@@ -641,6 +745,41 @@
 
 .grid-shell .grid-summary-bar__actions .ant-btn {
   min-height: 36px;
+}
+
+@media (min-width: 721px) {
+  .grid-shell
+    .grid-summary-sticky-wrap.is-stuck
+    .grid-summary-bar__actions
+    .ant-btn-default {
+    border-radius: 10px;
+    border-color: color-mix(in srgb, var(--foreground) 7%, transparent);
+    background-color: color-mix(in srgb, var(--card) 88%, transparent);
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--foreground) 4%, transparent);
+  }
+
+  .grid-shell
+    .grid-summary-sticky-wrap.is-stuck
+    .grid-summary-bar__actions
+    .ant-btn-default:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+    background-color: var(--card);
+    color: var(--accent);
+  }
+
+  .grid-shell
+    .grid-summary-sticky-wrap.is-stuck
+    .grid-save-island {
+    border-radius: 10px;
+  }
+
+  .grid-shell
+    .grid-summary-sticky-wrap.is-stuck
+    .grid-save-island--saved {
+    background-color: color-mix(in srgb, var(--accent) 9%, transparent);
+    border-color: transparent;
+    color: color-mix(in srgb, var(--accent) 78%, var(--muted-foreground));
+  }
 }
 
 .grid-shell .grid-summary-bar__reason {

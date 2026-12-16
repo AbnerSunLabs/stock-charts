@@ -18,6 +18,67 @@ test.describe('网格策略', () => {
     await expect(page.locator('#grid-primary-kpis')).toBeVisible();
   });
 
+  test('滑动计算器页面时参数摘要条切换吸顶柔化态，滚回顶部恢复常态', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openGridPage(page);
+
+    await page.getByRole('button', { name: '生成策略' }).click();
+    const stickyWrap = page.locator('.grid-summary-sticky-wrap');
+    const summaryBar = page.locator('.grid-summary-bar');
+    await expect(stickyWrap).toBeVisible({ timeout: 15_000 });
+
+    await page.evaluate(() => {
+      const scroller = document.querySelector('.research-content');
+      if (scroller) scroller.scrollTop = 0;
+    });
+    await expect(stickyWrap).toHaveAttribute('data-stuck', 'false');
+    await expect(summaryBar).toHaveCSS('border-radius', '8px');
+    await expect
+      .poll(() =>
+        stickyWrap.evaluate(
+          el => window.getComputedStyle(el, '::before').opacity
+        )
+      )
+      .toBe('0');
+
+    await page.evaluate(() => {
+      const scroller = document.querySelector('.research-content');
+      if (scroller) scroller.scrollTop = 640;
+    });
+    await expect(stickyWrap).toHaveAttribute('data-stuck', 'true');
+    await expect(summaryBar).toHaveCSS('border-radius', '16px');
+    await expect
+      .poll(() =>
+        stickyWrap.evaluate(
+          el => window.getComputedStyle(el, '::before').opacity
+        )
+      )
+      .toBe('1');
+    await expect
+      .poll(() =>
+        summaryBar.evaluate(
+          el => window.getComputedStyle(el, '::after').opacity
+        )
+      )
+      .toBe('1');
+
+    await page.evaluate(() => {
+      const scroller = document.querySelector('.research-content');
+      if (scroller) scroller.scrollTop = 0;
+    });
+    await expect(stickyWrap).toHaveAttribute('data-stuck', 'false');
+    await expect(summaryBar).toHaveCSS('border-radius', '8px');
+    await expect
+      .poll(() =>
+        stickyWrap.evaluate(
+          el => window.getComputedStyle(el, '::before').opacity
+        )
+      )
+      .toBe('0');
+  });
+
   test('结果态可打开参数抽屉并重新生成', async ({ page }) => {
     await openGridPage(page);
     await page.getByRole('button', { name: '生成策略' }).click();

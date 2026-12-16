@@ -1,6 +1,7 @@
 'use client';
 
 import { GridSaveStatusIsland } from '@/components/grid/grid-save-status-island';
+import { useStickySentinel } from '@/hooks/use-sticky-sentinel';
 import { formatGridAmount } from '@/lib/grid/format-grid-amount';
 import { Button } from 'antd';
 
@@ -41,13 +42,24 @@ export function GridParamsSummaryBar({
   onSave,
 }: GridParamsSummaryBarProps) {
   const editLabel = draftDirty ? '去重新生成' : '修改参数';
+  const [sentinelRef, isStuck] = useStickySentinel();
 
   return (
-    <div
-      className={`grid-summary-bar${
-        draftDirty ? ' grid-summary-bar--dirty' : ''
-      }`}
-    >
+    <>
+      <div
+        ref={sentinelRef}
+        className="grid-summary-sentinel"
+        aria-hidden="true"
+      />
+      <div
+        className={`grid-summary-sticky-wrap${isStuck ? ' is-stuck' : ''}`}
+        data-stuck={isStuck ? 'true' : 'false'}
+      >
+        <div
+          className={`grid-summary-bar${
+            draftDirty ? ' grid-summary-bar--dirty' : ''
+          }`}
+        >
       <div className="grid-summary-bar__identity">
         {strategyName ? (
           <div className="grid-summary-bar__strategy">
@@ -118,6 +130,8 @@ export function GridParamsSummaryBar({
           </Button>
         </div>
       </div>
-    </div>
+        </div>
+      </div>
+    </>
   );
 }
