@@ -8,6 +8,7 @@ import {
   defaultLevelId,
   hasPeLine,
   latestClose,
+  missingLevelEssayNote,
   quotesForLevel,
   sliceSpan,
 } from '@/lib/index-levels/tracker-logic';
@@ -85,6 +86,9 @@ describe('index-levels tracker-logic', () => {
       { postId: 1, date: '2025-01-01', level: '1403 压力位', text: '注意风险' },
     ];
     expect(quotesForLevel(quotes, levels[1], levels)).toHaveLength(1);
+    expect(missingLevelEssayNote(true, 0)).toBe('该点位暂无关联原文');
+    expect(missingLevelEssayNote(true, 1)).toBeNull();
+    expect(missingLevelEssayNote(false, 0)).toBeNull();
 
     const series = [
       { tradeDate: '2018-01-01', close: 900 },

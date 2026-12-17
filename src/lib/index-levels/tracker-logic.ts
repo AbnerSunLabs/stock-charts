@@ -60,6 +60,17 @@ export function quoteMentions(
   });
 }
 
+export const MISSING_LEVEL_ESSAY_NOTE = '该点位暂无关联原文';
+
+/** 选中了点位但对不上原文时，贴文槽给一句就地说明；没选中不显示。 */
+export function missingLevelEssayNote(
+  selected: boolean,
+  quoteCount: number
+): string | null {
+  if (!selected || quoteCount > 0) return null;
+  return MISSING_LEVEL_ESSAY_NOTE;
+}
+
 /** 原文属于哪一档：点位数字对上，差 10 点以内的近邻（如 1403 → 1400）也算。 */
 export function quotesForLevel(
   quotes: IndexQuote[],

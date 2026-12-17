@@ -99,4 +99,29 @@ describe('useGridLatestCloses 刷新信号', () => {
     expect(latest.get('512980')?.close).toBe(0.935);
     expect(mockFetchLatestEtfCloses).toHaveBeenCalledTimes(3);
   });
+
+  it('enabled 为 false 时不请求，重新允许后再拉', async () => {
+    mockFetchLatestEtfCloses.mockResolvedValue(
+      new Map<string, EtfLatestClose>([
+        ['512980', { etfCode: '512980', close: 1, tradeDate: '2026-12-01' }],
+      ])
+    );
+
+    function Harness({ enabled }: { enabled: boolean }) {
+      useGridLatestCloses(['512980.SH'], 'same', enabled);
+      return null;
+    }
+
+    await act(async () => {
+      root.render(createElement(Harness, { enabled: false }));
+      await flushMicrotasks();
+    });
+    expect(mockFetchLatestEtfCloses).not.toHaveBeenCalled();
+
+    await act(async () => {
+      root.render(createElement(Harness, { enabled: true }));
+      await flushMicrotasks();
+    });
+    expect(mockFetchLatestEtfCloses).toHaveBeenCalledTimes(1);
+  });
 });
