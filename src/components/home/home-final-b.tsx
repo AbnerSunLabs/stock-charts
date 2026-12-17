@@ -112,7 +112,7 @@ function ToolsPanel() {
     <Link className="feature-panel feature-tools motion-enter--card" href={RESEARCH_ENTRY_HREF}>
       <div className="panel-kicker"><strong>手里的仓</strong></div>
       <div className="paper-space"><MiniCharts /></div>
-      <div className="panel-footer"><div className="panel-copy"><h2>投研工具</h2><p>资产旭日图 · 网格交易策略 · 点位跟踪</p></div><span className="panel-button">挑一件工具<span className="panel-button-icon" aria-hidden="true"><Arrow /></span></span></div>
+      <div className="panel-footer"><div className="panel-copy"><h2>投研工具</h2><p>资产旭日图 · 网格交易策略 · 点位跟踪 · 术语扫盲</p></div><span className="panel-button">挑一件工具<span className="panel-button-icon" aria-hidden="true"><Arrow /></span></span></div>
     </Link>
   );
 }

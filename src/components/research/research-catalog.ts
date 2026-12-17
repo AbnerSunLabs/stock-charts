@@ -5,11 +5,11 @@ export interface ResearchTool {
   category: string;
   description: string;
   detail: string;
-  chart: 'sunburst' | 'grid' | 'levels';
+  chart: 'sunburst' | 'grid' | 'levels' | 'glossary';
   alt: string;
 }
 
-/** 现有三件投研工具，顺序即侧栏顺序。 */
+/** 现有四项投研工具，顺序即侧栏顺序。 */
 export const RESEARCH_TOOLS: readonly ResearchTool[] = [
   {
     href: '/view/sunburst',
@@ -37,6 +37,15 @@ export const RESEARCH_TOOLS: readonly ResearchTool[] = [
     detail: '收盘对照 · 市盈率分位',
     chart: 'levels',
     alt: '指数走势与买入、卖出点位',
+  },
+  {
+    href: '/view/glossary',
+    label: '术语扫盲',
+    category: '认指标',
+    description: '把容易引发情绪误判的专业词拆成直觉与实盘用法。',
+    detail: '环比二阶导 · 四象限打分',
+    chart: 'glossary',
+    alt: '投研术语图解与曲率分叉示意',
   },
 ];
 

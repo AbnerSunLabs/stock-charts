@@ -5,6 +5,7 @@ import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   PieChartOutlined,
+  ReadOutlined,
   TableOutlined,
 } from '@ant-design/icons';
 import { Tooltip } from 'antd';
@@ -39,6 +40,7 @@ const TOOL_ICONS: Record<string, ReactNode> = {
   '/view/sunburst': <PieChartOutlined />,
   '/view/grid': <TableOutlined />,
   '/view/index-levels': <LineChartOutlined />,
+  '/view/glossary': <ReadOutlined />,
 };
 
 interface RailItem {

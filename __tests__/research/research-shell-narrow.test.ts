@@ -184,7 +184,8 @@ describe('投研外壳的侧栏', () => {
     // 在关闭按钮上往前走一步不该被拦：顺其自然，下一步就是侧栏里的「家禾首页」
     expect(await press('Tab')).toBe(false);
 
-    const last = links()[2];
+    const allLinks = links();
+    const last = allLinks[allLinks.length - 1];
     await act(async () => {
       last.focus();
     });
@@ -218,7 +219,8 @@ describe('投研外壳的侧栏', () => {
       contentControl()?.focus();
     });
     expect(await press('Tab', true)).toBe(true);
-    expect(document.activeElement).toBe(links()[2]);
+    const allLinks = links();
+    expect(document.activeElement).toBe(allLinks[allLinks.length - 1]);
   });
 
   it('侧栏开着时页面又弹出一个挂在页面主体下的窗口（比如登录窗）：键盘归它，侧栏不抢 Tab 和 Esc', async () => {
@@ -439,13 +441,14 @@ describe('投研外壳的侧栏', () => {
     expect(document.activeElement).toBe(link);
   });
 
-  it('窄屏收起后菜单只剩图标，但三个入口都还在、各自带着给读屏用的名称', async () => {
+  it('窄屏收起后菜单只剩图标，但四个入口都还在、各自带着给读屏用的名称', async () => {
     await mount(true);
 
     expect(links().map((link) => link.getAttribute('href'))).toEqual([
       '/view/sunburst',
       '/view/grid',
       '/view/index-levels',
+      '/view/glossary',
     ]);
     links().forEach((link) => expect(link.getAttribute('aria-label')).not.toBeNull());
     expect(container.querySelector('a[aria-label="点位跟踪"]')?.getAttribute('aria-current')).toBe('page');
