@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { App } from 'antd';
 import { LoginModal } from '@/components/auth/login-modal';
-import { ChangliuMark } from '@/components/brand/changliu-mark';
+import { SiteTitle } from '@/components/brand/site-title';
 import { RESEARCH_ENTRY_HREF } from '@/components/research/research-catalog';
 import { checkFamilyAccess, signOut } from '@/lib/supabase/auth';
 
@@ -179,9 +179,8 @@ export function HomeFinalB() {
       <div className={documentHidden ? 'backdrop is-paused' : 'backdrop'} aria-hidden="true"><div className="backdrop-glow backdrop-warm" /><div className="backdrop-glow backdrop-cool" /><div className="backdrop-glow backdrop-lilac" /></div>
       <header className="site-header">
         <div className="container header-inner">
-          <a className="brand" href="/" aria-label="长流首页">
-            <ChangliuMark />
-            <span className="brand-name">长流</span><span className="brand-note">细水，才能长流</span>
+          <a className="brand" href="/" aria-label="家禾首页">
+            <SiteTitle />
           </a>
         </div>
       </header>

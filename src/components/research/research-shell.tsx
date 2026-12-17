@@ -20,7 +20,7 @@ import {
   type RefObject,
 } from 'react';
 
-import { ChangliuMark } from '@/components/brand/changliu-mark';
+import { SiteTitle } from '@/components/brand/site-title';
 import {
   RESEARCH_TOOLS,
   resolveResearchMenuKey,
@@ -131,10 +131,9 @@ function ResearchRail({
           <MenuFoldOutlined />
         </button>
       ) : null}
-      <Tooltip title={iconOnly ? '长流 · 返回首页' : null} placement="right">
-        <Link className="research-rail-home" href="/" aria-label="长流首页">
-          <ChangliuMark />
-          <span className="research-brand-name">长流</span>
+      <Tooltip title={iconOnly ? '家禾 · 返回首页' : null} placement="right">
+        <Link className="research-rail-home" href="/" aria-label="家禾首页">
+          <SiteTitle />
         </Link>
       </Tooltip>
       <nav aria-label="投研工具">

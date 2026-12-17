@@ -90,7 +90,7 @@ export function compareMentalAccountPace(
   const depositPct = Number((deposit * 100).toFixed(2));
   const timePct = Number((time * 100).toFixed(2));
 
-  // 状态说明：存款进度与时间进度的对比结论；文案对齐「长流」平实克制的语气
+  // 状态说明：存款进度与时间进度的对比结论；文案对齐「家禾」平实克制的语气
   if (depositPct === timePct) {
     return { status: 'on_track', message: '与计划同步', timePercent: time };
   }

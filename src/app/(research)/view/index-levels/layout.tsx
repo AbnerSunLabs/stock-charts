@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import './index-levels.css';
 
 export const metadata: Metadata = {
-  title: '点位跟踪 | 投资图表',
+  title: '点位跟踪',
   description: '用官方收盘对照跟踪指数的判断点位',
 };
 

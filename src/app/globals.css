@@ -338,6 +338,23 @@ body::after {
   transition: background-color var(--motion-duration-micro) var(--motion-ease-out);
 }
 
+/* 字体只含「家禾」两个字，「禾」字首撇的暖金色随字形一起缩放。 */
+@font-face {
+  font-family: Jiahe;
+  src: url('/jiahe.woff') format('woff');
+  font-weight: 700;
+  font-display: swap;
+}
+
+.site-title {
+  font-family: Jiahe, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  margin-inline-end: -0.1em;
+  white-space: nowrap;
+}
+
 /* 家庭财务单行居中顶栏与子导航（与页面内容共享最大宽度，消除双行错位与手机端双重边距） */
 .family-shell-frame {
   max-width: min(var(--page-max), 1440px);
@@ -364,22 +381,14 @@ body::after {
 .family-shell-brand {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  min-height: 32px;
   padding: 4px 8px 4px 4px;
   border-radius: 8px;
-  color: var(--text-primary);
-  font-size: 14px;
-  font-weight: 600;
+  color: #1f2140;
+  font-size: 20px;
   text-decoration: none;
   transition: background-color var(--motion-duration-micro) var(--motion-ease-out),
     color var(--motion-duration-micro) var(--motion-ease-out);
-}
-
-.family-shell-brand svg {
-  display: block;
-  flex: none;
-  width: 24px;
-  height: 24px;
 }
 
 .family-shell-brand:hover {

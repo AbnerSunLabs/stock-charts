@@ -58,31 +58,29 @@
     padding var(--motion-duration-medium) var(--motion-ease-standard);
 }
 
-/* 收起态：gap 归零即可。图标靠对称 padding（9+18+9=36）保持水平坐标
-   与展开态完全一致，宽度恒为 100% 随容器渐变，无跳位 */
-.research-rail.is-collapsed .research-rail-home,
+/* 收起后菜单图标仍由两侧等宽的留白居中。 */
 .research-rail.is-collapsed .research-rail-item {
   gap: 0;
 }
 
 .research-rail-home {
   height: var(--research-bar);
-  gap: 9px;
   margin-bottom: 8px;
   color: #1f2140;
-  font-weight: 600;
 }
 
-/* 收起态品牌印记（26px）在 36px 内容宽里居中：展开/收起仅 4px 平滑滑移 */
+.research-rail-home .site-title {
+  font-size: 22px;
+  transition: font-size var(--motion-duration-medium) var(--motion-ease-standard);
+}
+
+/* 侧栏收起后仍能读全站名，保留原来的首页点击区域。 */
 .research-rail.is-collapsed .research-rail-home {
-  padding: 0 5px;
+  padding: 0 1px;
 }
 
-.research-rail-home svg {
-  display: block;
-  flex: none;
-  width: 26px;
-  height: 26px;
+.research-rail.is-collapsed .site-title {
+  font-size: 16px;
 }
 
 .research-rail-icon {
@@ -96,19 +94,6 @@
 .research-rail-label {
   font-size: 14px;
   line-height: 1;
-}
-
-.research-brand-name {
-  color: #1f2140;
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 1;
-}
-
-/* 文字展开/收起：opacity + max-width 过渡替代 display:none，消除首帧剪裁。
-   展开方向延迟约 1/3 容器时长（80ms）再淡入，等侧栏基本到位后文字浮现 */
-.research-rail-label,
-.research-brand-name {
   max-width: 160px;
   overflow: hidden;
   transition:
@@ -118,8 +103,7 @@
 }
 
 /* 收起方向：文字立即淡出且更快（退场短于进场），随后随容器收窄，不瞬灭 */
-.research-rail.is-collapsed .research-rail-label,
-.research-rail.is-collapsed .research-brand-name {
+.research-rail.is-collapsed .research-rail-label {
   max-width: 0;
   opacity: 0;
   transition:
@@ -133,7 +117,7 @@
   color: var(--text-primary);
 }
 
-/* 「长流」首页链接：补克制的悬停反馈（同列表菜单项同语言），仅保留品牌墨色 */
+/* 「家禾」首页链接：补克制的悬停反馈（同列表菜单项同语言），仅保留品牌墨色 */
 .research-rail-home:hover {
   color: #1f2140;
 }
@@ -394,18 +378,11 @@
       visibility 0s;
   }
 
-  .research-rail .research-rail-home,
   .research-rail .research-rail-item {
     gap: 10px;
   }
 
-  .research-rail .research-rail-home {
-    gap: 9px;
-    padding: 0 9px;
-  }
-
-  .research-rail .research-rail-label,
-  .research-rail .research-brand-name {
+  .research-rail .research-rail-label {
     max-width: 160px;
     opacity: 1;
   }
