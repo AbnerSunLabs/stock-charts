@@ -119,6 +119,9 @@ describe('投研外壳的侧栏', () => {
     await click(toggle());
 
     expect(rail()?.className).toBe('research-rail is-collapsed');
+    const home = rail()?.querySelector('a[href="/"]');
+    expect(home?.textContent).toBe('家禾');
+    expect(home?.getAttribute('aria-label')).toBe('家禾首页');
     expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
     expect(toggle()?.getAttribute('aria-label')).toBe('展开菜单');
 
@@ -168,7 +171,7 @@ describe('投研外壳的侧栏', () => {
     // 被盖住的内容整块 inert，是浏览器在挡；这里核对侧栏自己的首尾循环
     expect(stage()?.hasAttribute('inert')).toBe(true);
 
-    // 在关闭按钮上往前走一步不该被拦：顺其自然，下一步就是侧栏里的「长流首页」
+    // 在关闭按钮上往前走一步不该被拦：顺其自然，下一步就是侧栏里的「家禾首页」
     expect(await press('Tab')).toBe(false);
 
     const last = links()[2];

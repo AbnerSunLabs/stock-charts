@@ -4,14 +4,14 @@ export const metadata: Metadata = {
   title: '仓位分布（旭日图）',
   description: '投资仓位分布旭日图，按持仓占比与结构可视化展示。',
   openGraph: {
-    title: '仓位分布（旭日图） | 仓位视图',
+    title: '仓位分布（旭日图） | 家禾',
     description: '投资仓位分布旭日图，按持仓占比与结构可视化展示。',
     type: 'website',
     locale: 'zh_CN',
   },
   twitter: {
     card: 'summary_large_image',
-    title: '仓位分布（旭日图） | 仓位视图',
+    title: '仓位分布（旭日图） | 家禾',
     description: '投资仓位分布旭日图，按持仓占比与结构可视化展示。',
   },
 };

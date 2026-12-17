@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { ChangliuMark } from '@/components/brand/changliu-mark';
+import { SiteTitle } from '@/components/brand/site-title';
 
 const FAMILY_SUBNAV_ITEMS: ReadonlyArray<{ href: string; label: string }> = [
   { href: '/view/family', label: '财务总览' },
@@ -29,9 +29,8 @@ export function FamilyShellTopbar({
     <div className="family-shell-frame">
       <header className="family-shell-topbar">
         <div className="family-shell-topbar__left">
-          <Link href="/" className="family-shell-brand" aria-label="长流，返回首页">
-            <ChangliuMark />
-            <span>长流</span>
+          <Link href="/" className="family-shell-brand" aria-label="家禾，返回首页">
+            <SiteTitle />
           </Link>
           <span className="family-shell-sep" aria-hidden="true">
             /
