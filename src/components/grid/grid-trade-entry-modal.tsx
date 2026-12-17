@@ -75,6 +75,43 @@ function getQtyConstraintHint(defaults: GridTradeEntryDefaults): string | null {
   return null;
 }
 
+const PRICE_RULES = [
+  { required: true, message: '请输入成交价' },
+  {
+    validator: async (_: unknown, value: unknown) => {
+      if (value == null) return;
+      if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+        throw new Error('成交价须大于 0');
+      }
+    },
+  },
+];
+
+function buildQtyRules(defaults: GridTradeEntryDefaults) {
+  const minQty = defaults.minQty ?? 1;
+  return [
+    { required: true, message: '请输入股数' },
+    {
+      validator: async (_: unknown, value: unknown) => {
+        if (value == null) return;
+        if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
+          throw new Error('股数须为正整数');
+        }
+        if (defaults.side === 'buy' && minQty > 1 && value < minQty) {
+          throw new Error(`受后续卖出记录约束，该笔买入股数不能少于 ${minQty}`);
+        }
+        if (
+          defaults.side === 'sell' &&
+          defaults.maxSellQty != null &&
+          value > defaults.maxSellQty
+        ) {
+          throw new Error(`卖出股数不能超过可卖上限 ${defaults.maxSellQty}`);
+        }
+      },
+    },
+  ];
+}
+
 /**
  * 记账表单字段与页脚。
  */
@@ -88,7 +125,6 @@ function TradeEntryFields({
   onSubmit,
 }: TradeEntryFieldsProps) {
   const isEdit = defaults.mode === 'edit';
-  const minQty = defaults.minQty ?? 1;
   const qtyHint = getQtyConstraintHint(defaults);
   const submitLabel = loading
     ? isEdit
@@ -111,25 +147,7 @@ function TradeEntryFields({
       }}
     >
       <div className="grid-trade-entry-modal__pair">
-        <Form.Item
-          name="price"
-          label="成交价"
-          rules={[
-            { required: true, message: '请输入成交价' },
-            {
-              validator: async (_, value: unknown) => {
-                if (value == null) return;
-                if (
-                  typeof value !== 'number' ||
-                  !Number.isFinite(value) ||
-                  value <= 0
-                ) {
-                  throw new Error('成交价须大于 0');
-                }
-              },
-            },
-          ]}
-        >
+        <Form.Item name="price" label="成交价" rules={PRICE_RULES}>
           <InputNumber
             controls={false}
             min={0.0001}
@@ -150,35 +168,7 @@ function TradeEntryFields({
               '股数'
             )
           }
-          rules={[
-            { required: true, message: '请输入股数' },
-            {
-              validator: async (_, value: unknown) => {
-                if (value == null) return;
-                if (
-                  typeof value !== 'number' ||
-                  !Number.isInteger(value) ||
-                  value < 1
-                ) {
-                  throw new Error('股数须为正整数');
-                }
-                if (defaults.side === 'buy' && minQty > 1 && value < minQty) {
-                  throw new Error(
-                    `受后续卖出记录约束，该笔买入股数不能少于 ${minQty}`
-                  );
-                }
-                if (
-                  defaults.side === 'sell' &&
-                  defaults.maxSellQty != null &&
-                  value > defaults.maxSellQty
-                ) {
-                  throw new Error(
-                    `卖出股数不能超过可卖上限 ${defaults.maxSellQty}`
-                  );
-                }
-              },
-            },
-          ]}
+          rules={buildQtyRules(defaults)}
         >
           <InputNumber
             controls={false}
