@@ -573,7 +573,8 @@ test.describe('投研外壳 · 窄屏侧栏', () => {
     // 被盖住的内容整块拿不到焦点
     await expect(page.locator('.research-stage')).toHaveAttribute('inert', '');
     // Tab 在侧栏里循环：从关闭按钮一路按到最后一项再往后，回到关闭按钮
-    for (let step = 0; step < 5; step += 1) await page.keyboard.press('Tab');
+    const railFocusables = await rail.locator('button, a[href]').count();
+    for (let step = 0; step < railFocusables; step += 1) await page.keyboard.press('Tab');
     await expect(page.locator('.research-rail-close')).toBeFocused();
     // 按关闭按钮收起，焦点回到折叠按钮
     await page.keyboard.press('Enter');
