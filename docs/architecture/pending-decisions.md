@@ -83,7 +83,7 @@
   4. `src/components/family/family-member-distribution-pie.tsx` 与 `src/lib/family-finance/member-distribution-pie.ts`
   5. `src/lib/index-levels/gauge.ts`
 - **现状与背景**：
-  - 前 3 个组件当前未挂载在任何路由页面中，但 `docs/motion-system.md:130` 明确备注「保留不删」，因此本次治理仅修复了 `index-strategy-cards.tsx` 的跨层 CSS 引用，未将其删除。
+  - 前 3 个组件当前未挂载在任何路由页面中，但 `docs/motion-system.md` 第 7 节 明确备注「保留不删」，因此本次治理仅修复了 `index-strategy-cards.tsx` 的跨层 CSS 引用，未将其删除。
   - `family-member-distribution-pie.tsx` 及对应纯函数目前仅被单元测试引用，家庭财务页面已改用桑基图与卡片展示。
   - `src/lib/index-levels/gauge.ts` 生产代码 0 引用，且其几何计算与 `index-level-gauge.tsx` 已不兼容。
 - **备选方案**：

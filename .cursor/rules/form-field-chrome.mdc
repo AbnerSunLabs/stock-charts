@@ -1,5 +1,5 @@
 ---
-description: 表单必填用 * 前缀；说明用问号 Tooltip（白底、最高层），禁止「可选/必选」文案
+description: 表单必填用 * 前缀并原位报错；说明用问号 Tooltip（悬停/聚焦/点击，一句话），必需信息就地说明；禁止「可选/必选」文案
 alwaysApply: true
 ---
 
@@ -20,9 +20,16 @@ alwaysApply: true
 <label>备注</label>
 ```
 
+- 提交时未填的必填项在字段原位报错，并滚动到第一个出错字段（`scrollToFirstError`）；分步流程中本步必填没填完时「下一步」不可用。
+
 ## 说明文案
 
-- 不把长说明写在输入框下方当常驻 help。
-- 用 `@ant-design/icons` 的 `QuestionCircleOutlined` 放在**该表单项标签旁**；`hover` 出 Tooltip。
-- Tooltip：白底、深色字；外观复用现有 `.grid-shell .ds-help-tooltip`（白底、边框、`--ds-shadow-lg`、12px 字）；`z-index` 用 `--z-tooltip`（高于 Modal / Drawer / 自建浮层）。
+依据 `docs/design/interaction-guidelines.md` 第二节「Tooltip 与就地说明」、第五节「表单」（对照 Apple HIG Offering help / Text fields / Writing）。
+
+- 默认用 `@ant-design/icons` 的 `QuestionCircleOutlined` 放在**该表单项标签旁**，悬停、键盘聚焦、点击都能打开 Tooltip（`trigger={['hover', 'focus', 'click']}`，触屏没有悬停）。
+- Tooltip 一句话写完，只说明这一个字段，不重复字段名；写不下就简化表单，或改用就地说明。
+- 不看就会填错的必需信息不放进 Tooltip，改为字段旁或区块内的一句就地说明。
+- 格式示例写进 placeholder（如「如 510300」），不放进问号说明；placeholder 不替代标签。
+- 校验错误照常显示在字段下方（`Form.Item` 原位），写成怎么改（「请输入 6 位数字代码」），不写「格式错误」「无效」。
+- Tooltip：白底、深色字；外观复用现有 `.grid-shell .ds-help-tooltip`（白底、边框、`--ds-shadow-lg`、12px 字）；`z-index` 用 `--z-tooltip`（高于 Modal / Drawer / 自建浮层，但不得盖在打开的确认框上）。
 - 网格页说明图标必须走 `HelpTooltip`，禁止另起一套 Tooltip 皮肤。

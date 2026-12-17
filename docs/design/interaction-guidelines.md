@@ -221,7 +221,7 @@ HIG 按设备分 iOS（触控、窄屏）与 macOS（指针、宽屏）。Web �
 
 ### 表单
 
-9. **必填项让人一眼知道。** 标签前加 `*`；必填没填完时，提交或「下一步」按钮不可用，并说明原因。出处：Entering data › Best practices，"make sure people understand that they must provide the required data before they can proceed"。
+9. **必填项让人一眼知道。** 标签前加 `*`；提交时未填的必填项在字段原位报错，并滚动到第一个出错字段；分步流程中本步必填没填完时「下一步」不可用。出处：Entering data › Best practices，"make sure people understand that they must provide the required data before they can proceed"。
 10. **placeholder 只放格式示例，不替代标签。** 写「如 510300」，`label` 照常保留；格式提示放 placeholder，不放进问号说明。出处：Text fields › Best practices；Writing › Best practices。
 11. **校验时机：** 格式类字段（代码、日期、邮箱）离开字段时校验（`validateTrigger="onBlur"`）；长度、范围等约束输入中校验（antd 默认 `onChange`）。出处：Text fields › Best practices，"it’s best to validate when people switch to another field"；Entering data，"Dynamically validate field values."
 12. **错误贴着字段显示，不指责用户，说明怎么改。** 用 `Form.Item` 原位显示，不用 `message.error` 报字段错误；写「请输入 6 位数字代码」，不写「格式错误」「无效」。出处：Writing › Best practices，"display it as close to the problem as possible, avoid blame, and be clear about what someone can do to fix it"。
@@ -236,18 +236,33 @@ HIG 按设备分 iOS（触控、窄屏）与 macOS（指针、宽屏）。Web �
 
 ## 已知差距（代码待改）
 
-下列差距来自现有挂账和本次提炼时顺带发现的问题，未做逐页审计。
+下列差距来自旧动效文档的挂账和本次提炼时顺带发现的问题，未做逐页审计。修掉一条就删掉一条。
 
 - 减少动态效果时，CSS token 与 antd 动效时长全部归零，没有保留淡入淡出；弹簧曲线与金额显隐的模糊没有单独退化（`globals.css`、`src/lib/motion-tokens.ts`）。
 - 现有删除确认框一律 `danger: true`，未区分是否用户本意，也未处理 `autoFocusButton` 和警告图标。
 - `HelpTooltip` 的 z-index 高于所有浮层，可能盖住确认框。
 - `focus-colors-core.css` 的按压缩放为 0.96、悬停上移 4px，与 `--motion-press-scale` 和本规范不一致；普通按钮、分段项没有按压态。
 - 按钮 40/36px、分段项 32px，在粗指针下低于 44px。
-- 网格主 Tab 为条件渲染，切回时丢失搜索与排序状态（`motion-language.md` 挂账）。
-- 旭日图生成后的自动滚动，在用户回到表单输入时仍会把页面带走（`motion-language.md` 挂账）。
-- 「E大怎么说」侧滑面板带遮罩，但没有焦点圈闭（`motion-language.md` 挂账）。
+- 网格主 Tab 为条件渲染，切走再切回会重挂载看板，重拉收盘价并丢失搜索与排序状态。
+- 旭日图生成后的自动滚动没有绑定「本次主动生成」，等待期间用户回到表单输入仍会被带走。
+- 「E大怎么说」侧滑面板带遮罩，但没有焦点圈闭，背景 Tab 顺序仍可到达。
+- 弹层退场窗口内离屏元素理论上仍可被 Tab 命中（未设 `inert`，等升级 React 19 后补）。
 - 表格排序沿用 antd 默认的三态循环。
 - 各 Modal / Drawer 关闭时是否检查未保存的修改，尚未核实。
+- 加载失败与「成功为空」在网格看板、流水、家庭总览的数据层尚未完全区分，失败会落到空态。
+- 点位页市盈率缺失时整图进入报错态，应降级为只画收盘线，图例标注「暂无市盈率」。
+- 选中点位但无关联原文时，缺一句「该点位暂无关联原文」的就地说明。
+- 家庭心理账户的删除入口是编辑旁的叉号，易被当成「关闭」，应移入「更多」菜单。
+
+### 其他挂账（非交互规范范畴，从旧动效文档迁入，状态未复核）
+
+- 家庭财务趋势图以金额显隐为 `key` 重挂载（规避 G2 轴文案更新时折线路径残留），切换时整图重建一次。
+- 侧栏折叠时文字在过渡前半段会被轨宽裁切边缘（约 90ms 的中间帧）。
+- 看板卡片级的「流水不可用」遮蔽：流水首载失败时单卡「已实现收益」仍按空流水计算。
+- 盈亏色是否与涨跌色并轨（现为方向红涨绿跌、盈亏盈绿亏红两套并存），需要用户拍板。
+- OAuth 回跳恢复待保存策略的暂存清理时机（取消命名后刷新即丢）需会话草稿单独设计。
+- 金额格式全站统一表（千分位、两位小数、负号贴金额、缺值「—」）待逐列落实。
+- 隐藏金额时家庭编辑表单中的已有余额仍为明文。
 
 ## 不照搬清单
 

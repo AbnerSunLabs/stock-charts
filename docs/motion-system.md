@@ -44,8 +44,6 @@
 }
 ```
 
-废除旧 token（`--ease-out-expo`、`--ease-in-out-smooth`、`--duration-fast`、`--duration-normal`、home-final-b 局部 `--ease`），所有引用迁到 `--motion-*`。
-
 **减少动效口径**：上面的 `prefers-reduced-motion` 块是现状（时长全部归零）。目标口径以 `docs/design/interaction-guidelines.md` 第一节第 7 条为准：去掉位移、缩放、模糊和弹簧（`--motion-ease-spring` 退化为 `--motion-ease-out`），保留 opacity 过渡，停掉循环动画；代码待改。
 
 **Stagger 约束**：只用于首屏卡片组，表格和列表行不做错峰入场（高频区域不加动效，见 `interaction-guidelines.md` 第一节第 4 条）；仅首屏前 8 个可见节点参与；总错峰 ≤ 180ms（GSAP `stagger: { each: 0.03, amount: 0.18 }`）；仅「首次打开/首次生成」播放，数据局部更新严禁重播整列。
@@ -109,24 +107,7 @@ motionEaseInOut: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
 | 成功 | `已[动词][对象]` 2-8 字，无标点；原地有确认就不弹 toast | 已保存策略 / 已删除该笔流水 |
 | 出错 | `[对象][动作]失败` + 下一步，禁露变量名/状态码/英文枚举 | 未能读取收盘数据，请稍后重试 |
 
-**必改清单**（agy 逐条核对）：
-- `basePrice/minPrice` 暴露 → 「重新调整基准价与最低价」（grid page L667）
-- 「感官模式」→「扩张节奏」（grid-step-config L322）
-- 「等差指数模型（系数: 0）」→「固定步长」/「动态步长（基础 5%，系数 0.3）」（grid-step-config L409-418）
-- 展开永远显示「展开」→ 随状态切换（grid-params-panel L125）
-- `<Empty description="加载中…">` → 骨架屏 + 「正在加载组合看板…」（grid-portfolio-board L115）
-- 「搜索标的...」→「搜索策略名或代码」；「组合跌幅%」→「最大回撤幅度」
-- `'?'` 兜底 →「未命名策略」；电报体空态改写（grid-trade-journal L78/L224）
-- 保存岛/下载按钮 loading 时文案切「保存中…/导出中…」
-- 「校验登录…/鉴权失败」→「正在核验登录状态…/登录状态核验失败，请重试」（auth-gate，Spin tip 需嵌套容器）
-- 保单英文枚举 `lapsed/pending` → 已失效/待生效（family-policies L209）
-- 「你们好棒棒/继续保持哦/需要抓紧存钱啦」→ 领先于计划/与计划同步/落后于计划（mental-account.ts L94-99）
-- 「对照性的一句没有单列。」→ 改写（index-essay-rail L39）
-- 「读取收盘/收盘暂时读不出来」→「正在读取收盘…」+「重新加载」按钮（index-level-chart L111）
-- 返回首页的链接显示「家禾」两字。投研侧栏收起后仍保留完整站名。
-
 ## 7. 已知边界
 
 - 项目当前无暗色主题实现（无 prefers-color-scheme/data-theme）——动效全部基于 CSS 变量，未来接入暗色时颜色过渡自动成立，不预造主题系统。
-- 4 个无引用旧首页组件（home-tool-grid/home-tool-card/home-family-finance-section/home-family-finance-card）与其 CSS 段一并删除。
 - index-level-gauge / index-quote-ledger / index-strategy-cards 当前未被页面引用：保留并补上规范动效（防止误挂时闪烁），不删除。
