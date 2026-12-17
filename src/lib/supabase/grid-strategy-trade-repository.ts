@@ -2,13 +2,16 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
   GridStrategyTrade,
   GridStrategyTradeCreatePayload,
+  GridStrategyTradeUpdatePayload,
 } from '@/types/grid-strategy-trade';
 import {
   assertTradeCreatePayload,
+  assertTradeUpdatePayload,
   parseGridStrategyTrade,
 } from '@/lib/grid/grid-strategy-trade-parse';
 import {
   assertSellWithinOpenQty,
+  assertTradeUpdateMaintainsOpenQty,
   sortTradesChronologically,
 } from '@/lib/grid/grid-strategy-trade-stats';
 import {
@@ -80,6 +83,45 @@ export class GridStrategyTradeRepository {
 
     if (error) throw mapPostgrestError(error);
     if (!data) throw new Error('记账失败，请重试');
+    return parseGridStrategyTrade(data);
+  }
+
+  /** 更新一笔流水的成交价、股数与成交日；写入前校验整档时间序持仓不为负 */
+  async update(
+    id: string,
+    payload: GridStrategyTradeUpdatePayload
+  ): Promise<GridStrategyTrade> {
+    const userId = await this.requireUserId();
+    const normalized = assertTradeUpdatePayload(payload);
+
+    const { data: existing, error: readError } = await this.client
+      .from('grid_strategy_trades')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('id', id)
+      .maybeSingle();
+
+    if (readError) throw mapPostgrestError(readError);
+    if (!existing) throw new Error('流水不存在或无权访问');
+
+    const target = parseGridStrategyTrade(existing);
+    const strategyTrades = await this.list(target.strategyId);
+    assertTradeUpdateMaintainsOpenQty(strategyTrades, target, normalized.qty);
+
+    const { data, error } = await this.client
+      .from('grid_strategy_trades')
+      .update({
+        price: normalized.price,
+        qty: normalized.qty,
+        trade_date: normalized.tradeDate,
+      })
+      .eq('user_id', userId)
+      .eq('id', id)
+      .select('*')
+      .maybeSingle();
+
+    if (error) throw mapPostgrestError(error);
+    if (!data) throw new Error('流水不存在或无权访问');
     return parseGridStrategyTrade(data);
   }
 

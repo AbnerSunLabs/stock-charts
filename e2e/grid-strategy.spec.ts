@@ -257,4 +257,279 @@ test.describe('网格策略', () => {
     // 未登录时无法确认策略是否存在：参数原样保留，登录回跳后还能接着用
     await expect(page).toHaveURL(/\/view\/grid\?tab=journal&strategy=deep-1$/);
   });
+
+  test('流水页支持编辑任意历史记录，且非末笔删除按钮呈禁用状态', async ({
+    page,
+    context,
+  }) => {
+    const collectSupabaseRefs = async (): Promise<string[]> => {
+      const refs = new Set<string>(['placeholder']);
+      if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
+        refs.add(new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname.split('.')[0]);
+      }
+      try {
+        const envText = await readFile('.env.local', 'utf8');
+        const match = envText.match(/^NEXT_PUBLIC_SUPABASE_URL=(.+)$/m);
+        if (match?.[1]) {
+          refs.add(
+            new URL(match[1].trim().replace(/^["']|["']$/g, '')).hostname.split('.')[0]
+          );
+        }
+      } catch {
+        // CI 环境无 .env.local
+      }
+      return Array.from(refs);
+    };
+
+    const projectRefs = await collectSupabaseRefs();
+    const fakeSession = {
+      access_token: 'e2e-access-token',
+      refresh_token: 'e2e-refresh-token',
+      expires_in: 3600,
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      token_type: 'bearer',
+      user: {
+        id: 'e2e-user-1',
+        aud: 'authenticated',
+        role: 'authenticated',
+        email: 'e2e@example.com',
+      },
+    };
+    const encodedSession = `base64-${Buffer.from(
+      JSON.stringify(fakeSession),
+      'utf8'
+    ).toString('base64url')}`;
+
+    await context.addCookies(
+      projectRefs.map(ref => ({
+        name: `sb-${ref}-auth-token`,
+        value: encodedSession,
+        domain: '127.0.0.1',
+        path: '/',
+      }))
+    );
+
+    const strategyId = 'e2e-strategy-1';
+    const strategyRow = {
+      id: strategyId,
+      user_id: 'e2e-user-1',
+      name: '恒生消费ETF',
+      symbol: '513970',
+      schema_version: 1,
+      created_at: '2026-10-01T08:00:00.000Z',
+      updated_at: '2026-10-01T08:00:00.000Z',
+      config: {
+        params: {
+          basePrice: 1,
+          minPrice: 0.7,
+          maxPrice: 1.3,
+          priceUnit: 0.001,
+          smallStep: 5,
+          mediumStep: 10,
+          largeStep: 20,
+          smallStepPercent: 5,
+          mediumStepPercent: 10,
+          largeStepPercent: 20,
+          amountPerGrid: 5000,
+          totalBudget: 50000,
+          budgetMode: 'manual',
+          buyCommissionRate: 0.0001,
+          sellCommissionRate: 0.0001,
+          minCommission: 5,
+          stampDutyRate: 0,
+          transferFeeRate: 0,
+          slippage: 0,
+          profitRetentionRatio: 0,
+          alignLastGridToStep: false,
+        },
+        dynamicGridEnabled: false,
+        dynamicGridMode: 'stable',
+      },
+      result_snapshot: {
+        rows: [],
+        aggregatedRows: [],
+        legs: [
+          {
+            id: '小网-0-0',
+            gridType: '小网',
+            indexInLayer: 0,
+            positionRatio: 1,
+            buyPrice: 0.85,
+            sellPrice: 0.92,
+            buyShares: 5800,
+            sellShares: 5800,
+            buyAmount: 4930,
+            sellAmount: 5336,
+            retainedShares: 0,
+            isBottomGrid: false,
+          },
+        ],
+        stressTest: {
+          totalBuyAmount: 5000,
+          totalBuyShares: 5800,
+          totalSellAmount: 5336,
+          totalSellShares: 5800,
+          remainingShares: 0,
+          profit: 406,
+          profitRate: 8.12,
+        },
+      },
+    };
+
+    const tradeRows = [
+      {
+        id: 'e2e-sell-1',
+        user_id: 'e2e-user-1',
+        strategy_id: strategyId,
+        level_key: '小网-0-0',
+        side: 'sell',
+        price: 0.92,
+        qty: 2800,
+        trade_date: '2026-10-10',
+        created_at: '2026-10-10T08:00:00.000Z',
+      },
+      {
+        id: 'e2e-buy-1',
+        user_id: 'e2e-user-1',
+        strategy_id: strategyId,
+        level_key: '小网-0-0',
+        side: 'buy',
+        price: 0.85,
+        qty: 3000,
+        trade_date: '2026-10-01',
+        created_at: '2026-10-01T08:00:00.000Z',
+      },
+    ];
+
+    const patchPayloads: unknown[] = [];
+
+    await page.route('**/auth/v1/user*', async route => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(fakeSession.user),
+      });
+    });
+
+    await page.route('**/rest/v1/grid_strategies*', async route => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([strategyRow]),
+      });
+    });
+
+    await page.route('**/rest/v1/etf_daily*', async route => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([]),
+      });
+    });
+
+    await page.route('**/rest/v1/grid_strategy_trades*', async route => {
+      const req = route.request();
+      const method = req.method();
+      const url = new URL(req.url());
+      if (method === 'GET') {
+        const idFilter = url.searchParams.get('id');
+        if (idFilter?.startsWith('eq.')) {
+          const targetId = idFilter.slice(3);
+          const found = tradeRows.find(row => row.id === targetId) ?? null;
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(found),
+          });
+          return;
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(tradeRows),
+        });
+        return;
+      }
+      if (method === 'PATCH') {
+        const body = req.postDataJSON() as {
+          price: number;
+          qty: number;
+          trade_date: string;
+        };
+        patchPayloads.push(body);
+        const targetId = url.searchParams.get('id')?.replace(/^eq\./, '');
+        const target = tradeRows.find(row => row.id === targetId);
+        if (target) {
+          target.price = body.price;
+          target.qty = body.qty;
+          target.trade_date = body.trade_date;
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(target ?? null),
+        });
+        return;
+      }
+      await route.continue();
+    });
+
+    const pageErrors: string[] = [];
+    page.on('pageerror', err => pageErrors.push(err.message));
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openGridPage(page, '/view/grid?tab=journal');
+
+    const rows = page.locator('tbody tr.ant-table-row');
+    await expect(rows).toHaveCount(2, { timeout: 15_000 });
+
+    // 第 0 行是最新卖出（末笔）：编辑与删除均可点
+    const sellRow = rows.nth(0);
+    await expect(sellRow.getByRole('button', { name: '编辑' })).toBeEnabled();
+    await expect(sellRow.getByRole('button', { name: '删除' })).toBeEnabled();
+
+    // 第 1 行是历史买入（非末笔）：编辑可点，删除置灰禁用
+    const buyRow = rows.nth(1);
+    await expect(buyRow.getByRole('button', { name: '编辑' })).toBeEnabled();
+    await expect(buyRow.getByRole('button', { name: '删除' })).toBeDisabled();
+
+    // 点击历史买入行的「编辑」
+    await buyRow.getByRole('button', { name: '编辑' }).click();
+    const dialog = page.getByRole('dialog', { name: '编辑买入' });
+    await expect(dialog).toBeVisible();
+
+    // 输入低于后续卖出 2800 约束的股数：表单拦住，不发请求
+    await dialog.locator('#qty').fill('2500');
+    const saveBtn = dialog.getByRole('button', { name: /保\s*存/ });
+    await saveBtn.click();
+    await expect(dialog.getByText('不能少于 2800')).toBeVisible();
+    expect(patchPayloads).toHaveLength(0);
+
+    // 改为合法价格和股数提交：成功更新表格并重算卖出盈利（(0.92 - 0.835) * 2800 = +238.00）
+    await dialog.locator('#price').fill('0.835');
+    await dialog.locator('#qty').fill('5000');
+    await saveBtn.click();
+
+    await expect(page.getByText('已更新该笔流水')).toBeVisible();
+    await expect(dialog).toBeHidden();
+    expect(patchPayloads).toEqual([
+      { price: 0.835, qty: 5000, trade_date: '2026-10-01' },
+    ]);
+    await expect(buyRow).toContainText('0.835');
+    await expect(buyRow).toContainText('5,000');
+    await expect(buyRow).toContainText('4,175.00');
+    await expect(sellRow).toContainText('+238.00');
+
+    // 窄屏（手机视口）下操作列与编辑弹窗同样可用、无报错
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(buyRow.getByRole('button', { name: '编辑' })).toBeEnabled();
+    await expect(buyRow.getByRole('button', { name: '删除' })).toBeDisabled();
+    await sellRow.getByRole('button', { name: '编辑' }).click();
+    const sellDialog = page.getByRole('dialog', { name: '编辑卖出' });
+    await expect(sellDialog).toBeVisible();
+    await sellDialog.getByRole('button', { name: /取\s*消/ }).click();
+    await expect(sellDialog).toBeHidden();
+
+    expect(pageErrors).toEqual([]);
+  });
 });

@@ -177,6 +177,93 @@ export function computeSellRealizedPnl(
   return computeSellRealizedPnlMap(levelTrades).get(sellTrade.id) ?? 0;
 }
 
+/** 编辑单笔流水时的股数合法范围（受该档后续流水约束，确保任意时刻持仓不为负） */
+export interface TradeEditQtyBounds {
+  minQty: number;
+  maxQty?: number;
+}
+
+/**
+ * 计算编辑单笔流水时股数的合法闭区间。
+ * 同一 (strategyId, levelKey) 按时间序重放，求从该笔起往后所有节点持仓的最小值：
+ * - 买入改小最多可减少该最小值，因此 minQty = max(1, oldQty - minOpenFromTarget)；
+ * - 卖出改大最多可增加该最小值，因此 maxQty = max(0, oldQty + minOpenFromTarget)。
+ */
+export function computeTradeEditQtyBounds(
+  allTrades: GridStrategyTrade[],
+  tradeId: string
+): TradeEditQtyBounds {
+  const target = allTrades.find(t => t.id === tradeId);
+  if (!target) {
+    return { minQty: 1 };
+  }
+  const ordered = sortTradesChronologically(
+    allTrades.filter(
+      t => t.strategyId === target.strategyId && t.levelKey === target.levelKey
+    )
+  );
+  let running = 0;
+  let seenTarget = false;
+  let minOpenFromTarget = Number.POSITIVE_INFINITY;
+  for (const t of ordered) {
+    running += t.side === 'buy' ? t.qty : -t.qty;
+    if (t.id === target.id) {
+      seenTarget = true;
+    }
+    if (seenTarget && running < minOpenFromTarget) {
+      minOpenFromTarget = running;
+    }
+  }
+  if (!seenTarget || !Number.isFinite(minOpenFromTarget)) {
+    return { minQty: 1 };
+  }
+  if (target.side === 'buy') {
+    return { minQty: Math.max(1, target.qty - minOpenFromTarget) };
+  }
+  return {
+    minQty: 1,
+    maxQty: Math.max(0, target.qty + minOpenFromTarget),
+  };
+}
+
+/**
+ * 更新前校验：替换该笔股数后，同策略同档全时间序任意一步持仓均不得为负。
+ */
+export function assertTradeUpdateMaintainsOpenQty(
+  existing: GridStrategyTrade[],
+  target: GridStrategyTrade,
+  nextQty: number
+): void {
+  const sameLevel = sortTradesChronologically(
+    existing.filter(
+      t => t.strategyId === target.strategyId && t.levelKey === target.levelKey
+    )
+  );
+  if (!sameLevel.some(t => t.id === target.id)) {
+    throw new Error('流水不存在或无权访问');
+  }
+  const bounds = computeTradeEditQtyBounds(sameLevel, target.id);
+  if (target.side === 'buy' && nextQty < bounds.minQty) {
+    throw new Error(`受后续卖出记录约束，该笔买入股数不能少于 ${bounds.minQty}`);
+  }
+  if (
+    target.side === 'sell' &&
+    bounds.maxQty != null &&
+    nextQty > bounds.maxQty
+  ) {
+    throw new Error(`卖出股数不能超过可卖上限 ${bounds.maxQty}`);
+  }
+  // 兜底重放验证，防止历史脏数据导致前序节点为负
+  let running = 0;
+  for (const t of sameLevel) {
+    const qty = t.id === target.id ? nextQty : t.qty;
+    running += t.side === 'buy' ? qty : -qty;
+    if (running < 0) {
+      throw new Error('修改后的股数会导致该档持仓为负，请检查历史买卖数量');
+    }
+  }
+}
+
 /**
  * 写入前校验：卖出后 openQty 不得为负。
  */

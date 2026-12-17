@@ -6,6 +6,7 @@ import { GridStrategyTradeRepository } from '@/lib/supabase/grid-strategy-trade-
 import type {
   GridStrategyTrade,
   GridStrategyTradeCreatePayload,
+  GridStrategyTradeUpdatePayload,
 } from '@/types/grid-strategy-trade';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useKeyedInFlight } from '@/hooks/use-keyed-in-flight';
@@ -103,6 +104,20 @@ export function useGridStrategyTrades(options: UseGridStrategyTradesOptions) {
     [repo]
   );
 
+  const updateTrade = useCallback(
+    async (id: string, payload: GridStrategyTradeUpdatePayload) => {
+      if (!repo) {
+        throw new Error('未登录，无法修改流水');
+      }
+      const userEpoch = userEpochRef.current;
+      const updated = await repo.update(id, payload);
+      if (userEpoch !== userEpochRef.current) return updated;
+      setTrades(prev => prev.map(t => (t.id === id ? updated : t)));
+      return updated;
+    },
+    [repo]
+  );
+
   const deleteTrade = useCallback(
     async (id: string) => {
       if (!repo) {
@@ -124,6 +139,7 @@ export function useGridStrategyTrades(options: UseGridStrategyTradesOptions) {
     error,
     refresh,
     createTrade,
+    updateTrade,
     deleteTrade,
   };
 }

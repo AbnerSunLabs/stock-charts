@@ -23,3 +23,10 @@ export interface GridStrategyTradeCreatePayload {
   qty: number;
   tradeDate: string;
 }
+
+/** 更新流水载荷（仅允许修改成交价、股数、成交日） */
+export interface GridStrategyTradeUpdatePayload {
+  price: number;
+  qty: number;
+  tradeDate: string;
+}

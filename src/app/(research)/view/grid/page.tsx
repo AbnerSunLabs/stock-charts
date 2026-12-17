@@ -666,6 +666,9 @@ function GridStrategyPageInner() {
                       void refreshBoardStrategies();
                     }}
                     loading={tradesApi.loading || boardLoading}
+                    onEdit={async (id, payload) => {
+                      await tradesApi.updateTrade(id, payload);
+                    }}
                     onDelete={async id => {
                       await tradesApi.deleteTrade(id);
                     }}

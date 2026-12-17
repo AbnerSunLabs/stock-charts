@@ -2,6 +2,7 @@ import type {
   GridStrategyTrade,
   GridStrategyTradeCreatePayload,
   GridStrategyTradeSide,
+  GridStrategyTradeUpdatePayload,
 } from '@/types/grid-strategy-trade';
 import { isRecord } from '@/lib/guards';
 
@@ -87,6 +88,19 @@ export function assertTradeCreatePayload(
     strategyId: payload.strategyId,
     levelKey,
     side: assertSide(payload.side),
+    price: assertFinitePositive(payload.price, '成交价'),
+    qty: assertPositiveInt(payload.qty, '股数'),
+    tradeDate: assertDate(payload.tradeDate),
+  };
+}
+
+/**
+ * 校验更新载荷（仅允许修改成交价、股数、成交日）。
+ */
+export function assertTradeUpdatePayload(
+  payload: GridStrategyTradeUpdatePayload
+): GridStrategyTradeUpdatePayload {
+  return {
     price: assertFinitePositive(payload.price, '成交价'),
     qty: assertPositiveInt(payload.qty, '股数'),
     tradeDate: assertDate(payload.tradeDate),

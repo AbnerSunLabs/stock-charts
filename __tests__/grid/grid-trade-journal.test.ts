@@ -232,4 +232,279 @@ describe('GridTradeJournal', () => {
     act(() => goBtn?.click());
     expect(onGoCalculator).toHaveBeenCalledTimes(1);
   });
+
+  it('同档多笔流水：全部行均可编辑，非最后录入行的删除按钮呈禁用状态', () => {
+    const levelTrades: GridStrategyTrade[] = [
+      {
+        id: 'buy-1',
+        strategyId: 'strategy-a',
+        levelKey: 'level-a',
+        side: 'buy',
+        price: 1,
+        qty: 1000,
+        tradeDate: '2026-09-28',
+        createdAt: '2026-09-28T08:00:00.000Z',
+      },
+      {
+        id: 'sell-1',
+        strategyId: 'strategy-a',
+        levelKey: 'level-a',
+        side: 'sell',
+        price: 1.1,
+        qty: 800,
+        tradeDate: '2026-09-29',
+        createdAt: '2026-09-29T08:00:00.000Z',
+      },
+    ];
+    const onEdit = jest.fn().mockResolvedValue(undefined);
+    const onDelete = jest.fn().mockResolvedValue(undefined);
+
+    act(() => {
+      root.render(
+        createElement(
+          App,
+          null,
+          createElement(GridTradeJournal, {
+            strategies: [strategy('strategy-a', '恒生消费ETF')],
+            trades: levelTrades,
+            strategyId: 'all',
+            onStrategyChange: () => undefined,
+            onEdit,
+            onDelete,
+          })
+        )
+      );
+    });
+
+    const rows = Array.from(container.querySelectorAll('tbody tr.ant-table-row'));
+    expect(rows).toHaveLength(2);
+
+    // 表格按日期倒序：第 0 行是 sell-1（末笔），第 1 行是 buy-1（历史非末笔）
+    const findRowBtn = (row: Element, label: string) =>
+      Array.from(row.querySelectorAll<HTMLButtonElement>('button')).find(
+        b => b.textContent?.replace(/\s+/g, '') === label
+      );
+
+    const sellEdit = findRowBtn(rows[0], '编辑');
+    const sellDelete = findRowBtn(rows[0], '删除');
+    const buyEdit = findRowBtn(rows[1], '编辑');
+    const buyDelete = findRowBtn(rows[1], '删除');
+
+    expect(sellEdit?.disabled).toBe(false);
+    expect(sellDelete?.disabled).toBe(false);
+    expect(buyEdit?.disabled).toBe(false);
+    expect(buyDelete).toBeDefined();
+    expect(buyDelete?.disabled).toBe(true);
+  });
+
+  it('编辑历史买入：低于安全下限被表单拦截，合法值提交并支持失败重试', async () => {
+    const levelTrades: GridStrategyTrade[] = [
+      {
+        id: 'buy-1',
+        strategyId: 'strategy-a',
+        levelKey: 'level-a',
+        side: 'buy',
+        price: 1,
+        qty: 1000,
+        tradeDate: '2026-09-28',
+        createdAt: '2026-09-28T08:00:00.000Z',
+      },
+      {
+        id: 'sell-1',
+        strategyId: 'strategy-a',
+        levelKey: 'level-a',
+        side: 'sell',
+        price: 1.1,
+        qty: 800,
+        tradeDate: '2026-09-29',
+        createdAt: '2026-09-29T08:00:00.000Z',
+      },
+    ];
+    const onEdit = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockResolvedValueOnce(undefined);
+
+    act(() => {
+      root.render(
+        createElement(
+          App,
+          null,
+          createElement(GridTradeJournal, {
+            strategies: [strategy('strategy-a', '恒生消费ETF')],
+            trades: levelTrades,
+            strategyId: 'all',
+            onStrategyChange: () => undefined,
+            onEdit,
+            onDelete: jest.fn().mockResolvedValue(undefined),
+          })
+        )
+      );
+    });
+
+    const rows = Array.from(container.querySelectorAll('tbody tr.ant-table-row'));
+    const buyEditBtn = Array.from(
+      rows[1].querySelectorAll<HTMLButtonElement>('button')
+    ).find(b => b.textContent?.replace(/\s+/g, '') === '编辑');
+    act(() => buyEditBtn?.click());
+
+    const modal = document.querySelector('.grid-trade-entry-modal .ant-modal');
+    expect(modal).not.toBeNull();
+    expect(modal?.textContent).toContain('编辑买入');
+
+    const setInputValue = (input: HTMLInputElement, value: string) => {
+      const setter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value'
+      )?.set;
+      setter?.call(input, value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    const qtyInput = document.querySelector<HTMLInputElement>(
+      '.grid-trade-entry-modal input#qty'
+    );
+    const submitBtn = Array.from(
+      document.querySelectorAll<HTMLButtonElement>(
+        '.grid-trade-entry-modal button[type="submit"]'
+      )
+    )[0];
+    expect(qtyInput).not.toBeNull();
+    expect(submitBtn).toBeDefined();
+
+    // 低于后续卖出 800 约束：拦截并不调 onEdit
+    await act(async () => {
+      setInputValue(qtyInput!, '500');
+    });
+    await act(async () => {
+      submitBtn.click();
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+    expect(onEdit).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain('不能少于 800');
+
+    // 改为合法股数 1500：首次失败保留弹窗，再次提交成功关闭
+    await act(async () => {
+      setInputValue(qtyInput!, '1500');
+    });
+    await act(async () => {
+      submitBtn.click();
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onEdit).toHaveBeenLastCalledWith('buy-1', {
+      price: 1,
+      qty: 1500,
+      tradeDate: '2026-09-28',
+    });
+    expect(document.body.textContent).toContain('更新失败，请重试');
+    expect(
+      document.querySelector('.grid-trade-entry-modal .ant-modal')
+    ).not.toBeNull();
+
+    await act(async () => {
+      submitBtn.click();
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+    expect(onEdit).toHaveBeenCalledTimes(2);
+    expect(document.body.textContent).toContain('已更新该笔流水');
+  });
+
+  it('编辑卖出流水：超过可卖上限被拦截，修改价格与股数后提交成功', async () => {
+    const levelTrades: GridStrategyTrade[] = [
+      {
+        id: 'buy-1',
+        strategyId: 'strategy-a',
+        levelKey: 'level-a',
+        side: 'buy',
+        price: 1,
+        qty: 1000,
+        tradeDate: '2026-09-28',
+        createdAt: '2026-09-28T08:00:00.000Z',
+      },
+      {
+        id: 'sell-1',
+        strategyId: 'strategy-a',
+        levelKey: 'level-a',
+        side: 'sell',
+        price: 1.1,
+        qty: 800,
+        tradeDate: '2026-09-29',
+        createdAt: '2026-09-29T08:00:00.000Z',
+      },
+    ];
+    const onEdit = jest.fn().mockResolvedValue(undefined);
+
+    act(() => {
+      root.render(
+        createElement(
+          App,
+          null,
+          createElement(GridTradeJournal, {
+            strategies: [strategy('strategy-a', '恒生消费ETF')],
+            trades: levelTrades,
+            strategyId: 'all',
+            onStrategyChange: () => undefined,
+            onEdit,
+            onDelete: jest.fn().mockResolvedValue(undefined),
+          })
+        )
+      );
+    });
+
+    const rows = Array.from(container.querySelectorAll('tbody tr.ant-table-row'));
+    const sellEditBtn = Array.from(
+      rows[0].querySelectorAll<HTMLButtonElement>('button')
+    ).find(b => b.textContent?.replace(/\s+/g, '') === '编辑');
+    act(() => sellEditBtn?.click());
+
+    const modal = document.querySelector('.grid-trade-entry-modal .ant-modal');
+    expect(modal?.textContent).toContain('编辑卖出');
+
+    const setInputValue = (input: HTMLInputElement, value: string) => {
+      const setter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value'
+      )?.set;
+      setter?.call(input, value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    const priceInput = document.querySelector<HTMLInputElement>(
+      '.grid-trade-entry-modal input#price'
+    );
+    const qtyInput = document.querySelector<HTMLInputElement>(
+      '.grid-trade-entry-modal input#qty'
+    );
+    const submitBtn = document.querySelector<HTMLButtonElement>(
+      '.grid-trade-entry-modal button[type="submit"]'
+    );
+
+    await act(async () => {
+      setInputValue(qtyInput!, '1200');
+    });
+    await act(async () => {
+      submitBtn!.click();
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+    expect(onEdit).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain('可卖上限 1000');
+
+    await act(async () => {
+      setInputValue(priceInput!, '1.150');
+      setInputValue(qtyInput!, '900');
+    });
+    await act(async () => {
+      submitBtn!.click();
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onEdit).toHaveBeenCalledWith('sell-1', {
+      price: 1.15,
+      qty: 900,
+      tradeDate: '2026-09-29',
+    });
+  });
 });

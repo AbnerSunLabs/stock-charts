@@ -1,5 +1,6 @@
 'use client';
 
+import { HelpTooltip } from '@/components/shared/help-tooltip';
 import { formatTradeAmount } from '@/lib/grid/format-grid-amount';
 import type { GridStrategyTradeSide } from '@/types/grid-strategy-trade';
 import { Button, DatePicker, Form, InputNumber, Modal, type FormInstance } from 'antd';
@@ -7,10 +8,16 @@ import dayjs, { type Dayjs } from '@/lib/antd-dayjs';
 import { useEffect, useState } from 'react';
 
 export interface GridTradeEntryDefaults {
+  mode?: 'create' | 'edit';
   side: GridStrategyTradeSide;
   levelKey: string;
   price: number;
   qty: number;
+  /** 编辑模式回填的成交日（YYYY-MM-DD）；省略时默认今天 */
+  tradeDate?: string;
+  /** 买入编辑时的最小合法股数（受后续卖出记录约束） */
+  minQty?: number;
+  /** 卖出时的最大合法股数 */
   maxSellQty?: number;
   priceDecimals: number;
 }
@@ -47,6 +54,27 @@ interface TradeEntryFieldsProps {
   onSubmit: GridTradeEntryModalProps['onSubmit'];
 }
 
+function getModalTitle(defaults: GridTradeEntryDefaults | null): string {
+  if (!defaults) return '记账';
+  if (defaults.mode === 'edit') {
+    return defaults.side === 'buy' ? '编辑买入' : '编辑卖出';
+  }
+  return defaults.side === 'buy' ? '记录买入' : '记录卖出';
+}
+
+function getQtyConstraintHint(defaults: GridTradeEntryDefaults): string | null {
+  if (defaults.mode !== 'edit') return null;
+  if (defaults.side === 'buy' && (defaults.minQty ?? 1) > 1) {
+    const minText = (defaults.minQty ?? 1).toLocaleString('zh-CN');
+    return `受后续卖出记录约束，该笔买入股数至少为 ${minText} 股`;
+  }
+  if (defaults.side === 'sell' && defaults.maxSellQty != null) {
+    const maxText = defaults.maxSellQty.toLocaleString('zh-CN');
+    return `受该档持仓约束，该笔卖出股数最多为 ${maxText} 股`;
+  }
+  return null;
+}
+
 /**
  * 记账表单字段与页脚。
  */
@@ -59,6 +87,17 @@ function TradeEntryFields({
   onCancel,
   onSubmit,
 }: TradeEntryFieldsProps) {
+  const isEdit = defaults.mode === 'edit';
+  const minQty = defaults.minQty ?? 1;
+  const qtyHint = getQtyConstraintHint(defaults);
+  const submitLabel = loading
+    ? isEdit
+      ? '正在保存…'
+      : '正在记账…'
+    : isEdit
+      ? '保存'
+      : '确认';
+
   return (
     <Form
       form={form}
@@ -75,7 +114,21 @@ function TradeEntryFields({
         <Form.Item
           name="price"
           label="成交价"
-          rules={[{ required: true, message: '请输入成交价' }]}
+          rules={[
+            { required: true, message: '请输入成交价' },
+            {
+              validator: async (_, value: unknown) => {
+                if (value == null) return;
+                if (
+                  typeof value !== 'number' ||
+                  !Number.isFinite(value) ||
+                  value <= 0
+                ) {
+                  throw new Error('成交价须大于 0');
+                }
+              },
+            },
+          ]}
         >
           <InputNumber
             controls={false}
@@ -87,15 +140,51 @@ function TradeEntryFields({
         </Form.Item>
         <Form.Item
           name="qty"
-          label="股数"
-          rules={[{ required: true, message: '请输入股数' }]}
+          label={
+            qtyHint ? (
+              <span className="inline-flex items-center gap-1">
+                <span>股数</span>
+                <HelpTooltip title={qtyHint} />
+              </span>
+            ) : (
+              '股数'
+            )
+          }
+          rules={[
+            { required: true, message: '请输入股数' },
+            {
+              validator: async (_, value: unknown) => {
+                if (value == null) return;
+                if (
+                  typeof value !== 'number' ||
+                  !Number.isInteger(value) ||
+                  value < 1
+                ) {
+                  throw new Error('股数须为正整数');
+                }
+                if (defaults.side === 'buy' && minQty > 1 && value < minQty) {
+                  throw new Error(
+                    `受后续卖出记录约束，该笔买入股数不能少于 ${minQty}`
+                  );
+                }
+                if (
+                  defaults.side === 'sell' &&
+                  defaults.maxSellQty != null &&
+                  value > defaults.maxSellQty
+                ) {
+                  throw new Error(
+                    `卖出股数不能超过可卖上限 ${defaults.maxSellQty}`
+                  );
+                }
+              },
+            },
+          ]}
         >
           <InputNumber
             controls={false}
             min={1}
             step={100}
             precision={0}
-            max={defaults.side === 'sell' ? defaults.maxSellQty : undefined}
             style={FULL_WIDTH}
           />
         </Form.Item>
@@ -118,7 +207,7 @@ function TradeEntryFields({
           取消
         </Button>
         <Button type="primary" htmlType="submit" loading={loading}>
-          {loading ? '正在记账…' : '确认'}
+          {submitLabel}
         </Button>
       </div>
     </Form>
@@ -152,23 +241,18 @@ export function GridTradeEntryModal({
 
   useEffect(() => {
     if (!open || !defaults) return;
+    form.resetFields();
     form.setFieldsValue({
       price: defaults.price,
       qty: defaults.qty,
-      tradeDate: dayjs(),
+      tradeDate: defaults.tradeDate ? dayjs(defaults.tradeDate) : dayjs(),
     });
   }, [open, defaults, form]);
 
   return (
     <Modal
       open={open}
-      title={
-        shownDefaults
-          ? shownDefaults.side === 'buy'
-            ? '记录买入'
-            : '记录卖出'
-          : '记账'
-      }
+      title={getModalTitle(shownDefaults)}
       onCancel={onCancel}
       afterClose={afterClose}
       footer={null}

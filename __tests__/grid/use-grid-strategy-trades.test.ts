@@ -33,6 +33,7 @@ describe('useGridStrategyTrades 用户身份与在途请求', () => {
   let latest: TradesApi | null;
   let list: jest.Mock;
   let create: jest.Mock;
+  let update: jest.Mock;
   let remove: jest.Mock;
   let enabled: boolean;
   let userId: string | null;
@@ -49,12 +50,14 @@ describe('useGridStrategyTrades 用户身份与在途请求', () => {
     latest = null;
     list = jest.fn();
     create = jest.fn();
+    update = jest.fn();
     remove = jest.fn();
     enabled = true;
     userId = 'user-1';
     repository = {
       list,
       create,
+      update,
       delete: remove,
     } as unknown as GridStrategyTradeRepository;
     container = document.createElement('div');
@@ -252,5 +255,55 @@ describe('useGridStrategyTrades 用户身份与在途请求', () => {
     // 纯英文底层报错走 describeError 收口为中文兜底，不直接透出给用户
     expect(latest!.error).toBe('加载流水失败');
     expect(latest!.loading).toBe(false);
+  });
+
+  it('更新流水成功后原地替换该笔记录', async () => {
+    list.mockResolvedValue([trade('t1'), trade('t2')]);
+    await render();
+
+    const edited = { ...trade('t1'), price: 1.25, qty: 500, tradeDate: '2026-11-05' };
+    update.mockResolvedValue(edited);
+    await act(async () => {
+      await latest!.updateTrade('t1', {
+        price: 1.25,
+        qty: 500,
+        tradeDate: '2026-11-05',
+      });
+    });
+
+    expect(update).toHaveBeenCalledWith('t1', {
+      price: 1.25,
+      qty: 500,
+      tradeDate: '2026-11-05',
+    });
+    expect(latest!.trades).toEqual([edited, trade('t2')]);
+  });
+
+  it('在途更新期间登出：旧账号更新结果不写回已清空状态', async () => {
+    list.mockResolvedValue([trade('t1')]);
+    await render();
+
+    const pendingUpdate = deferred<GridStrategyTrade>();
+    update.mockReturnValue(pendingUpdate.promise);
+    let updated: GridStrategyTrade | undefined;
+    await act(async () => {
+      latest!
+        .updateTrade('t1', { price: 1.5, qty: 200, tradeDate: '2026-11-02' })
+        .then(v => {
+          updated = v;
+        });
+    });
+
+    enabled = false;
+    userId = null;
+    await render();
+    expect(latest!.trades).toEqual([]);
+
+    await act(async () => {
+      pendingUpdate.resolve({ ...trade('t1'), price: 1.5, qty: 200 });
+      await Promise.resolve();
+    });
+    expect(updated?.qty).toBe(200);
+    expect(latest!.trades).toEqual([]);
   });
 });

@@ -1,11 +1,13 @@
 import {
   assertSellWithinOpenQty,
+  assertTradeUpdateMaintainsOpenQty,
   computeDilutedCostPrice,
   computeLatestProfit,
   computeLevelTradeQty,
   computeOpenPositionQuote,
   computeSellRealizedPnl,
   computeStrategyTradeStats,
+  computeTradeEditQtyBounds,
   defaultSellQty,
   estimateMaxLoss,
   estimateMaxLossFromSnapshot,
@@ -82,6 +84,54 @@ describe('grid-strategy-trade-stats', () => {
   it('卖出超量抛错', () => {
     const list = [trade({ id: '1', side: 'buy', price: 1, qty: 10 })];
     expect(() => assertSellWithinOpenQty(list, 'L1', 11)).toThrow(/不能超过持仓/);
+  });
+
+  it('编辑单笔流水时精确计算股数上下限，且跨策略跨档互不干扰', () => {
+    const single = [trade({ id: '1', side: 'buy', price: 1, qty: 1000 })];
+    expect(computeTradeEditQtyBounds(single, '1')).toEqual({ minQty: 1 });
+
+    // 多轮：买 1000(1000) -> 卖 800(200) -> 买 1000(1200) -> 卖 1100(100)
+    const multi = [
+      trade({ id: '1', side: 'buy', price: 1, qty: 1000 }),
+      trade({ id: '2', side: 'sell', price: 1.1, qty: 800 }),
+      trade({ id: '3', side: 'buy', price: 1, qty: 1000 }),
+      trade({ id: '4', side: 'sell', price: 1.1, qty: 1100 }),
+      // 其他策略的同 levelKey 与同策略的其他 levelKey 不应影响本档
+      trade({ id: '5', strategyId: 's2', levelKey: 'L1', side: 'sell', price: 1, qty: 500 }),
+      trade({ id: '6', strategyId: 's1', levelKey: 'L2', side: 'buy', price: 1, qty: 50 }),
+    ];
+    expect(computeTradeEditQtyBounds(multi, '1')).toEqual({ minQty: 900 });
+    expect(computeTradeEditQtyBounds(multi, '2')).toEqual({ minQty: 1, maxQty: 900 });
+    expect(computeTradeEditQtyBounds(multi, '3')).toEqual({ minQty: 900 });
+    expect(computeTradeEditQtyBounds(multi, '4')).toEqual({ minQty: 1, maxQty: 1200 });
+  });
+
+  it('编辑历史流水股数校验：边界值通过，会导致卖超则抛错', () => {
+    const list = [
+      trade({ id: '1', side: 'buy', price: 1, qty: 1000 }),
+      trade({ id: '2', side: 'sell', price: 1.1, qty: 800 }),
+      trade({ id: '3', side: 'buy', price: 1, qty: 1000 }),
+      trade({ id: '4', side: 'sell', price: 1.1, qty: 1100 }),
+    ];
+    expect(() => assertTradeUpdateMaintainsOpenQty(list, list[0], 900)).not.toThrow();
+    expect(() => assertTradeUpdateMaintainsOpenQty(list, list[0], 5000)).not.toThrow();
+    expect(() => assertTradeUpdateMaintainsOpenQty(list, list[0], 899)).toThrow(
+      /不能少于 900/
+    );
+
+    expect(() => assertTradeUpdateMaintainsOpenQty(list, list[1], 900)).not.toThrow();
+    expect(() => assertTradeUpdateMaintainsOpenQty(list, list[1], 1)).not.toThrow();
+    expect(() => assertTradeUpdateMaintainsOpenQty(list, list[1], 901)).toThrow(
+      /可卖上限 900/
+    );
+
+    expect(() =>
+      assertTradeUpdateMaintainsOpenQty(
+        list,
+        trade({ id: 'missing', side: 'buy', price: 1, qty: 100 }),
+        100
+      )
+    ).toThrow(/流水不存在/);
   });
 
   it('策略汇总 openLevels 与 realized', () => {

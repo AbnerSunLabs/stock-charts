@@ -1,16 +1,25 @@
 'use client';
 
 import {
+  GridTradeEntryModal,
+  type GridTradeEntryDefaults,
+} from '@/components/grid/grid-trade-entry-modal';
+import {
   formatGridPrice,
   formatGridTableAmount,
   formatSignedGridTableAmount,
 } from '@/lib/grid/format-grid-amount';
+import { getPriceDecimals } from '@/lib/grid/grid-validate-params';
 import {
   computeDeletableTradeIds,
   computeSellRealizedPnlMap,
+  computeTradeEditQtyBounds,
 } from '@/lib/grid/grid-strategy-trade-stats';
 import { describeError } from '@/lib/describe-error';
-import type { GridStrategyTrade } from '@/types/grid-strategy-trade';
+import type {
+  GridStrategyTrade,
+  GridStrategyTradeUpdatePayload,
+} from '@/types/grid-strategy-trade';
 import type { SavedGridStrategyV1 } from '@/types/grid-strategy-storage';
 import { Alert, App, Button, Empty, Select, Space, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
@@ -22,6 +31,10 @@ export interface GridTradeJournalProps {
   trades: GridStrategyTrade[];
   strategyId: string | 'all';
   onStrategyChange: (strategyId: string | 'all') => void;
+  onEdit?: (
+    id: string,
+    payload: GridStrategyTradeUpdatePayload
+  ) => Promise<void>;
   onDelete?: (id: string) => Promise<void>;
   /** 流水读取失败（保留上次数据展示）；null 表示无错误 */
   loadError?: string | null;
@@ -53,6 +66,7 @@ export function GridTradeJournal({
   trades,
   strategyId,
   onStrategyChange,
+  onEdit,
   onDelete,
   loadError,
   onRetry,
@@ -60,11 +74,21 @@ export function GridTradeJournal({
 }: GridTradeJournalProps) {
   const { modal, message } = App.useApp();
   const [sideFilter, setSideFilter] = useState<'all' | 'buy' | 'sell'>('all');
+  const [editingTradeId, setEditingTradeId] = useState<string | null>(null);
+  const [editDefaults, setEditDefaults] =
+    useState<GridTradeEntryDefaults | null>(null);
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editSubmitting, setEditSubmitting] = useState(false);
+  const editSubmittingRef = useRef(false);
 
   const strategyMap = useMemo(() => {
     const map = new Map(strategies.map(s => [s.id, s]));
     return map;
   }, [strategies]);
+
+  const tradeMap = useMemo(() => {
+    return new Map(trades.map(t => [t.id, t]));
+  }, [trades]);
 
   const deletableIds = useMemo(
     () => computeDeletableTradeIds(trades),
@@ -86,6 +110,61 @@ export function GridTradeJournal({
     return () => {
       mountedRef.current = false;
     };
+  }, []);
+
+  const openEdit = useCallback(
+    (id: string) => {
+      const target = tradeMap.get(id);
+      if (!target) return;
+      const strategy = strategyMap.get(target.strategyId);
+      const priceUnit = strategy?.config.params.priceUnit ?? 0.001;
+      const bounds = computeTradeEditQtyBounds(trades, target.id);
+      setEditingTradeId(target.id);
+      setEditDefaults({
+        mode: 'edit',
+        side: target.side,
+        levelKey: target.levelKey,
+        price: target.price,
+        qty: target.qty,
+        tradeDate: target.tradeDate,
+        minQty: bounds.minQty,
+        maxSellQty: bounds.maxQty,
+        priceDecimals: getPriceDecimals(priceUnit),
+      });
+      setEditModalOpen(true);
+    },
+    [strategyMap, tradeMap, trades]
+  );
+
+  const handleEditSubmit = useCallback(
+    async (values: GridStrategyTradeUpdatePayload) => {
+      if (!onEdit || !editingTradeId || editSubmittingRef.current) return;
+      editSubmittingRef.current = true;
+      setEditSubmitting(true);
+      try {
+        await onEdit(editingTradeId, values);
+        if (mountedRef.current) {
+          message.success('已更新该笔流水');
+          setEditModalOpen(false);
+        }
+      } catch (e) {
+        if (mountedRef.current) {
+          message.error(describeError(e, '更新失败，请重试'));
+        }
+      } finally {
+        editSubmittingRef.current = false;
+        if (mountedRef.current) {
+          setEditSubmitting(false);
+        }
+      }
+    },
+    [editingTradeId, message, onEdit]
+  );
+
+  const closeEditModal = useCallback(() => setEditModalOpen(false), []);
+  const clearEditState = useCallback(() => {
+    setEditDefaults(null);
+    setEditingTradeId(null);
   }, []);
 
   /** 删除单笔流水：按 ID 在途去重，取消后再次确认同一条目不并发第二个请求。
@@ -229,34 +308,47 @@ export function GridTradeJournal({
           </span>
         ),
     },
-    ...(onDelete
+    ...(onEdit || onDelete
       ? [
           {
             title: '操作',
             key: 'actions',
-            width: 80,
-            render: (_: unknown, r: JournalRow) =>
-              deletableIds.has(r.id) ? (
-                <Button
-                  type="link"
-                  danger
-                  size="small"
-                  onClick={() => {
-                    // 消费 confirm 返回的 thenable：antd 据此切换为静默模式，
-                    // onOk 抛错保留弹窗可重试的同时不再冒泡 unhandledrejection
-                    void modal.confirm({
-                      title: `删除 ${r.date} 的${r.side === 'buy' ? '买入' : '卖出'}流水？`,
-                      content: '删除后将重新计算该档持仓与已实现盈亏。',
-                      okText: '删除',
-                      okButtonProps: { danger: true },
-                      cancelText: '取消',
-                      onOk: () => deleteTrade(r.id),
-                    }).then(() => undefined, () => undefined);
-                  }}
-                >
-                  删除
-                </Button>
-              ) : null,
+            width: onEdit && onDelete ? 116 : 80,
+            render: (_: unknown, r: JournalRow) => (
+              <Space size={4}>
+                {onEdit ? (
+                  <Button
+                    type="link"
+                    size="small"
+                    onClick={() => openEdit(r.id)}
+                  >
+                    编辑
+                  </Button>
+                ) : null}
+                {onDelete ? (
+                  <Button
+                    type="link"
+                    danger
+                    size="small"
+                    disabled={!deletableIds.has(r.id)}
+                    onClick={() => {
+                      // 消费 confirm 返回的 thenable：antd 据此切换为静默模式，
+                      // onOk 抛错保留弹窗可重试的同时不再冒泡 unhandledrejection
+                      void modal.confirm({
+                        title: `删除 ${r.date} 的${r.side === 'buy' ? '买入' : '卖出'}流水？`,
+                        content: '删除后将重新计算该档持仓与已实现盈亏。',
+                        okText: '删除',
+                        okButtonProps: { danger: true },
+                        cancelText: '取消',
+                        onOk: () => deleteTrade(r.id),
+                      }).then(() => undefined, () => undefined);
+                    }}
+                  >
+                    删除
+                  </Button>
+                ) : null}
+              </Space>
+            ),
           } satisfies ColumnsType<JournalRow>[number],
         ]
       : []),
@@ -350,9 +442,19 @@ export function GridTradeJournal({
           columns={columns}
           dataSource={rows}
           pagination={{ pageSize: 20, hideOnSinglePage: true }}
-          scroll={{ x: 920 }}
+          scroll={{ x: 960 }}
         />
       )}
+      {onEdit ? (
+        <GridTradeEntryModal
+          open={editModalOpen}
+          loading={editSubmitting}
+          defaults={editDefaults}
+          onCancel={closeEditModal}
+          afterClose={clearEditState}
+          onSubmit={handleEditSubmit}
+        />
+      ) : null}
     </Space>
   );
 }
