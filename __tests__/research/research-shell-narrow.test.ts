@@ -29,6 +29,16 @@ jest.mock('antd', () => ({
   Tooltip: ({ children }: { children: ReactNode }) => children,
 }));
 jest.mock('@/hooks/use-media-query', () => ({ useMediaQuery: jest.fn() }));
+jest.mock('@/lib/supabase/client', () => ({
+  createBrowserSupabaseClient: () => ({
+    auth: {
+      getUser: () => Promise.resolve({ data: { user: null }, error: null }),
+      onAuthStateChange: () => ({
+        data: { subscription: { unsubscribe: jest.fn() } },
+      }),
+    },
+  }),
+}));
 
 const mockedUseMediaQuery = jest.mocked(useMediaQuery);
 const NARROW_QUERY = '(max-width: 720px)';

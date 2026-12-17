@@ -350,6 +350,42 @@ test.describe('网格策略', () => {
     await expect(sellDialog).toBeHidden();
     expect(pageErrors).toEqual([]);
   });
+
+  test('已登录时登录信息位于投研顶栏右侧，退出登录同步清理页面登录态', async ({
+    page,
+    context,
+  }) => {
+    await setupJournalEditFixtures(page, context);
+    await page.route('**/auth/v1/logout*', route =>
+      route.fulfill({ status: 204, body: '' })
+    );
+
+    await page.goto('/view/grid?tab=journal');
+    const topbarMenu = page.locator('.research-head').getByRole('button', {
+      name: '用户菜单',
+    });
+    const gridInnerMenu = page.locator('.grid-shell').getByRole('button', {
+      name: '用户菜单',
+    });
+
+    await expect(topbarMenu).toBeVisible({ timeout: 15_000 });
+    await expect(topbarMenu).toContainText('AbnerSunLabs');
+    await expect(gridInnerMenu).toHaveCount(0);
+    await expect(page.locator('tbody tr.ant-table-row')).toHaveCount(2, {
+      timeout: 15_000,
+    });
+
+    // 窄屏同样只保留在顶栏右侧，不再落入网格卡片标题行
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(topbarMenu).toBeVisible();
+    await expect(gridInnerMenu).toHaveCount(0);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await topbarMenu.click();
+    await page.getByRole('menuitem', { name: '退出登录' }).click();
+    await expect(topbarMenu).toHaveCount(0);
+    await expect(page.getByText('登录后查看成交流水')).toBeVisible();
+  });
 });
 
 interface MockTradeRow {
@@ -468,6 +504,9 @@ async function seedMockSupabaseSession(context: BrowserContext) {
     aud: 'authenticated',
     role: 'authenticated',
     email: 'e2e@example.com',
+    user_metadata: {
+      user_name: 'AbnerSunLabs',
+    },
   };
   const session = {
     access_token: 'e2e-access-token',

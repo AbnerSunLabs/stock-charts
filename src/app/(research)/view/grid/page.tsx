@@ -1,7 +1,6 @@
 'use client';
 
 import { LoginModal } from '@/components/auth/login-modal';
-import { UserMenu } from '@/components/auth/user-menu';
 import { GridAntdProvider } from '@/components/grid/grid-antd-provider';
 import { GridCalculatorView } from '@/components/grid/grid-calculator-view';
 import {
@@ -135,6 +134,21 @@ function GridStrategyPageInner() {
     [replaceParams]
   );
 
+  const resetCalculatorDraft = useCallback(() => {
+    replaceParams(DEFAULT_GRID_PARAMS);
+    setDynamicGridEnabled(false);
+    setDynamicGridMode('stable');
+    setResult(null);
+    setGeneratedConfig(null);
+    setGeneratedDirty(false);
+    setParamsDrawerOpen(false);
+    baselineConfigRef.current = {
+      params: DEFAULT_GRID_PARAMS,
+      dynamicGridEnabled: false,
+      dynamicGridMode: 'stable',
+    };
+  }, [replaceParams]);
+
   // 单一策略仓储实例，供 persistence 与 board 共享
   const strategyRepo = useMemo(
     () => new GridStrategyRepository(createBrowserSupabaseClient()),
@@ -158,6 +172,12 @@ function GridStrategyPageInner() {
     },
     onDeleteCurrentStrategy: () => {
       setGeneratedDirty(true);
+    },
+    onSignedOut: wasCloud => {
+      setOpeningStrategyId(null);
+      if (wasCloud) {
+        resetCalculatorDraft();
+      }
     },
   });
 
@@ -283,21 +303,6 @@ function GridStrategyPageInner() {
       cancelText: '取消',
       onOk: onConfirm,
     }).then(() => undefined, () => undefined);
-  };
-
-  const resetCalculatorDraft = () => {
-    replaceParams(DEFAULT_GRID_PARAMS);
-    setDynamicGridEnabled(false);
-    setDynamicGridMode('stable');
-    setResult(null);
-    setGeneratedConfig(null);
-    setGeneratedDirty(false);
-    setParamsDrawerOpen(false);
-    baselineConfigRef.current = {
-      params: DEFAULT_GRID_PARAMS,
-      dynamicGridEnabled: false,
-      dynamicGridMode: 'stable',
-    };
   };
 
   const handleCreateGridStrategy = () => {
@@ -470,15 +475,6 @@ function GridStrategyPageInner() {
     }).then(() => undefined, () => undefined);
   };
 
-  const handleSignedOut = () => {
-    const wasCloud = persistence.currentStrategy !== null;
-    persistence.handleSignedOut();
-    setOpeningStrategyId(null);
-    if (wasCloud) {
-      resetCalculatorDraft();
-    }
-  };
-
   const paramsPanelProps = {
     minTradeUnit: params.minTradeUnit,
     onMinTradeUnitChange: (value: number | null) =>
@@ -527,19 +523,9 @@ function GridStrategyPageInner() {
       <div className="site-container site-container--grid py-6 sm:py-8">
         <header className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <div className="flex items-center justify-between gap-3">
-              <h1 className="m-0 text-xl font-semibold tracking-[-0.025em] text-[var(--foreground)]">
-                网格交易策略
-              </h1>
-              {persistence.user ? (
-                <div className="sm:hidden shrink-0">
-                  <UserMenu
-                    user={persistence.user}
-                    onSignedOut={handleSignedOut}
-                  />
-                </div>
-              ) : null}
-            </div>
+            <h1 className="m-0 text-xl font-semibold tracking-[-0.025em] text-[var(--foreground)]">
+              网格交易策略
+            </h1>
             <p className="mt-1.5 max-w-2xl text-[13px] text-[var(--muted-foreground)]">
               配置价格边界与弹药，生成档位并查看资金压力与收益推演
             </p>
@@ -556,14 +542,6 @@ function GridStrategyPageInner() {
             >
               我的策略
             </Button>
-            {persistence.user ? (
-              <div className="hidden sm:inline-flex">
-                <UserMenu
-                  user={persistence.user}
-                  onSignedOut={handleSignedOut}
-                />
-              </div>
-            ) : null}
           </div>
         </header>
 

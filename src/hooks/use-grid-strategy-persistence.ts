@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
+import { notifyAuthSessionInvalidated } from '@/hooks/use-browser-auth-user';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { describeError } from '@/lib/describe-error';
 import { GridStrategyRepository } from '@/lib/supabase/grid-strategy-repository';
@@ -24,6 +25,8 @@ export interface UseGridStrategyPersistenceOptions {
   onOpenStrategy: (strategy: SavedGridStrategyV1) => void;
   onRestorePendingSave: (payload: GridStrategySavePayload) => void;
   onDeleteCurrentStrategy: () => void;
+  /** 登出或跨标签页切换账号清理页面态（参数表示清理前是否正打开着云端策略） */
+  onSignedOut?: (wasCloudStrategyOpen: boolean) => void;
   /** 测试可注入；默认用浏览器 Supabase 客户端 */
   repository?: GridStrategyRepository;
 }
@@ -86,8 +89,13 @@ function getSessionStorage(): Storage | null {
 export function useGridStrategyPersistence(
   options: UseGridStrategyPersistenceOptions
 ): UseGridStrategyPersistenceReturn {
-  const { onOpenStrategy, onRestorePendingSave, onDeleteCurrentStrategy, repository } =
-    options;
+  const {
+    onOpenStrategy,
+    onRestorePendingSave,
+    onDeleteCurrentStrategy,
+    onSignedOut,
+    repository,
+  } = options;
   const repo = useMemo(
     () => repository ?? new GridStrategyRepository(createBrowserSupabaseClient()),
     [repository]
@@ -115,13 +123,23 @@ export function useGridStrategyPersistence(
   // 登出代际：登出时递增。在途的保存、更新、改名完成后据此丢弃结果，
   // 不把旧账号的策略写回已清空的页面
   const userSessionRef = useRef(0);
+  const authEpochRef = useRef(0);
   const restoredRef = useRef(false);
+  const userRef = useRef<User | null>(null);
+  userRef.current = user;
+  const currentStrategyRef = useRef<GridStrategyMetadata | null>(null);
+  currentStrategyRef.current = currentStrategy;
+  const onSignedOutRef = useRef(onSignedOut);
+  onSignedOutRef.current = onSignedOut;
 
   const handleAuthError = useCallback((error: unknown): boolean => {
     const message = error instanceof Error ? error.message : String(error);
     if (message.includes('登录状态已失效')) {
+      authEpochRef.current += 1;
+      userRef.current = null;
       setUser(null);
       setLoginOpen(true);
+      notifyAuthSessionInvalidated();
       return true;
     }
     return false;
@@ -152,12 +170,14 @@ export function useGridStrategyPersistence(
 
   useEffect(() => {
     let cancelled = false;
+    const initialAuthEpoch = ++authEpochRef.current;
     (async () => {
       try {
         const client = createBrowserSupabaseClient();
         const { data, error } = await client.auth.getUser();
-        if (cancelled) return;
+        if (cancelled || authEpochRef.current !== initialAuthEpoch) return;
         const nextUser = !error && data.user ? data.user : null;
+        userRef.current = nextUser;
         setUser(nextUser);
 
         const storage = getSessionStorage();
@@ -194,7 +214,10 @@ export function useGridStrategyPersistence(
         }
       } catch {
         // getUser 内部 fetch 失败时会抛（如 response 为 undefined），按未登录处理
-        if (!cancelled) setUser(null);
+        if (!cancelled && authEpochRef.current === initialAuthEpoch) {
+          userRef.current = null;
+          setUser(null);
+        }
       } finally {
         if (!cancelled) setAuthLoading(false);
       }
@@ -234,7 +257,9 @@ export function useGridStrategyPersistence(
       try {
         const strategy = await repo.get(id);
         if (session !== openSessionRef.current) return false;
-        setCurrentStrategy(toMeta(strategy));
+        const meta = toMeta(strategy);
+        currentStrategyRef.current = meta;
+        setCurrentStrategy(meta);
         onOpenStrategy(strategy);
         setLibraryOpen(false);
         return true;
@@ -279,6 +304,7 @@ export function useGridStrategyPersistence(
         // 等待期间已登出：结果不写回已清空的页面
         if (userSession !== userSessionRef.current) return;
         const meta = toMeta(created);
+        currentStrategyRef.current = meta;
         setCurrentStrategy(meta);
         setStrategies(prev =>
           sortByUpdatedAtDesc([meta, ...prev.filter(s => s.id !== meta.id)])
@@ -312,6 +338,7 @@ export function useGridStrategyPersistence(
         // 等待期间已登出：结果不写回已清空的页面
         if (userSession !== userSessionRef.current) return;
         const meta = toMeta(updated);
+        currentStrategyRef.current = meta;
         setCurrentStrategy(meta);
         setStrategies(prev =>
           sortByUpdatedAtDesc([meta, ...prev.filter(s => s.id !== meta.id)])
@@ -362,6 +389,7 @@ export function useGridStrategyPersistence(
         await repo.delete(id);
         setStrategies(prev => prev.filter(s => s.id !== id));
         if (currentStrategy?.id === id) {
+          currentStrategyRef.current = null;
           setCurrentStrategy(null);
           onDeleteCurrentStrategy();
         }
@@ -389,14 +417,20 @@ export function useGridStrategyPersistence(
   );
 
   const clearCurrentStrategy = useCallback(() => {
+    currentStrategyRef.current = null;
     setCurrentStrategy(null);
   }, []);
 
   const handleSignedOut = useCallback(() => {
+    const wasCloud = currentStrategyRef.current !== null;
     // 登出作废在途的打开、保存、更新、改名：旧请求 settle 后不得再写入任何状态
+    authEpochRef.current += 1;
     userSessionRef.current += 1;
     cancelInFlightOpen();
+    currentStrategyRef.current = null;
+    userRef.current = null;
     setUser(null);
+    setAuthLoading(false);
     setCurrentStrategy(null);
     setStrategies([]);
     setListError(null);
@@ -404,7 +438,49 @@ export function useGridStrategyPersistence(
     setLoginOpen(false);
     const storage = getSessionStorage();
     if (storage) clearAllGridStrategyPendingIntents(storage);
+    onSignedOutRef.current?.(wasCloud);
   }, [cancelInFlightOpen]);
+
+  // 响应顶栏 UserMenu 退出登录以及跨标签页登出/切换账号
+  useEffect(() => {
+    let unsubscribe: (() => void) | null = null;
+    try {
+      const client = createBrowserSupabaseClient();
+      if (typeof client.auth.onAuthStateChange === 'function') {
+        const { data } = client.auth.onAuthStateChange((event, session) => {
+          if (event === 'SIGNED_OUT') {
+            handleSignedOut();
+            return;
+          }
+          if (
+            event === 'SIGNED_IN' ||
+            event === 'USER_UPDATED' ||
+            event === 'TOKEN_REFRESHED'
+          ) {
+            const nextUser = session?.user ?? null;
+            if (!nextUser) {
+              handleSignedOut();
+              return;
+            }
+            if (userRef.current && userRef.current.id !== nextUser.id) {
+              handleSignedOut();
+            }
+            // 同账号登录/刷新不递增 authEpochRef，保证首屏在途 getUser 仍能完成待保存草稿与策略库恢复
+            userRef.current = nextUser;
+            setUser(nextUser);
+            setAuthLoading(false);
+            if (event === 'SIGNED_IN') setLoginOpen(false);
+          }
+        });
+        unsubscribe = () => data.subscription.unsubscribe();
+      }
+    } catch {
+      // 环境变量缺失或测试环境未注入 Supabase 客户端时跳过监听
+    }
+    return () => {
+      unsubscribe?.();
+    };
+  }, [handleSignedOut]);
 
   return {
     user,

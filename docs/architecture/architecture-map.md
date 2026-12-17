@@ -55,7 +55,7 @@ flowchart TD
 
 | 状态域 | 权威所有者 | 存储/生命周期 | 说明 |
 |---|---|---|---|
-| **Auth 会话与允许名单** | `AuthGate`（挂载于 `src/app/view/family/layout.tsx`）+ `src/lib/supabase/auth.ts` | Supabase Auth Session | 家庭财务子路由共享同一 AuthGate，跨页切路由不重验 |
+| **Auth 会话与允许名单** | `AuthGate`（挂载于 `src/app/view/family/layout.tsx`）、`useBrowserAuthUser`（投研外壳顶栏会话展示）+ `src/lib/supabase/auth.ts` | Supabase Auth Session | 家庭财务子路由共享同一 AuthGate，跨页切路由不重验；投研工具顶栏统一展示已登录账号 |
 | **Grid 参数草稿（含动态网格开关/模式）** | `useGridParams` | React state（客户端） | 单一草稿源，避免 `page.tsx` 与 hook 拆分持态 |
 | **Grid 计算结果与工作流** | `useGridCalculator` + `useGridStrategyPersistence` | React state + Supabase `grid_strategies` + `sessionStorage`（待保存草稿） | 策略列表与看板共享统一仓储与刷新节律 |
 | **Grid 交易流水** | `useGridStrategyTrades` | Supabase `grid_strategy_trades` | 关联策略的实盘成交，同步供 `index-levels` 观察页读取 |

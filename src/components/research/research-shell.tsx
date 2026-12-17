@@ -20,11 +20,13 @@ import {
   type RefObject,
 } from 'react';
 
+import { UserMenu } from '@/components/auth/user-menu';
 import { SiteTitle } from '@/components/brand/site-title';
 import {
   RESEARCH_TOOLS,
   resolveResearchMenuKey,
 } from '@/components/research/research-catalog';
+import { useBrowserAuthUser } from '@/hooks/use-browser-auth-user';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { trapTabKey } from '@/lib/focus-trap';
 
@@ -175,6 +177,17 @@ function RailToggleIcon({ folded }: { folded: boolean }) {
  * 点开后侧栏盖在内容上并带一层遮罩，内容的宽度前后不变。
  * 换页淡入挂在 .research-content 的直接子级上：路由内容或加载骨架换入即重播。
  */
+
+/** 顶栏右侧已登录用户信息：跨投研工具统一展示头像、用户名与退出登录菜单。 */
+function ResearchHeadUserSlot() {
+  const { user, clearUser } = useBrowserAuthUser();
+  if (!user) return null;
+  return (
+    <div className="research-head-right">
+      <UserMenu user={user} onSignedOut={clearUser} />
+    </div>
+  );
+}
 
 /** 侧栏和内容区以外已经挂上的对话框。登录窗进场时焦点还停在侧栏上，也要把键盘交给它。 */
 function foreignDialogOpen(rail: HTMLElement | null, stage: HTMLElement | null): boolean {
@@ -333,6 +346,7 @@ export function ResearchShell({ children }: { children: ReactNode }) {
           <span className="research-head-title" aria-hidden="true">
             投研工具 / {activeToolLabel}
           </span>
+          <ResearchHeadUserSlot />
         </div>
         <div className="research-content">{children}</div>
       </div>

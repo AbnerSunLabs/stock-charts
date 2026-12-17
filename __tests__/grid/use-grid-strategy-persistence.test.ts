@@ -8,6 +8,7 @@ import {
   useGridStrategyPersistence,
   type UseGridStrategyPersistenceReturn,
 } from '@/hooks/use-grid-strategy-persistence';
+import { useBrowserAuthUser } from '@/hooks/use-browser-auth-user';
 import type { GridStrategyRepository } from '@/lib/supabase/grid-strategy-repository';
 import {
   PENDING_GRID_STRATEGY_LIBRARY_KEY,
@@ -26,11 +27,20 @@ import type {
 import { deferred } from './deferred';
 
 const getUserMock = jest.fn();
+let authStateListener:
+  | ((event: string, session: { user: User } | null) => void)
+  | null = null;
 
 jest.mock('@/lib/supabase/client', () => ({
   createBrowserSupabaseClient: () => ({
     auth: {
       getUser: getUserMock,
+      onAuthStateChange: (
+        cb: (event: string, session: { user: User } | null) => void
+      ) => {
+        authStateListener = cb;
+        return { data: { subscription: { unsubscribe: jest.fn() } } };
+      },
     },
   }),
 }));
@@ -72,6 +82,7 @@ describe('useGridStrategyPersistence', () => {
   let onOpenStrategy: jest.Mock;
   let onRestorePendingSave: jest.Mock;
   let onDeleteCurrentStrategy: jest.Mock;
+  let onSignedOut: jest.Mock;
   let repository: {
     list: jest.Mock;
     get: jest.Mock;
@@ -88,9 +99,11 @@ describe('useGridStrategyPersistence', () => {
 
   beforeEach(() => {
     window.sessionStorage.clear();
+    authStateListener = null;
     onOpenStrategy = jest.fn();
     onRestorePendingSave = jest.fn();
     onDeleteCurrentStrategy = jest.fn();
+    onSignedOut = jest.fn();
     repository = {
       list: jest.fn().mockResolvedValue([]),
       get: jest.fn(),
@@ -118,6 +131,7 @@ describe('useGridStrategyPersistence', () => {
       onOpenStrategy,
       onRestorePendingSave,
       onDeleteCurrentStrategy,
+      onSignedOut,
       repository: repository as unknown as GridStrategyRepository,
     });
     useEffect(() => {
@@ -629,6 +643,96 @@ describe('useGridStrategyPersistence', () => {
         await Promise.resolve();
       });
       expect(authCalls.count).toBe(1);
+    });
+  });
+
+  describe('顶栏登出、换号与会话失效联动', () => {
+    it('收到 SIGNED_OUT 事件时清理已打开的云端策略并回调 onSignedOut(true)', async () => {
+      const userA = { id: 'user-a' } as User;
+      getUserMock.mockResolvedValue({ data: { user: userA }, error: null });
+      const payload = buildPayload();
+      repository.get.mockResolvedValue({
+        ...meta({ id: 'strategy-1', name: '云端策略' }),
+        config: payload.config,
+        resultSnapshot: payload.resultSnapshot,
+      } satisfies SavedGridStrategyV1);
+
+      await mount();
+      await act(async () => {
+        await latest!.openStrategy('strategy-1');
+      });
+      expect(latest?.currentStrategy?.id).toBe('strategy-1');
+
+      await act(async () => {
+        authStateListener?.('SIGNED_OUT', null);
+      });
+
+      expect(latest?.user).toBeNull();
+      expect(latest?.currentStrategy).toBeNull();
+      expect(onSignedOut).toHaveBeenCalledWith(true);
+    });
+
+    it('跨标签页切换至另一账号时，先清理原账号云端策略再切换到新账号', async () => {
+      const userA = { id: 'user-a' } as User;
+      const userB = { id: 'user-b' } as User;
+      getUserMock.mockResolvedValue({ data: { user: userA }, error: null });
+      const payload = buildPayload();
+      repository.get.mockResolvedValue({
+        ...meta({ id: 'strategy-a', name: 'A的策略' }),
+        config: payload.config,
+        resultSnapshot: payload.resultSnapshot,
+      } satisfies SavedGridStrategyV1);
+
+      await mount();
+      await act(async () => {
+        await latest!.openStrategy('strategy-a');
+      });
+      expect(latest?.currentStrategy?.id).toBe('strategy-a');
+
+      await act(async () => {
+        authStateListener?.('SIGNED_IN', { user: userB });
+      });
+
+      expect(onSignedOut).toHaveBeenCalledWith(true);
+      expect(latest?.currentStrategy).toBeNull();
+      expect(latest?.strategies).toEqual([]);
+      expect(latest?.user?.id).toBe('user-b');
+    });
+
+    it('仓储抛出登录状态已失效时，同步清空顶栏 useBrowserAuthUser 的用户态', async () => {
+      const userA = { id: 'user-a' } as User;
+      getUserMock.mockResolvedValue({ data: { user: userA }, error: null });
+      repository.list.mockRejectedValue(new Error('登录状态已失效，请重新登录'));
+
+      let topbarUser: User | null = null;
+      function CombinedHarness() {
+        const shellAuth = useBrowserAuthUser();
+        const api = useGridStrategyPersistence({
+          onOpenStrategy,
+          onRestorePendingSave,
+          onDeleteCurrentStrategy,
+          onSignedOut,
+          repository: repository as unknown as GridStrategyRepository,
+        });
+        useEffect(() => {
+          topbarUser = shellAuth.user;
+          latest = api;
+        });
+        return null;
+      }
+
+      await act(async () => {
+        root.render(createElement(CombinedHarness));
+      });
+      expect(topbarUser).toEqual(userA);
+
+      await act(async () => {
+        await latest!.openLibrary();
+      });
+
+      expect(latest?.user).toBeNull();
+      expect(latest?.loginOpen).toBe(true);
+      expect(topbarUser).toBeNull();
     });
   });
 });
