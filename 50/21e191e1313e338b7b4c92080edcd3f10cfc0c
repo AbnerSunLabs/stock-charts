@@ -1,0 +1,33 @@
+docs/design/interaction-guidelines.md
+  s_121fa477b646b5::t_eeeefed2ce0a6c 239,246-249,252-265
+  s_121fa477b646b5::t_bbbde345709d25 224
+rules/design-system-scope.md
+  s_121fa477b646b5::t_db67a3e5c6bffe 4
+.cursor/rules/destructive-confirm.mdc
+  s_121fa477b646b5::t_3fb1561286e319 2,6,8,10-22,25-32,34,37,40,45,61-71
+.cursor/rules/form-field-chrome.mdc
+  s_121fa477b646b5::t_d65a7537f72e54 2
+  s_121fa477b646b5::t_9d964ec782ef3d 23-24,27-34
+CLAUDE.md
+  s_121fa477b646b5::t_a8d4c6a114343a 59-61
+docs/architecture/governance-backlog.md
+  s_121fa477b646b5::t_ae6a45f48b0a72 111
+docs/architecture/pending-decisions.md
+  s_121fa477b646b5::t_f74301622ace67 86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "5021e191e1313e338b7b4c92080edcd3f10cfc0c",
+  "prompts": {},
+  "sessions": {
+    "s_121fa477b646b5": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "af47c19f-7793-4824-bebb-29adf27a1a79",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
