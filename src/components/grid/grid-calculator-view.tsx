@@ -90,19 +90,20 @@ export function GridCalculatorView({
   useGSAP(
     () => {
       const region = resultRegionRef.current;
-      if (!region || isReducedMotion()) return;
+      if (!region) return;
+      const reduce = isReducedMotion();
       if (!resultEntrancePlayedRef.current) {
         resultEntrancePlayedRef.current = true;
         const cards = region.querySelectorAll('.grid-result-card');
         gsap.fromTo(
           cards,
-          { autoAlpha: 0, y: 12 },
+          { autoAlpha: 0, y: reduce ? 0 : 12 },
           {
             autoAlpha: 1,
             y: 0,
             duration: MOTION.duration.medium,
             ease: MOTION.ease.out,
-            stagger: MOTION.stagger.card,
+            stagger: reduce ? 0 : MOTION.stagger.card,
           }
         );
         return;

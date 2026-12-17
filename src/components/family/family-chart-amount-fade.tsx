@@ -5,7 +5,7 @@ import {
   FamilyAmountVisibilityProvider,
   useFamilyAmountVisibility,
 } from '@/components/family/family-amount-visibility';
-import { MOTION, isReducedMotion } from '@/lib/motion-tokens';
+import { MOTION } from '@/lib/motion-tokens';
 
 /**
  * 金额显隐切换时四类图表（趋势折线 / 桑基 / 结构环图 / 历史折线）的统一淡切容器。
@@ -15,7 +15,7 @@ import { MOTION, isReducedMotion } from '@/lib/motion-tokens';
  *   图表通过 G2 update 通道原地更新 labelFormatter / 节点文案（禁止 key 重挂载整图，
  *   不再重播入场动画）→ 再淡入（90ms），总计 small 档 180ms；
  * - 4 个图表共用同一时长与曲线，同屏节奏一致；
- * - reduced-motion 下跳过淡切，立即切换到终态。
+ * - 减少动态效果时仍做这一拍透明度淡切（没有位移或模糊）。
  */
 export function FamilyChartAmountFade({ children }: { children: ReactNode }) {
   const liveVisible = useFamilyAmountVisibility();
@@ -26,10 +26,6 @@ export function FamilyChartAmountFade({ children }: { children: ReactNode }) {
     if (liveVisible === chartVisible) {
       // 快速切回原状态：取消未完成的淡切，立即恢复显示
       setDipped(false);
-      return;
-    }
-    if (isReducedMotion()) {
-      setChartVisible(liveVisible);
       return;
     }
     setDipped(true);

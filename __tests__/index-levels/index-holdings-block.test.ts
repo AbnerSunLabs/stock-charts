@@ -555,7 +555,7 @@ describe('前十大持仓区块', () => {
     }
   });
 
-  it('系统关了动效时提示卡收起：淡出是瞬间的，位置也马上清掉', async () => {
+  it('系统关了动效时提示卡收起：仍等透明度淡出结束再清位置', async () => {
     jest.useFakeTimers();
     // 测试环境本来没有 matchMedia：临时装一个，报告「用户关掉了动效」
     Object.defineProperty(window, 'matchMedia', {
@@ -573,6 +573,11 @@ describe('前十大持仓区块', () => {
         slice?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
       });
 
+      // 减少动态效果仍保留透明度淡出，定位要留到淡出结束，避免卡片中途跳走
+      expect(tip()?.style.transform).not.toBe('');
+      await act(async () => {
+        jest.advanceTimersByTime(120);
+      });
       expect(tip()?.style.transform).toBe('');
     } finally {
       Reflect.deleteProperty(window, 'matchMedia');

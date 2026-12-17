@@ -158,7 +158,10 @@
     .home-final-b .feature-tools .chart-paper { border-color: rgba(67,56,202,.18); }
     /* 桌面下两张纸片同高，292px 刚好包住家庭纸片。 */
     .home-final-b .family-paper, .home-final-b .tools-paper { min-height: 292px; }
-    .home-final-b .feature-panel:hover .chart-paper, .home-final-b .feature-panel:focus-visible .chart-paper { transform: translateY(-4px); }
+    /* 低频大卡片入口才上浮，最多 2px，且只在有悬停的设备上。 */
+    @media (hover: hover) {
+      .home-final-b .feature-panel:hover .chart-paper { transform: translateY(-2px); }
+    }
     /* 按压确认：按下时纸片从悬停上浮位回落，松手回弹，交代「按下生效」。 */
     .home-final-b .feature-panel:active:not(:disabled) .chart-paper { transform: translateY(0); }
     .home-final-b .paper-head { display: flex; align-items: center; justify-content: space-between; }
@@ -206,12 +209,11 @@
     .home-final-b .panel-button { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border: 1px solid; border-radius: 999px; background: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; transition: background-color var(--motion-duration-small) var(--motion-ease-out), color var(--motion-duration-small) var(--motion-ease-out), border-color var(--motion-duration-small) var(--motion-ease-out), transform var(--motion-duration-micro) var(--motion-ease-out); }
     .home-final-b .feature-family .panel-button { border-color: rgba(168,90,28,.22); }
     .home-final-b .feature-tools .panel-button { border-color: rgba(67,56,202,.20); }
-    .home-final-b .panel-button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--motion-duration-micro) var(--motion-ease-out), opacity var(--motion-duration-micro) var(--motion-ease-out); }
+    .home-final-b .panel-button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: opacity var(--motion-duration-micro) var(--motion-ease-out); }
     /* 按压确认：整颗胶囊随面板按下压缩，120ms 内回弹。 */
     .home-final-b .feature-panel:active:not(:disabled) .panel-button { transform: scale(var(--motion-press-scale)); }
     .home-final-b .feature-family:hover .panel-button, .home-final-b .feature-family:focus-visible .panel-button { background: var(--apricot-deep); border-color: var(--apricot-deep); color: #fff; }
     .home-final-b .feature-tools:hover .panel-button, .home-final-b .feature-tools:focus-visible .panel-button { background: var(--indigo-deep); border-color: var(--indigo-deep); color: #fff; }
-    .home-final-b .feature-panel:hover .panel-button svg, .home-final-b .feature-panel:focus-visible .panel-button svg { transform: translateX(3px); }
 
     @media (max-width: 900px) {
       .home-final-b .container { width: calc(100% - 40px); }
@@ -232,9 +234,6 @@
       .home-final-b .mini-chart + .mini-chart::before { left: -4px; height: 88px; }
       .home-final-b .mini-chart svg { height: 88px; }
       .home-final-b .mini-chart span { margin-top: 12px; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .home-final-b *, .home-final-b *::before, .home-final-b *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
     }
 
 .home-final-b { min-height: 100vh; line-height: normal; }
@@ -262,3 +261,15 @@
    animation 只随首次挂载播放一次，后续状态更新不会重放。 */
 .home-final-b .feature-family.motion-enter--card { animation-delay: var(--motion-stagger-card); }
 .home-final-b .feature-tools.motion-enter--card { animation-delay: calc(var(--motion-stagger-card) * 2); }
+
+/* 减少动态效果：背景漂移和按钮转圈是循环动画，停掉；大卡片不再上浮。透明度淡入仍留给全局 token。 */
+@media (prefers-reduced-motion: reduce) {
+  .home-final-b .backdrop-glow,
+  .home-final-b .feature-family.is-checking .panel-spinner {
+    animation: none !important;
+  }
+  .home-final-b .feature-panel:hover .chart-paper,
+  .home-final-b .feature-panel:active:not(:disabled) .chart-paper {
+    transform: none;
+  }
+}

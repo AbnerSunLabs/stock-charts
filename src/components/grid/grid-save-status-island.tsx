@@ -43,16 +43,17 @@ export function GridSaveStatusIsland({
 
   useGSAP(
     () => {
-      if (!flashSaved || !checkRef.current || isReducedMotion()) return;
-      /* 保存成功打勾：轻弹簧曲线，仅限这类微小确认，严禁用于大卡片/弹窗 */
+      if (!flashSaved || !checkRef.current) return;
+      const reduce = isReducedMotion();
+      /* 保存成功打勾：轻弹簧只在未开启减少动态效果时使用，严禁用于大卡片/弹窗 */
       gsap.fromTo(
         checkRef.current,
-        { scale: 0.6, autoAlpha: 0 },
+        { scale: reduce ? 1 : 0.6, autoAlpha: 0 },
         {
           scale: 1,
           autoAlpha: 1,
           duration: MOTION.duration.medium,
-          ease: MOTION.ease.spring,
+          ease: reduce ? MOTION.ease.out : MOTION.ease.spring,
         }
       );
     },
