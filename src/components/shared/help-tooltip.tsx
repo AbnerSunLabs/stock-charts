@@ -4,10 +4,12 @@ import { QuestionCircleOutlined } from '@ant-design/icons';
 import { Tooltip, type TooltipProps } from 'antd';
 import type { ReactNode } from 'react';
 
+import { TOOLTIP_Z_INDEX } from '@/lib/layer-z-index';
+
+export { TOOLTIP_Z_INDEX };
+
 type HelpTooltipSize = "sm" | "md";
 type HelpTooltipVariant = "default" | "rich";
-
-export const TOOLTIP_Z_INDEX = 99999;
 
 interface HelpTooltipProps {
   title: ReactNode;

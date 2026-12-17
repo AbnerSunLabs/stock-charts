@@ -22,7 +22,6 @@
   --muted-foreground: var(--muted);
   --border: var(--line);
   --ds-shadow-lg: 0 8px 20px rgba(10, 11, 13, 0.06);
-  --z-tooltip: 99999;
   box-sizing: border-box;
   width: 100%;
   max-width: 1440px;
@@ -1353,7 +1352,7 @@
 }
 
 .index-levels .ant-tooltip {
-  z-index: var(--z-tooltip) !important;
+  z-index: var(--z-tooltip, 11500) !important;
   --antd-arrow-background-color: #ffffff;
 }
 .index-levels .ant-tooltip .ant-tooltip-container {

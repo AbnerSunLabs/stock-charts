@@ -336,9 +336,9 @@ export function GridTradeJournal({
                       // onOk 抛错保留弹窗可重试的同时不再冒泡 unhandledrejection
                       void modal.confirm({
                         title: `删除 ${r.date} 的${r.side === 'buy' ? '买入' : '卖出'}流水？`,
-                        content: '删除后将重新计算该档持仓与已实现盈亏。',
+                        content: '该档持仓与已实现盈亏会按剩余流水重算。',
+                        icon: null,
                         okText: '删除',
-                        okButtonProps: { danger: true },
                         cancelText: '取消',
                         onOk: () => deleteTrade(r.id),
                       }).then(() => undefined, () => undefined);

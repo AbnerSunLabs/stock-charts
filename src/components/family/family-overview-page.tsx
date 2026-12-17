@@ -19,6 +19,7 @@ import {
 } from 'antd';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { describeError } from '@/lib/describe-error';
+import { useConfirmDiscard } from '@/hooks/use-confirm-discard';
 import { useKeyedInFlight } from '@/hooks/use-keyed-in-flight';
 import { FamilyFinanceRepository } from '@/lib/supabase/family-finance-repository';
 import {
@@ -61,6 +62,7 @@ export function FamilyOverviewPage() {
   /** 金额默认隐藏；每次进入页面重置，不持久化。 */
   const [amountsVisible, setAmountsVisible] = useState(false);
   const [memberForm] = Form.useForm();
+  const requestDiscardClose = useConfirmDiscard();
   /** 首屏加载完成后，后续增删改一律静默刷新（不再整页骨架闪一遍） */
   const loadedOnceRef = useRef(false);
   const { removingIds, fadeOutRow, settleRemovals } = useFamilyRowFadeRemoval();
@@ -173,7 +175,15 @@ export function FamilyOverviewPage() {
     <Drawer
       title="家庭成员"
       open={memberDrawer}
-      onClose={() => setMemberDrawer(false)}
+      onClose={() => {
+        requestDiscardClose({
+          isDirty: () => memberForm.isFieldsTouched(),
+          onDiscard: () => {
+            memberForm.resetFields();
+            setMemberDrawer(false);
+          },
+        });
+      }}
       width={360}
     >
       <Table
@@ -215,8 +225,11 @@ export function FamilyOverviewPage() {
                     };
                     // 消费 confirm 返回的 thenable：onOk 抛错保留弹窗的同时不冒泡 unhandledrejection
                     void modal.confirm({
-                      title: '改名',
-                      // 给确定按钮一个固定的 id，回车时触发它
+                      title: `修改成员「${row.name}」的姓名？`,
+                      icon: null,
+                      okText: '保存',
+                      cancelText: '取消',
+                      // 给保存按钮一个固定的 id，输入框回车时触发它
                       okButtonProps: { id: 'rename-member-submit' },
                       content: (
                         <Input
@@ -226,7 +239,7 @@ export function FamilyOverviewPage() {
                             // 中文输入法里按回车是「上屏」，不是提交。
                             // Safari 会先结束输入组合再派发这次按键（isComposing 为假），只能靠 keyCode 229 认出来
                             if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-                            // 回车等同点「确定」：成功关闭、失败保留并提示，走的是同一条路径
+                            // 回车等同点「保存」：成功关闭、失败保留并提示，走的是同一条路径
                             document.getElementById('rename-member-submit')?.click();
                           }}
                         />
@@ -252,8 +265,8 @@ export function FamilyOverviewPage() {
                       // onOk 抛错保留弹窗可重试的同时不再冒泡 unhandledrejection
                       void modal.confirm({
                         title: `删除成员「${row.name}」？`,
+                        icon: null,
                         okText: '删除',
-                        okButtonProps: { danger: true },
                         cancelText: '取消',
                         onOk: () => removeMember(row.id),
                       }).then(() => undefined, () => undefined);

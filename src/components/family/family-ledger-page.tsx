@@ -43,6 +43,7 @@ import {
 import { formatCny, formatDateTime } from '@/lib/family-finance/format';
 import { listTransferTargetOptions } from '@/lib/family-finance/ledger-transfer';
 import { describeError } from '@/lib/describe-error';
+import { useConfirmDiscard } from '@/hooks/use-confirm-discard';
 import { useKeyedInFlight } from '@/hooks/use-keyed-in-flight';
 import { FamilyAmountVisibilityProvider } from '@/components/family/family-amount-visibility';
 import { FamilyAmountVisibilityButton } from '@/components/family/family-amount-visibility-toggle';
@@ -85,6 +86,7 @@ export function FamilyLedgerPage() {
   const loadedOnceRef = useRef(false);
   const { removingIds, fadeOutRow, settleRemovals } = useFamilyRowFadeRemoval();
   const [form] = Form.useForm();
+  const requestDiscardClose = useConfirmDiscard();
   const sideWatch: LedgerSide = Form.useWatch('side', form) ?? 'asset';
   const transferToIdWatch: string | undefined = Form.useWatch('transferToId', form);
   const transferAmountWatch: number | undefined = Form.useWatch('transferAmount', form);
@@ -403,9 +405,9 @@ export function FamilyLedgerPage() {
                 // onOk 抛错保留弹窗可重试的同时不再冒泡 unhandledrejection
                 void modal.confirm({
                   title: `删除条目「${row.name}」？`,
-                  content: '该条目将从账本移除，资产或负债合计随之更新。',
+                  content: '该条目会从账本移除，资产或负债合计随之更新。',
+                  icon: null,
                   okText: '删除',
-                  okButtonProps: { danger: true },
                   cancelText: '取消',
                   onOk: () => removeItem(row.id),
                 }).then(() => undefined, () => undefined);
@@ -673,7 +675,10 @@ export function FamilyLedgerPage() {
         width={640}
         onCancel={() => {
           if (itemSavingRef.current) return;
-          setItemModalOpen(false);
+          requestDiscardClose({
+            isDirty: () => form.isFieldsTouched(),
+            onDiscard: () => setItemModalOpen(false),
+          });
         }}
         onOk={() => saveItem()}
         confirmLoading={itemSaving}

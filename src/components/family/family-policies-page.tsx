@@ -17,6 +17,7 @@ import {
 } from 'antd';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { describeError } from '@/lib/describe-error';
+import { useConfirmDiscard } from '@/hooks/use-confirm-discard';
 import { useKeyedInFlight } from '@/hooks/use-keyed-in-flight';
 import { FamilyFinanceRepository } from '@/lib/supabase/family-finance-repository';
 import {
@@ -77,6 +78,7 @@ export function FamilyPoliciesPage({
   const loadedOnceRef = useRef(false);
   const { removingIds, fadeOutRow, settleRemovals } = useFamilyRowFadeRemoval();
   const [form] = Form.useForm();
+  const requestDiscardClose = useConfirmDiscard();
   const usesSharedMembers = sharedMembers !== undefined;
 
   const reload = useCallback(async () => {
@@ -433,9 +435,9 @@ export function FamilyPoliciesPage({
                     // onOk 抛错保留弹窗可重试的同时不再冒泡 unhandledrejection
                     void modal.confirm({
                       title: `删除保单「${row.name}」？`,
-                      content: '该记录将从保单列表与保障摘要中移除。',
+                      content: '该保单会从列表和保障摘要中移除。',
+                      icon: null,
                       okText: '删除',
-                      okButtonProps: { danger: true },
                       cancelText: '取消',
                       onOk: () => removePolicy(row.id),
                     }).then(() => undefined, () => undefined);
@@ -462,7 +464,11 @@ export function FamilyPoliciesPage({
         title={editing ? '编辑保单' : '添加保单'}
         open={open}
         onCancel={() => {
-          if (!savingRef.current) setOpen(false);
+          if (savingRef.current) return;
+          requestDiscardClose({
+            isDirty: () => form.isFieldsTouched(),
+            onDiscard: () => setOpen(false),
+          });
         }}
         onOk={() => save()}
         confirmLoading={saving}

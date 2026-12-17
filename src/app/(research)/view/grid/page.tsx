@@ -294,12 +294,15 @@ function GridStrategyPageInner() {
       return;
     }
     void modal.confirm({
-      title: '放弃未保存的更改？',
+      title: '放弃未保存的修改？',
       content:
         kind === 'create'
-          ? '当前有未保存的结果或尚未重新生成的参数修改，另起一份将覆盖当前页面。云端已保存的策略不会被删除。'
-          : '当前有未保存的结果或尚未重新生成的参数修改，打开其他策略将覆盖当前页面。',
+          ? '当前页面上未保存的结果和参数修改会被覆盖。云端已保存的策略会保留。'
+          : '当前页面上未保存的结果和参数修改会被覆盖。',
+      icon: null,
       okText: kind === 'create' ? '放弃并新建' : '放弃并打开',
+      okButtonProps: { danger: true },
+      autoFocusButton: null,
       cancelText: '取消',
       onOk: onConfirm,
     }).then(() => undefined, () => undefined);
@@ -455,10 +458,11 @@ function GridStrategyPageInner() {
       title: `删除策略「${strategy.name}」？`,
       content:
         tradeCount > 0
-          ? `该策略及其 ${tradeCount} 笔成交流水将一并永久删除，无法恢复。`
-          : '该策略及其全部成交流水（如有）将一并永久删除，无法恢复。',
+          ? `该策略下的 ${tradeCount} 笔成交流水会一并删除，且无法恢复。`
+          : '该策略下的全部成交流水（如有）会一并删除，且无法恢复。',
       okText: '删除',
       okButtonProps: { danger: true },
+      autoFocusButton: null,
       cancelText: '取消',
       onOk: () =>
         // 按策略 ID 在途去重：取消后再确认同一策略，不并发第二个删除请求
