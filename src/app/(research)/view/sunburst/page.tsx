@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useRef, useCallback, useMemo, useEffect } from 'react';
+import { useState, useRef, useCallback, useMemo } from 'react';
+import { useProgrammaticScroll } from '@/hooks/use-programmatic-scroll';
 import { App } from 'antd';
 import { PositionConfigForm } from '@/components/sunburst/position-config-form';
 import { LazySunburstChart } from '@/components/sunburst/lazy-sunburst-chart';
@@ -21,7 +22,6 @@ import {
   SUNBURST_EXPORT_FILE_PREFIX,
 } from '@/lib/sunburst/export-sunburst-png';
 import { POSITION_CATEGORY_TREE } from '@/lib/sunburst/position-category-tree';
-import { isReducedMotion } from '@/lib/motion-tokens';
 
 /* 状态变化：按钮悬停/按压——只过渡颜色与 transform，按压走 press-scale token，
    时长曲线统一 micro 档，禁止 transition: all */
@@ -142,6 +142,7 @@ export default function SunburstPage() {
   const [chartData, setChartData] = useState<ChartNode[] | null>(null);
   const chartWrapRef = useRef<HTMLDivElement>(null);
   const chartSectionRef = useRef<HTMLElement>(null);
+  const scheduleScroll = useProgrammaticScroll();
   const [chartSize, setChartSize] = useState({ width: 640, height: 640 });
 
   /** 已填持仓合计：总额留空时按它作图（与 sumAllocatedAmount 同一按分归一精度） */
@@ -218,6 +219,13 @@ export default function SunburstPage() {
     message.success(
       totalInvestment == null ? '图表已生成（按持仓合计作图）' : '图表已生成'
     );
+    // 只跟这一次点击走。等待布局期间用户滚回去或继续改金额，这次滚动作废。
+    // 桌面双栏右侧画布已在首屏，只有窄屏单栏才需要把预览区滚进视野。
+    scheduleScroll({
+      delayMs: 180,
+      shouldScroll: () => window.innerWidth < 1024,
+      resolveTarget: () => chartSectionRef.current,
+    });
   }, [
     totalInvestment,
     allocatedTotal,
@@ -225,6 +233,7 @@ export default function SunburstPage() {
     leafAmounts,
     calculatedNodes,
     message,
+    scheduleScroll,
   ]);
 
   const handleFillSample = useCallback(() => {
@@ -240,19 +249,6 @@ export default function SunburstPage() {
     chartSnapshotRef.current = '';
     message.info('已清空配置与图表');
   }, [message]);
-
-  useEffect(() => {
-    if (!chartData?.length) return;
-    // 桌面双栏下右侧画布已在首屏可见，仅窄屏单栏堆叠时滚动到预览区
-    if (typeof window !== 'undefined' && window.innerWidth >= 1024) return;
-    const timer = window.setTimeout(() => {
-      chartSectionRef.current?.scrollIntoView({
-        behavior: isReducedMotion() ? 'auto' : 'smooth',
-        block: 'start',
-      });
-    }, 180);
-    return () => window.clearTimeout(timer);
-  }, [chartData]);
 
   const handleDownloadPng = useCallback(() => {
     const wrap = chartWrapRef.current;

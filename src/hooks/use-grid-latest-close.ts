@@ -11,10 +11,12 @@ import {
 /**
  * 批量读取多个标的对应的最新 ETF 收盘价（供组合看板与计算器复用，避免组件内直连 Supabase）。
  * @param refreshTrigger 可选刷新信号（如看板策略列表引用变化）；即便代码集合不变，信号变化也会重新拉取最新收盘价。
+ * @param enabled 为 false 时不请求（页签被隐藏）。重新变为 true 会再拉一次。
  */
 export function useGridLatestCloses(
   symbols: readonly string[],
-  refreshTrigger?: unknown
+  refreshTrigger?: unknown,
+  enabled = true
 ): Map<string, EtfLatestClose> {
   const [closes, setCloses] = useState<Map<string, EtfLatestClose>>(
     () => new Map()
@@ -32,6 +34,8 @@ export function useGridLatestCloses(
   }, [symbols]);
 
   useEffect(() => {
+    // 看板藏在别的页签后面时不打收盘价。露出后 enabled 变回 true，这里会再跑。
+    if (!enabled) return undefined;
     if (!codesKey) {
       setCloses(prev => (prev.size > 0 ? new Map() : prev));
       return;
@@ -48,7 +52,7 @@ export function useGridLatestCloses(
     return () => {
       cancelled = true;
     };
-  }, [codesKey, refreshTrigger]);
+  }, [codesKey, refreshTrigger, enabled]);
 
   return closes;
 }

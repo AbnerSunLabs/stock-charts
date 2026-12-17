@@ -51,6 +51,7 @@ import {
   defaultLevelId,
   hasPeLine,
   latestClose,
+  missingLevelEssayNote,
   quotesForLevel,
   sliceSpan,
 } from "@/lib/index-levels/tracker-logic";
@@ -270,7 +271,6 @@ export function IndexLevelTracker() {
   const [essayOpen, setEssayOpen] = useState(false);
   const closeEssays = useCallback(() => {
     setEssayOpen(false);
-    document.getElementById("essay-open")?.focus();
   }, []);
 
   useResetOnChange(code, () => {
@@ -409,8 +409,11 @@ export function IndexLevelTracker() {
           </div>
         ) : null}
         {/* 折叠槽常挂载：取消档位选择时 0fr→1fr 收起，下方内容不瞬跳 */}
-        <div className="level-sheet-wrap" data-open={quotes.length > 0 ? "true" : "false"}>
-          <QuoteSheet quotes={quotes} />
+        <div className="level-sheet-wrap" data-open={selected ? "true" : "false"}>
+          <QuoteSheet
+            quotes={quotes}
+            emptyNote={missingLevelEssayNote(selected != null, quotes.length)}
+          />
         </div>
       </section>
 
@@ -724,40 +727,50 @@ function LinkedFundCharts({
   );
 }
 
-function QuoteSheet({ quotes }: { quotes: IndexQuote[] }) {
+function QuoteSheet({
+  quotes,
+  emptyNote,
+}: {
+  quotes: IndexQuote[];
+  emptyNote: string | null;
+}) {
   // key 随贴文集合变化：换对照档时新内容淡入一次（旧内容已被折叠槽收起）。
-  const contentKey = quotes.map((quote) => quote.postId).join("-");
+  const contentKey = emptyNote ?? quotes.map(quote => quote.postId).join("-");
   return (
     <section className="level-sheet" aria-live="polite" aria-label="E大贴文">
       <div className="level-sheet-inner" key={contentKey}>
-        {quotes.map((quote) => {
-          const href = quoteHref(quote);
-          const paragraphs = quote.text
-            .split(/\n{2,}/)
-            .map((part) => part.trim())
-            .filter(Boolean);
-          const lines = paragraphs.length > 0 ? paragraphs : [quote.text];
-          return (
-            <article className="utter" key={quote.postId}>
-              <time dateTime={quote.date}>{quote.date.replaceAll("-", "/")}</time>
-              <div className="words">
-                {lines.map((line, index) => (
-                  <p className="words-para" key={`${quote.postId}-${index}`}>
-                    {line}
-                    {index === lines.length - 1 ? (
-                      <>
-                        {" "}
-                        <a href={href} data-source={quoteSource(href)} target="_blank" rel="noreferrer">
-                          查看原文
-                        </a>
-                      </>
-                    ) : null}
-                  </p>
-                ))}
-              </div>
-            </article>
-          );
-        })}
+        {emptyNote ? (
+          <p className="level-sheet-empty">{emptyNote}</p>
+        ) : (
+          quotes.map(quote => {
+            const href = quoteHref(quote);
+            const paragraphs = quote.text
+              .split(/\n{2,}/)
+              .map(part => part.trim())
+              .filter(Boolean);
+            const lines = paragraphs.length > 0 ? paragraphs : [quote.text];
+            return (
+              <article className="utter" key={quote.postId}>
+                <time dateTime={quote.date}>{quote.date.replaceAll("-", "/")}</time>
+                <div className="words">
+                  {lines.map((line, index) => (
+                    <p className="words-para" key={`${quote.postId}-${index}`}>
+                      {line}
+                      {index === lines.length - 1 ? (
+                        <>
+                          {" "}
+                          <a href={href} data-source={quoteSource(href)} target="_blank" rel="noreferrer">
+                            查看原文
+                          </a>
+                        </>
+                      ) : null}
+                    </p>
+                  ))}
+                </div>
+              </article>
+            );
+          })
+        )}
       </div>
     </section>
   );

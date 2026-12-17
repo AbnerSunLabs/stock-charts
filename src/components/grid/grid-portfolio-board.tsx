@@ -29,6 +29,8 @@ export interface GridPortfolioBoardProps {
   onGoCalculator?: () => void;
   /** 正在打开进计算器的策略 id，对应卡片按钮转 loading */
   openingStrategyId?: string | null;
+  /** 页签被隐藏时不请求收盘价；重新露出再拉，避免保活期间空转 */
+  active?: boolean;
   onOpenCalculator: (strategyId: string) => void;
   onOpenJournal: (strategyId: string) => void;
   onEdit?: (strategy: SavedGridStrategyV1) => void;
@@ -170,13 +172,14 @@ export function GridPortfolioBoard({
   onOpenCalculator,
   onOpenJournal,
   onEdit,
+  active = true,
 }: GridPortfolioBoardProps) {
   const [sort, setSort] = useState<BoardSort>('maxLoss');
   const strategySymbols = useMemo(
     () => strategies.map(s => s.symbol),
     [strategies]
   );
-  const closes = useGridLatestCloses(strategySymbols, strategies);
+  const closes = useGridLatestCloses(strategySymbols, strategies, active);
   const cardsRef = useRef<HTMLDivElement>(null);
   const flipStateRef = useRef<BoardFlipState | null>(null);
 
