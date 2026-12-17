@@ -64,6 +64,7 @@
 }
 
 .research-rail-home {
+  justify-content: center;
   height: var(--research-bar);
   margin-bottom: 8px;
   color: #1f2140;
