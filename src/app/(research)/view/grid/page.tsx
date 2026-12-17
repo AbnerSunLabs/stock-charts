@@ -189,13 +189,6 @@ function GridStrategyPageInner() {
     userId: persistence.user?.id ?? null,
   });
 
-  const handleBoardListError = useCallback(
-    (error: unknown) => {
-      message.error(describeError(error, '加载看板失败，请重试'));
-    },
-    [message]
-  );
-
   const {
     boardStrategies,
     boardLoading,
@@ -205,7 +198,6 @@ function GridStrategyPageInner() {
   } = useGridStrategyBoard({
     userId: persistence.user?.id ?? null,
     repository: strategyRepo,
-    onListError: handleBoardListError,
   });
 
   const handleOpenStrategyError = useCallback(
@@ -589,7 +581,8 @@ function GridStrategyPageInner() {
                   trades={tradesApi.trades}
                   loading={boardLoading || tradesApi.loading}
                   fetched={boardFetched}
-                  loadError={boardError ?? tradesApi.error}
+                  loadError={boardError}
+                  tradesError={tradesApi.error}
                   onRetry={() => {
                     void refreshBoardStrategies();
                     void tradesApi.refresh();
@@ -646,7 +639,8 @@ function GridStrategyPageInner() {
                     trades={tradesApi.trades}
                     strategyId={journalStrategyFilter}
                     onStrategyChange={setJournalStrategyFilter}
-                    loadError={tradesApi.error ?? boardError}
+                    loadError={tradesApi.error}
+                    fetched={tradesApi.fetched}
                     onRetry={() => {
                       void tradesApi.refresh();
                       void refreshBoardStrategies();

@@ -9,8 +9,8 @@ export interface UseGridStrategyBoardParams<T extends { id: string }> {
   userId: string | null;
   /** 策略仓储，只依赖 listAll */
   repository: { listAll: () => Promise<T[]> };
-  /** 列表加载失败的提示出口（隔离 antd message，便于单测） */
-  onListError: (error: unknown) => void;
+  /** 列表加载失败的提示出口。页面用原位错误条，不再弹会自动消失的 message。 */
+  onListError?: (error: unknown) => void;
 }
 
 export interface UseGridStrategyBoardResult<T> {
@@ -68,7 +68,7 @@ export function useGridStrategyBoard<T extends { id: string }>({
     } catch (error) {
       if (generation !== requestGenerationRef.current) return;
       setBoardError(describeError(error, '加载看板失败，请重试'));
-      onListError(error);
+      onListError?.(error);
       // 失败不清空最后成功列表：看板继续展示旧数据，归一判断不误伤有效筛选
     } finally {
       if (generation === requestGenerationRef.current) {

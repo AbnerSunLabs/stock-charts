@@ -49,9 +49,9 @@ import {
 import {
   brackets,
   defaultLevelId,
-  hasPeLine,
   latestClose,
   missingLevelEssayNote,
+  peChartAvailability,
   quotesForLevel,
   sliceSpan,
 } from "@/lib/index-levels/tracker-logic";
@@ -164,13 +164,11 @@ function useCloseSeries(
       .then(async (series) => {
         if (cancelled) return;
         if (series.length === 0) throw new Error("指数收盘数据为空");
-        // 页头可先展示收盘；图表继续等市盈率，不呈现只有点位的过渡帧。
+        // 页头可先展示收盘；图表继续等市盈率，避免先画一条线再补上估值。
         setPoints(series);
         const withPe = await attachIndexPe(code, series);
         if (cancelled) return;
-        if (csindexSymbol(code) && !hasPeLine(withPe)) {
-          throw new Error("指数市盈率折线数据不足");
-        }
+        // 市盈率缺失不升级成整图错误：收盘线照画，图例另标「暂无市盈率」。
         setPoints(withPe);
         setPhase("ready");
       })
@@ -307,10 +305,9 @@ export function IndexLevelTracker() {
       ),
     [points],
   );
-  const indexChartPhase = phase === "ready" && csindexSymbol(code) &&
-    !hasPeLine(windowed)
-    ? "error"
-    : phase;
+  const peMissing =
+    phase === "ready" &&
+    peChartAvailability(Boolean(csindexSymbol(code)), points) === "missing";
 
   if (!current) return null;
   const selected =
@@ -380,13 +377,13 @@ export function IndexLevelTracker() {
           name={current.name}
           code={current.code}
           points={windowed}
-          phase={indexChartPhase}
-          errorLabel={csindexSymbol(code) ? "点位或市盈率暂时无法读取" : "收盘数据暂时无法读取"}
+          phase={phase}
           onRetry={reloadIndex}
           span={span}
           levels={levelPoints}
           peHistory={peHistory}
           hasPeSeries={Boolean(csindexSymbol(code))}
+          peMissing={peMissing}
           activeLevel={selected?.point ?? null}
           onActiveLevel={
             selected ? () => chooseLevel(String(selected.point)) : undefined

@@ -4,13 +4,27 @@ import { isValidPeTtm } from '@/lib/market/market-primitives';
 import type { IndexLatestClose } from '@/lib/supabase/index-daily-repository';
 
 /** 至少两根相邻交易日有有效 PE，图上才会出现一段市盈率折线。 */
-export function hasPeLine(points: IndexClosePoint[]): boolean {
+export function hasPeLine(points: readonly IndexClosePoint[]): boolean {
   return points.some(
     (point, index) =>
       index > 0 &&
       isValidPeTtm(point.peTtm) &&
       isValidPeTtm(points[index - 1]?.peTtm)
   );
+}
+
+export type PeChartAvailability = 'none' | 'line' | 'missing';
+
+/**
+ * 不画市盈率的品种不占图例。预期有估值、但连不成折线时降级标注，
+ * 不把整张收盘图打成错误。
+ */
+export function peChartAvailability(
+  expectsPe: boolean,
+  points: readonly IndexClosePoint[]
+): PeChartAvailability {
+  if (!expectsPe) return 'none';
+  return hasPeLine(points) ? 'line' : 'missing';
 }
 
 export function defaultLevelId(levels: IndexLevelMark[]): string | null {

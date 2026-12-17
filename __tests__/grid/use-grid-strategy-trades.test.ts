@@ -252,9 +252,19 @@ describe('useGridStrategyTrades 用户身份与在途请求', () => {
       await latest!.refresh();
     });
     expect(latest!.trades.map(t => t.id)).toEqual(['t1']);
+    expect(latest!.fetched).toBe(true);
     // 纯英文底层报错走 describeError 收口为中文兜底，不直接透出给用户
     expect(latest!.error).toBe('加载流水失败');
     expect(latest!.loading).toBe(false);
+    expect(latest!.fetched).toBe(true);
+  });
+
+  it('首次刷新失败不算已确认，空列表不冒充还没有流水', async () => {
+    list.mockRejectedValue(new Error('down'));
+    await render();
+    expect(latest!.fetched).toBe(false);
+    expect(latest!.trades).toEqual([]);
+    expect(latest!.error).toBe('加载流水失败');
   });
 
   it('更新流水成功后原地替换该笔记录', async () => {

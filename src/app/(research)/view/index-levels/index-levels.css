@@ -1223,6 +1223,13 @@
 .index-levels .series-legend button.off .swatch {
   background: #94a3b8;
 }
+.index-levels .series-legend .series-legend-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #5c647d;
+  font-size: 13px;
+}
 .index-levels .chart .pe-line {
   fill: none;
   stroke: #c4a15a;

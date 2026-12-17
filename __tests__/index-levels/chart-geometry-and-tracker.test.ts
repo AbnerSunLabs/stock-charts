@@ -9,6 +9,7 @@ import {
   hasPeLine,
   latestClose,
   missingLevelEssayNote,
+  peChartAvailability,
   quotesForLevel,
   sliceSpan,
 } from '@/lib/index-levels/tracker-logic';
@@ -71,6 +72,21 @@ describe('index-levels tracker-logic', () => {
     expect(
       hasPeLine([{ tradeDate: '2025-01-01', close: 100, peTtm: 10 }])
     ).toBe(false);
+    expect(peChartAvailability(false, [{ tradeDate: '2025-01-01', close: 100 }])).toBe(
+      'none'
+    );
+    expect(
+      peChartAvailability(true, [
+        { tradeDate: '2025-01-01', close: 100 },
+        { tradeDate: '2025-01-02', close: 101 },
+      ])
+    ).toBe('missing');
+    expect(
+      peChartAvailability(true, [
+        { tradeDate: '2025-01-01', close: 100, peTtm: 10 },
+        { tradeDate: '2025-01-02', close: 101, peTtm: 11 },
+      ])
+    ).toBe('line');
 
     const levels = [
       { name: '支撑', point: 1000, label: '1000' },
