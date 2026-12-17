@@ -1,0 +1,79 @@
+src/app/(research)/view/grid/grid.css
+  s_121fa477b646b5::t_8fae89cddab820 1244
+  s_121fa477b646b5::t_e571ea3a8fafd9 1871-1883
+  s_121fa477b646b5::t_02c9aebe1958ff 823
+  s_121fa477b646b5::t_ffcd7b7647f888 927,933-936
+docs/design/focus-colors-core.css
+  s_121fa477b646b5::t_0d7dc3c67c7f66 93-94
+  s_121fa477b646b5::t_f58bd0bde10dee 28
+  s_121fa477b646b5::t_55d705d3fd6a06 81-84
+src/components/index-levels/index-holdings-block.tsx
+  s_121fa477b646b5::t_33e3bb91ee4194 465
+src/components/family/family-motion.tsx
+  s_121fa477b646b5::t_c202906f0a8e0d 70
+  s_121fa477b646b5::t_6737a2d6f43c1a 50
+  s_121fa477b646b5::t_95aedbb569ad78 27-28
+  s_121fa477b646b5::t_c8b1a0da88ccc3 12
+__tests__/destructive-confirm-retry.test.ts
+  s_121fa477b646b5::t_0580b9cfce84a8 281-282
+  s_121fa477b646b5::t_d02edffa7b0374 261-262,267-273
+  s_121fa477b646b5::t_82c25b1dbf07be 260
+  s_121fa477b646b5::t_1d9b09764afd11 291
+src/components/grid/grid-strategy-name-overlay.tsx
+  s_121fa477b646b5::t_02b4620688db5e 146-156
+  s_121fa477b646b5::t_a03b46286d56bf 107-112
+  s_121fa477b646b5::t_b0a34a2bd76734 192-203
+docs/motion-system.md
+  s_121fa477b646b5::t_4b5772541743a7 91
+  s_121fa477b646b5::t_15f97bd2c48b38 38-39,41,46
+  s_121fa477b646b5::t_41e3e09ef7dce9 59
+src/components/grid/grid-calculator-view.tsx
+  s_121fa477b646b5::t_8a0d68d82a749c 93-94,100,106
+src/app/globals.css
+  s_121fa477b646b5::t_1364a4564caf15 1080-1152
+  s_121fa477b646b5::t_8694e89025e73e 776-777
+  s_121fa477b646b5::t_829ee7c42cc6d4 114-116,122
+  s_121fa477b646b5::t_cbcbd1995fa5f8 69-71,77
+  s_121fa477b646b5::t_9b44db139a88f8 310
+src/app/home-final-b.css
+  s_121fa477b646b5::t_39a3a44d08acab 212
+  s_121fa477b646b5::t_eadbf11858f5f7 161-164
+  s_121fa477b646b5::t_58b2412218664a 264-275
+src/lib/motion-tokens.ts
+  s_121fa477b646b5::t_2f9e969717ae57 27-28
+src/components/grid/grid-save-status-island.tsx
+  s_121fa477b646b5::t_553bf0ef61a26d 46-48,51,56
+src/components/grid/grid-strategy-library-drawer.tsx
+  s_121fa477b646b5::t_1d9f262844317a 121-122,128,133-138
+src/app/(research)/view/index-levels/index-levels.css
+  s_121fa477b646b5::t_95b2a08cbae4b9 1886-1902
+src/components/family/family-amount-text.tsx
+  s_121fa477b646b5::t_ff86364b7bccd9 41
+  s_121fa477b646b5::t_6c3b3f1cb4f1d0 4
+  s_121fa477b646b5::t_78f5f9fb526c24 15,25,36,42
+src/components/family/family-chart-amount-fade.tsx
+  s_121fa477b646b5::t_518e26f6eeba90 18
+  s_121fa477b646b5::t_9dd4d356a0a696 8
+src/components/auth/auth-gate.tsx
+  s_121fa477b646b5::t_6f17f900569b81 173-174
+__tests__/index-levels/index-holdings-block.test.ts
+  s_121fa477b646b5::t_3930d4fabe8767 558,576-580
+src/components/research/research-shell.css
+  s_121fa477b646b5::t_4834ff340a4c5a 459
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "ff12b523b8b0f8ab045458ced71594ccbbfc656a",
+  "prompts": {},
+  "sessions": {
+    "s_121fa477b646b5": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "af47c19f-7793-4824-bebb-29adf27a1a79",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
