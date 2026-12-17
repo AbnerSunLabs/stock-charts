@@ -552,7 +552,7 @@
   animation: gridFadeIn var(--motion-duration-small) var(--motion-ease-out) both;
 }
 
-/* 主 Tab 面板切换：新内容 small 档淡入上移，与 antd ink bar 同一次状态变化同一节奏 */
+/* 主 Tab 面板切换：新内容 small 档淡入上移；只用 backwards，结束后不残留 transform 包含块 */
 @keyframes gridTabPanelIn {
   from {
     opacity: 0;
@@ -566,7 +566,7 @@
 }
 
 .grid-shell .grid-tab-panel {
-  animation: gridTabPanelIn var(--motion-duration-small) var(--motion-ease-out) both;
+  animation: gridTabPanelIn var(--motion-duration-small) var(--motion-ease-out) backwards;
 }
 
 /* 数值到达微闪：新值 0.4→1 淡入（金融读数不做滚动计数器） */

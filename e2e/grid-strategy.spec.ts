@@ -104,6 +104,45 @@ test.describe('网格策略', () => {
     await expect(page.getByRole('button', { name: '修改参数' })).toBeVisible();
   });
 
+  test('滚动到底部后打开修改参数抽屉：抽屉固定在视口内，表单立即可见', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openGridPage(page);
+    await page.getByRole('button', { name: '生成策略' }).click();
+    await expect(page.getByText('网格计算结果')).toBeVisible({ timeout: 15_000 });
+
+    const scrollTop = await page.evaluate(() => {
+      const scroller = document.querySelector('.research-content');
+      if (!scroller) return 0;
+      scroller.scrollTop = scroller.scrollHeight;
+      return scroller.scrollTop;
+    });
+    expect(scrollTop).toBeGreaterThan(400);
+
+    await page.getByRole('button', { name: '修改参数' }).click();
+    const drawer = page.locator('.grid-params-drawer');
+    const header = drawer.locator('.ant-drawer-header');
+    const basePriceInput = drawer.locator('#basePrice');
+    await expect(header).toBeVisible();
+    await expect(basePriceInput).toBeVisible();
+
+    const shellTransform = await page.evaluate(() => {
+      const shell = document.querySelector('.grid-shell');
+      return shell ? getComputedStyle(shell).transform : null;
+    });
+    expect(shellTransform).toBe('none');
+
+    const headerBox = await header.boundingBox();
+    const inputBox = await basePriceInput.boundingBox();
+    expect(headerBox).not.toBeNull();
+    expect(inputBox).not.toBeNull();
+    expect(headerBox!.y).toBeGreaterThanOrEqual(0);
+    expect(headerBox!.y).toBeLessThan(80);
+    expect(inputBox!.y).toBeGreaterThan(0);
+    expect(inputBox!.y + inputBox!.height).toBeLessThanOrEqual(800);
+  });
+
   test('生成后表格处于全宽结果区', async ({ page }) => {
     await openGridPage(page);
     await page.getByRole('button', { name: '生成策略' }).click();

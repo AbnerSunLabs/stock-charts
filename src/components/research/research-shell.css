@@ -257,20 +257,18 @@
 }
 
 /* 换页：菜单切到另一件工具时，新详情（或路由加载骨架）轻淡入——
-   opacity 0.6→1 + 4px 上移，small 纯淡切不抢首屏读数，与菜单高亮同步交代去向。
-   终态 transform 归 none：不给页内 fixed 浮层（命名弹层/贴文抽屉）留包含块 */
+   只做纯透明度过渡且不保留 forwards 态，避免在页面根（.grid-shell / .index-levels / .sunburst-page）
+   上产生 transform 包含块，导致页内 fixed 抽屉与浮层在页面滚动后偏移出视口 */
 .research-content > * {
-  animation: researchPageIn var(--motion-duration-small) var(--motion-ease-out) both;
+  animation: researchPageIn var(--motion-duration-small) var(--motion-ease-out) backwards;
 }
 
 @keyframes researchPageIn {
   from {
     opacity: 0.6;
-    transform: translateY(4px);
   }
   to {
     opacity: 1;
-    transform: none;
   }
 }
 
