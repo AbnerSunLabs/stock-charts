@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import Link from 'next/link';
 import {
-  Alert,
   App,
   Button,
   Card,
@@ -17,8 +17,10 @@ import {
   Space,
   Table,
 } from 'antd';
+import { ResourceLoadNotice } from '@/components/shared/resource-load-notice';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { describeError } from '@/lib/describe-error';
+import { resolveResourceView } from '@/lib/resource-view';
 import { useKeyedInFlight } from '@/hooks/use-keyed-in-flight';
 import { FamilyFinanceRepository } from '@/lib/supabase/family-finance-repository';
 import {
@@ -49,6 +51,8 @@ export function FamilyOverviewPage() {
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  /** 成功过一次才算。失败保持 false，空账本不能冒充「还没有资产」。 */
+  const [fetched, setFetched] = useState(false);
   const [items, setItems] = useState<FamilyLedgerItem[]>([]);
   const [members, setMembers] = useState<FamilyMember[]>([]);
   const [mentalAccounts, setMentalAccounts] = useState<FamilyMentalAccount[]>([]);
@@ -83,17 +87,20 @@ export function FamilyOverviewPage() {
       setMentalAccounts(mental);
       setBalanceSnapshots(snapshots);
       loadedOnceRef.current = true;
+      setFetched(true);
     } catch (e) {
-      const reason = describeError(e, '加载失败，请重试');
-      setLoadError(reason);
-      // 静默刷新失败：保留旧数据（回滚提示），明确告知当前展示的是最近一次数据
-      message.error(silent ? `数据刷新失败，当前展示的是最近一次数据（${reason}）` : reason);
+      // 失败留在区块里，直到用户点「重新加载」。自动消失的 message 读不完。
+      // 同步提交：调用方（删除确认）要在请求结束时就能看到这条错误。
+      const reason = describeError(e, '请稍后重新加载');
+      flushSync(() => {
+        setLoadError(reason);
+      });
     } finally {
       if (!silent) setLoading(false);
       // 刷新落定后清算删除淡出标记：失败时旧数据仍在的行恢复可见，杜绝幽灵行
       settleRemovals();
     }
-  }, [repo, message, settleRemovals]);
+  }, [repo, settleRemovals]);
 
   useEffect(() => {
     void reload();
@@ -134,6 +141,30 @@ export function FamilyOverviewPage() {
 
   const totals = useMemo(() => computeLedgerTotals(items), [items]);
   const hasLedger = items.length > 0;
+  const overviewView = resolveResourceView({
+    fetched,
+    loading,
+    error: loadError,
+    isEmpty: !hasLedger,
+  });
+  const overviewNotice =
+    overviewView.phase === 'error' ? (
+      <ResourceLoadNotice
+        message="家庭财务数据加载失败"
+        description={loadError || '请稍后重新加载'}
+        onReload={() => {
+          void reload();
+        }}
+      />
+    ) : overviewView.staleError ? (
+      <ResourceLoadNotice
+        message="家庭财务数据刷新失败"
+        description="当前显示上次结果"
+        onReload={() => {
+          void reload();
+        }}
+      />
+    ) : null;
 
   const headerActions = (
     <Space wrap className="family-finance-header__actions" align="center">
@@ -308,38 +339,27 @@ export function FamilyOverviewPage() {
     </Drawer>
   );
 
-  if (!loading && loadError && !hasLedger) {
+  if (overviewView.phase === 'error') {
     return (
       <FamilyAmountVisibilityProvider value={amountsVisible}>
         <div className="family-finance-page family-overview-page space-y-6 motion-enter">
           <FamilyMotionStyles />
           {pageHeader}
-          <Card className="family-finance-section-card">
-            <Alert
-              type="error"
-              showIcon
-              message="家庭财务数据加载失败"
-              description={loadError}
-              action={
-                <Button size="small" onClick={() => void reload()}>
-                  重试
-                </Button>
-              }
-            />
-          </Card>
+          <Card className="family-finance-section-card">{overviewNotice}</Card>
           {memberDrawerNode}
         </div>
       </FamilyAmountVisibilityProvider>
     );
   }
 
-  if (!loading && !hasLedger) {
+  if (overviewView.phase === 'empty') {
     return (
       <FamilyAmountVisibilityProvider value={amountsVisible}>
         {/* 状态变化：页面首次进入 —— 根容器统一 motion-enter（规范 token） */}
         <div className="family-finance-page family-overview-page space-y-6 motion-enter">
           <FamilyMotionStyles />
           {pageHeader}
+          {overviewNotice}
           <Card className="family-finance-section-card family-finance-empty-card">
             <Empty description="还没有资产条目，前往资产记账添加后，总览会即时展示。">
               <Link href="/view/family/ledger">
@@ -374,19 +394,7 @@ export function FamilyOverviewPage() {
       <div className="family-finance-page family-overview-page space-y-6 motion-enter">
         <FamilyMotionStyles />
         {pageHeader}
-        {loadError ? (
-          <Alert
-            type="error"
-            showIcon
-            message="数据刷新失败，当前展示上次结果"
-            description={loadError}
-            action={
-              <Button size="small" onClick={() => void reload()}>
-                重试
-              </Button>
-            }
-          />
-        ) : null}
+        {overviewNotice}
 
         <Row gutter={[16, 16]} className="family-overview-kpi-trend-row">
           <Col xs={24} lg={8} xxl={6}>
@@ -396,7 +404,7 @@ export function FamilyOverviewPage() {
                 label="总资产"
                 value={totals.totalAssets}
                 tone="primary"
-                loading={loading}
+                loading={overviewView.phase === 'loading'}
                 hint="家庭当前资产合计"
                 stagger={0}
               />
@@ -404,7 +412,7 @@ export function FamilyOverviewPage() {
                 label="总负债"
                 value={totals.totalLiabilities}
                 tone="neutral"
-                loading={loading}
+                loading={overviewView.phase === 'loading'}
                 hint="家庭共同负债合计"
                 stagger={1}
               />
@@ -412,21 +420,21 @@ export function FamilyOverviewPage() {
                 label="净资产"
                 value={totals.netWorth}
                 tone={totals.netWorth < 0 ? 'negative' : 'positive'}
-                loading={loading}
+                loading={overviewView.phase === 'loading'}
                 hint="总资产扣除总负债"
                 stagger={2}
               />
             </div>
           </Col>
           <Col xs={24} lg={16} xxl={18}>
-            <FamilyBalanceTrendChart points={balanceSnapshots} loading={loading} />
+            <FamilyBalanceTrendChart points={balanceSnapshots} loading={overviewView.phase === 'loading'} />
           </Col>
         </Row>
 
         <div className="family-overview-structure-and-panels flex flex-col gap-8">
           <Card
             className="family-finance-section-card family-overview-structure-card"
-            loading={loading}
+            loading={overviewView.phase === 'loading'}
             title={
               <div>
                 <h2 className="family-finance-section__title">资产结构</h2>
@@ -447,7 +455,7 @@ export function FamilyOverviewPage() {
               <div className="family-overview-mental-panel">
                 <FamilyMentalAccountsPanel
                   repo={repo}
-                  loading={loading}
+                  loading={overviewView.phase === 'loading'}
                   items={items}
                   members={members}
                   accounts={mentalAccounts}

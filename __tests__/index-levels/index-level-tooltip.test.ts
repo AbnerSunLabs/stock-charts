@@ -60,6 +60,19 @@ describe('指数悬停', () => {
     return tip!;
   }
 
+  it('市盈率缺失时仍画收盘线，图例标注暂无市盈率', () => {
+    const closes = POINTS.map(({ tradeDate, close }) => ({ tradeDate, close }));
+    act(() => root.render(createElement(IndexLevelChart, {
+      name: '中证传媒', code: '399971.SZ', points: closes, phase: 'ready',
+      hasPeSeries: true, peMissing: true,
+    })));
+
+    expect(container.querySelector('.chart-error')).toBeNull();
+    expect(container.querySelector('svg.chart')).not.toBeNull();
+    expect(container.querySelector('.pe-line')).toBeNull();
+    expect(container.textContent).toContain('暂无市盈率');
+  });
+
   it('加载失败时显示错误说明，不绘制只有点位的折线', () => {
     act(() => root.render(createElement(IndexLevelChart, {
       name: '中证传媒', code: '399971.SZ', points: POINTS,

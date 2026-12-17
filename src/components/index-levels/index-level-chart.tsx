@@ -205,6 +205,7 @@ export function IndexLevelChart({
   fullPoints,
   peHistory = [],
   hasPeSeries = false,
+  peMissing = false,
   salutePrice = null,
   saluteDate = null,
   saluteSells = [],
@@ -254,6 +255,8 @@ export function IndexLevelChart({
   peHistory?: PePoint[];
   /** 是否预期存在市盈率曲线（用于加载期预留图例高度，消除就绪后的垂直跳动）。 */
   hasPeSeries?: boolean;
+  /** 预期有市盈率但画不出折线。只画收盘，图例标注「暂无市盈率」。 */
+  peMissing?: boolean;
   /** 致敬买点价格。纵轴按这个价格留位置。 */
   salutePrice?: number | null;
   /** 成交日。徽章落在这一天，不是离价格最近的收盘。 */
@@ -518,6 +521,7 @@ export function IndexLevelChart({
     const index = salute?.index ?? (badge ? badge.index : nearest);
     const onSplit = splitAt != null && index === splitAt;
     const showPeTip =
+      !peMissing &&
       seriesOn.pe &&
       peHistory.some((point) => point.tradeDate === rows[index]?.tradeDate);
     // 优先用上次实测宽度决定翻面，避免首拍按估算值翻错边。
@@ -541,7 +545,8 @@ export function IndexLevelChart({
     ? `${name}收盘折线与策略信号`
     : `${name}历史走势${usableSplit(forwardSplit) ? "，前复权" : ""}`;
   const zoomed = view != null && (win[0] > 0 || win[1] < plotted.length);
-  const showLegendSlot = hasPeSeries || peHistory.length > 0;
+  const showLegendSlot = hasPeSeries || peHistory.length > 0 || peMissing;
+  const drawPe = seriesOn.pe && !peMissing;
   const plot = (
     <>
       <div className="chart-host" ref={hostRef}>
@@ -585,7 +590,7 @@ export function IndexLevelChart({
                 geom={geom}
                 code={code}
                 showPrice={seriesOn.price}
-                showPe={seriesOn.pe}
+                showPe={drawPe}
                 hoverIndex={hover?.index ?? null}
                 hoverLabel={
                   hover && rows[hover.index]
@@ -626,7 +631,7 @@ export function IndexLevelChart({
                         : null
                     }
                     pe={
-                      seriesOn.pe
+                      drawPe
                         ? peHoverStats(
                             peHistory,
                             rows[hover.index]?.tradeDate ?? "",
@@ -642,15 +647,17 @@ export function IndexLevelChart({
       </div>
       {showLegendSlot ? (
         <div className="series-legend-slot">
-          {phase === "ready" && peHistory.length > 0 ? (
+          {phase === "ready" && (peMissing || peHistory.length > 0) ? (
             <SeriesLegend
               priceOn={seriesOn.price}
               peOn={seriesOn.pe}
+              peMissing={peMissing}
               onToggle={(key) =>
                 setSeriesOn((current) => {
+                  if (peMissing && key === "pe") return current;
                   const next = { ...current, [key]: !current[key] };
-                  // 至少保留一条折线可见，避免把整张图关成空网格。
-                  if (!next.price && !next.pe) return current;
+                  // 至少保留一条折线可见。没有市盈率时点位不能关掉。
+                  if (!next.price && (peMissing || !next.pe)) return current;
                   return next;
                 })
               }
@@ -1208,10 +1215,12 @@ function SaluteNote({ salute, digits }: { salute: SaluteHover; digits: number })
 function SeriesLegend({
   priceOn,
   peOn,
+  peMissing = false,
   onToggle,
 }: {
   priceOn: boolean;
   peOn: boolean;
+  peMissing?: boolean;
   onToggle: (key: "price" | "pe") => void;
 }) {
   return (
@@ -1225,15 +1234,22 @@ function SeriesLegend({
         <i className="swatch price" />
         点位
       </button>
-      <button
-        type="button"
-        aria-pressed={peOn}
-        className={peOn ? undefined : "off"}
-        onClick={() => onToggle("pe")}
-      >
-        <i className="swatch pe" />
-        市盈率
-      </button>
+      {peMissing ? (
+        <span className="series-legend-note">
+          <i className="swatch pe" />
+          暂无市盈率
+        </span>
+      ) : (
+        <button
+          type="button"
+          aria-pressed={peOn}
+          className={peOn ? undefined : "off"}
+          onClick={() => onToggle("pe")}
+        >
+          <i className="swatch pe" />
+          市盈率
+        </button>
+      )}
     </div>
   );
 }
