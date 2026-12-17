@@ -1,0 +1,55 @@
+__tests__/grid/use-grid-latest-close.test.ts
+  s_121fa477b646b5::t_e1f7510f848453 102-126
+__tests__/index-levels/chart-geometry-and-tracker.test.ts
+  s_121fa477b646b5::t_b7d3659ad92c9f 11,89-91
+__tests__/programmatic-scroll.test.ts
+  s_121fa477b646b5::t_bcb761c4cddda6 1-257
+__tests__/use-focus-trap.test.ts
+  s_121fa477b646b5::t_fe525998b9c667 1-163
+__tests__/use-visited-tabs.test.ts
+  s_121fa477b646b5::t_ef139e61f68659 1-76
+src/app/(research)/view/grid/page.tsx
+  s_121fa477b646b5::t_c7c7378d50ffda 12,25-26,235-237,242-243,356-360,568-570,587,611,613-616,664,666-669,695
+src/app/(research)/view/index-levels/index-levels.css
+  s_121fa477b646b5::t_0c082de2741273 877-882
+src/app/(research)/view/sunburst/page.tsx
+  s_121fa477b646b5::t_5f14422a768025 3-4,145,222-228,236
+src/components/grid/grid-kept-pane.tsx
+  s_121fa477b646b5::t_697006d5e54e69 1-28
+src/components/grid/grid-portfolio-board.tsx
+  s_121fa477b646b5::t_7e5503fb63b523 32-33,175,182
+src/components/index-levels/index-essay-rail.tsx
+  s_121fa477b646b5::t_4b65f51dca9cca 3,23,46-54,60,74
+src/components/index-levels/index-level-tracker.tsx
+  s_121fa477b646b5::t_443b16cc3ad616 54,412-416,730-736,738,742-773
+src/hooks/use-focus-trap.ts
+  s_121fa477b646b5::t_8a9126fca05f45 1-56
+src/hooks/use-grid-latest-close.ts
+  s_121fa477b646b5::t_eaaf24497a25d0 14,18-19,37-38,55
+src/hooks/use-programmatic-scroll.ts
+  s_121fa477b646b5::t_aa04e72ffc482b 1-39
+src/hooks/use-visited-tabs.ts
+  s_121fa477b646b5::t_7702b9f487bfc3 1-25
+src/lib/focus-trap.ts
+  s_121fa477b646b5::t_104a7b10705735 22-148
+src/lib/index-levels/tracker-logic.ts
+  s_121fa477b646b5::t_30f46f4013ba54 63-73
+src/lib/programmatic-scroll.ts
+  s_121fa477b646b5::t_a05f31e19c99fd 1-174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "c045183af32c0f1893cd789fb87636c911a0b8f7",
+  "prompts": {},
+  "sessions": {
+    "s_121fa477b646b5": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "af47c19f-7793-4824-bebb-29adf27a1a79",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
