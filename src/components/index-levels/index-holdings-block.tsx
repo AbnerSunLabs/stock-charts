@@ -437,11 +437,6 @@ function svgPointToClient(
   ];
 }
 
-/** 系统有没有关掉动效。关了的话提示卡的淡出是瞬间完成的，不用等它淡完。 */
-const prefersNoMotion = (): boolean =>
-  typeof window.matchMedia === 'function' &&
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 /**
  * 提示卡贴着锚点放：靠右就翻到左侧，左右上下都收在图内。
  * 内容换过以后尺寸才对，所以放在布局效果里量；直接写 transform，不为此再渲染一次。
@@ -467,7 +462,7 @@ function useHoldingsTipPosition(
         shownAtWidthRef.current !== null && shownAtWidthRef.current !== hostWidth;
       shownAtWidthRef.current = null;
       if (hiddenAtWidthRef.current === null) hiddenAtWidthRef.current = hostWidth;
-      if (widthChanged || hostWidth !== hiddenAtWidthRef.current || prefersNoMotion()) {
+      if (widthChanged || hostWidth !== hiddenAtWidthRef.current) {
         tip.style.transform = '';
         tip.style.opacity = '0';
         tip.style.visibility = 'hidden';

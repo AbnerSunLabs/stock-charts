@@ -24,6 +24,8 @@ export const MOTION = {
 
 /**
  * 生成 Ant Design ConfigProvider 动效 token（AntdProvider 与 GridAntdProvider 唯一共享来源）。
+ * 减少动态效果时三个 duration 仍为 0s：Modal/Drawer 的动效是 zoom/slide，不能改成淡入，直接关掉。
+ * 其余界面的淡入淡出走 CSS 时长 token，不走这里。
  */
 export function getAntdMotionTokens(reducedMotion: boolean): ThemeConfig['token'] {
   return {

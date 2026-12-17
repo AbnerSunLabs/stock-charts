@@ -9,7 +9,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { MOTION, isReducedMotion } from '@/lib/motion-tokens';
+import { MOTION } from '@/lib/motion-tokens';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 
 /** G2 图表统一动画配置：入场 large（≤320ms）、更新 medium、退场比进场短。 */
@@ -24,7 +24,8 @@ export type FamilyChartAnimate =
 /**
  * G2 图表的统一动画档位（金额显隐 / 范围切换 / 数据更新共用）。
  * 状态变化：图表数据或文案更新 → 统一走显式 animate 配置，
- * 覆盖 G2 默认 ~450-500ms 的拖沓入场；reduced-motion 时整体 animate:false。
+ * 覆盖 G2 默认 ~450-500ms 的拖沓入场。减少动态效果时关掉路径动画（画线是位移），
+ * 界面上的透明度淡入不走这里。
  * 用响应式 hook 读取偏好，用户在页面打开期间切换系统设置即时生效。
  */
 export function useFamilyChartAnimate(): FamilyChartAnimate {
@@ -46,7 +47,7 @@ export function useFamilyChartAnimate(): FamilyChartAnimate {
  * 表格行删除的统一淡出收场（资产 / 负债 / 保单 / 成员表共用）。
  * 状态变化：删除确认成功 → 该行 opacity 淡出（exit-small 档）→ 再由调用方
  * 静默刷新数据，行从数据源消失。破坏性操作有收场交代，不凭空蒸发。
- * reduced-motion 下等待 0ms（瞬切）。
+ * 减少动态效果时仍保留这一拍透明度，只是不再做位移。
  */
 export function useFamilyRowFadeRemoval(): {
   removingIds: ReadonlySet<string>;
@@ -65,9 +66,8 @@ export function useFamilyRowFadeRemoval(): {
       next.add(id);
       return next;
     });
-    const ms = isReducedMotion() ? 0 : MOTION.exit.small * 1000;
     await new Promise<void>(resolve => {
-      window.setTimeout(resolve, ms);
+      window.setTimeout(resolve, MOTION.exit.small * 1000);
     });
   }, []);
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useFamilyAmountVisibility } from '@/components/family/family-amount-visibility';
+import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import { formatCny, MASKED_AMOUNT } from '@/lib/family-finance/format';
 
 /**
@@ -11,7 +12,7 @@ import { formatCny, MASKED_AMOUNT } from '@/lib/family-finance/format';
  * - 底层常挂一份不可见的真实金额撑住宽度（同宽掩码），**** 与真实金额互换
  *   不会引起表格列宽 / KPI 卡片抖动（CLS≈0）；
  * - 展示层 absolute inset-0，对齐方式继承容器 text-align，掩码与真实金额同位。
- * - reduced-motion 下时长 token 归零，瞬切到终态。
+ * - 减少动态效果时不做模糊，只保留透明度变化。
  */
 export function FamilyAmountText({
   amount,
@@ -21,6 +22,7 @@ export function FamilyAmountText({
   className?: string;
 }) {
   const visible = useFamilyAmountVisibility();
+  const reducedMotion = usePrefersReducedMotion();
   const realText = formatCny(amount);
 
   return (
@@ -31,13 +33,13 @@ export function FamilyAmountText({
       <span aria-hidden className="invisible">
         {realText}
       </span>
-      {/* 展示层：随显隐状态淡切 */}
+      {/* 展示层：随显隐状态淡切。模糊在减少动态效果时不出现，避免淡入模糊。 */}
       <span
         className="absolute inset-0"
         style={{
           opacity: visible ? 1 : 0.72,
-          filter: visible ? 'blur(0px)' : 'blur(6px)',
-          transitionProperty: 'opacity, filter',
+          filter: reducedMotion ? 'none' : visible ? 'blur(0px)' : 'blur(6px)',
+          transitionProperty: reducedMotion ? 'opacity' : 'opacity, filter',
           transitionDuration: 'var(--motion-duration-small)',
           transitionTimingFunction: 'var(--motion-ease-out)',
         }}

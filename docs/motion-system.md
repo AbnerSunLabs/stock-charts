@@ -35,16 +35,15 @@
 
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --motion-duration-micro: 0ms;  --motion-duration-small: 0ms;
-    --motion-duration-medium: 0ms; --motion-duration-large: 0ms;
-    --motion-duration-exit-small: 0ms; --motion-duration-exit-medium: 0ms;
-    --motion-duration-exit-large: 0ms; --motion-shift-sm: 0px; --motion-shift-md: 0px;
+    --motion-shift-sm: 0px;
+    --motion-shift-md: 0px;
     --motion-press-scale: 1;
+    --motion-ease-spring: var(--motion-ease-out); /* 去掉回弹，时长 token 保持上面的非零值 */
   }
 }
 ```
 
-**减少动效口径**：上面的 `prefers-reduced-motion` 块是现状（时长全部归零）。目标口径以 `docs/design/interaction-guidelines.md` 第一节第 7 条为准：去掉位移、缩放、模糊和弹簧（`--motion-ease-spring` 退化为 `--motion-ease-out`），保留 opacity 过渡，停掉循环动画；代码待改。
+**减少动效口径**（与 `interaction-guidelines.md` 第一节第 7 条一致，已落地）：`prefers-reduced-motion: reduce` 下时长 token **保持非零**，透明度淡入淡出仍在；`--motion-shift-*` 为 0、`--motion-press-scale` 为 1、`--motion-ease-spring` 退化为 `--motion-ease-out`。含 transform 的关键帧改为只淡或停播。循环动画（骨架扫光、背景漂移、保存岛扫光、按钮转圈、antd Spin）停止。金额显隐不播 `filter: blur()`。过渡属性收成透明度、颜色和 `visibility`，位移 / 缩放 / 模糊 / 尺寸变化不再插值。
 
 **Stagger 约束**：只用于首屏卡片组，表格和列表行不做错峰入场（高频区域不加动效，见 `interaction-guidelines.md` 第一节第 4 条）；仅首屏前 8 个可见节点参与；总错峰 ≤ 180ms（GSAP `stagger: { each: 0.03, amount: 0.18 }`）；仅「首次打开/首次生成」播放，数据局部更新严禁重播整列。
 
@@ -57,7 +56,7 @@ motionDurationSlow: '0.24s',   // Drawer / Collapse（= --motion-duration-medium
 motionEaseOut: 'cubic-bezier(0.22, 1, 0.36, 1)',
 motionEaseInOut: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
 ```
-`prefers-reduced-motion` 时（用 `usePrefersReducedMotion()` 监听）把三个 duration token 置 `0s`，实现全组件动效关闭。
+`prefers-reduced-motion` 时（用 `usePrefersReducedMotion()` 监听）把三个 duration token 置 `0s`。这是刻意保留的例外：antd Modal / Drawer 的动效是 zoom / slide，不能改成淡入淡出，所以直接关掉。其余界面的淡入淡出不走这组 token。
 静态 `message` 全部改 `App.useApp()`（grid page / grid-result-table / sunburst page）。
 
 ## 3. GSAP 收口（新建 `src/lib/motion.ts`）
@@ -89,7 +88,7 @@ motionEaseInOut: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
 ## 5. 性能与可访问性红线
 
 1. 只动 transform/opacity（颜色过渡允许）；Tooltip 定位用 `translate3d` 不写 left/top；禁止 `transition: all`。
-2. `prefers-reduced-motion` 五层全覆盖：CSS token 归零 + 全局 `*` 兜底块 + antd duration 置 0 + GSAP/图表跳过 + scrollIntoView 退化。归零后必须立即到终态，不许卡隐藏态。
+2. `prefers-reduced-motion`：CSS 时长 token 保持非零以保留 opacity 淡入淡出；位移、按压缩放、弹簧按上一节退化。含 transform 的关键帧改为只淡或停播，循环动画停止。antd 三个 duration 置 `0s`（Modal/Drawer 例外，见第 2 节）。GSAP 去掉位移、缩放和弹簧，保留 opacity；图表路径动画与 Flip 布局位移跳过。`scrollIntoView` 为 `behavior: 'auto'`。不许停在隐藏态。
 3. 满帧：4x CPU 节流下滚动 p95 帧时间 ≤ 32ms、无 >100ms 卡顿（`scripts/motion-fps-audit.cjs` 实测交付）。水波图用 IntersectionObserver 只动视口内；sticky 条慎用 backdrop-filter；首页漂移在 `visibilitychange` 隐藏时暂停。
 4. CLS≈0：骨架与内容严格等高（指标卡 min-height）；全站数字 `tabular-nums`（修正 .px 的 proportional-nums）；金额列定宽右对齐。
 5. 键盘：自建浮层 Focus Trap + Esc 关闭 + 关闭后焦点归还触发按钮（触发元素已不在时落到相邻条目）。

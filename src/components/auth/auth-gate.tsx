@@ -170,8 +170,8 @@ const GATE_EXIT_FALLBACK_MS = 320;
  * 状态变化：门禁各状态视图（loading/need_login/denied/check_failed/allowed）切换时交叉淡切——
  * 新层 small 档（180ms）淡入上移，旧层走独立的 viewFadeOut（exit-small 档）淡出下移，
  * 退场短于进场；不同名 keyframe 保证切换时动画必然重新开始。
- * 双层叠放在同一 grid 单元互不推挤；时长曲线全走 token，reduced-motion 下
- * 全局兜底把动画压至 0.01ms，animationend 立即触发并卸载，直接到终态。
+ * 双层叠放在同一 grid 单元互不推挤；时长曲线全走 token。
+ * 减少动态效果时关键帧只保留透明度，animationend 仍在淡出结束后触发并卸载。
  */
 function GateCrossFade({ layerKey, children }: { layerKey: GateStatus; children: ReactNode }) {
   const nextId = useRef(1);

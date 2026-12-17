@@ -257,13 +257,20 @@ async function flushOnce(): Promise<void> {
   });
 }
 
-/** 轮询等待条件成立；超时直接失败，避免假通过 */
-async function waitUntil(cond: () => boolean, rounds = 30): Promise<void> {
+/** 轮询等待条件成立；超时直接失败，避免假通过。
+ *  前几轮让出即可（弹窗开关）；之后每轮约 8ms，盖住减少动态效果下仍保留的 140ms 行淡出。 */
+async function waitUntil(cond: () => boolean, rounds = 40): Promise<void> {
   for (let i = 0; i < rounds; i += 1) {
     if (cond()) {
       return;
     }
-    await flushOnce();
+    if (i < 8) {
+      await flushOnce();
+    } else {
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 8));
+      });
+    }
   }
   if (!cond()) {
     throw new Error('等待条件超时未满足');
@@ -271,6 +278,8 @@ async function waitUntil(cond: () => boolean, rounds = 30): Promise<void> {
 }
 
 describe('删除确认失败：保留弹窗可重试且不冒泡 unhandledrejection', () => {
+  // 减少动态效果下删除仍等约 140ms 淡出；并行跑全量测试时单测容易超过默认 5s
+  jest.setTimeout(20000);
   let container: HTMLDivElement;
   let root: Root;
 
@@ -279,7 +288,7 @@ describe('删除确认失败：保留弹窗可重试且不冒泡 unhandledreject
       true;
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
-      // 按「减少动态效果」处理：行淡出等待 0ms，断言不必依赖真实动画时长
+      // 按「减少动态效果」处理：位移关掉，行淡出仍保留约 140ms 的透明度
       value: (query: string) => ({
         matches: /prefers-reduced-motion:\s*reduce/.test(query),
         addEventListener: () => undefined,

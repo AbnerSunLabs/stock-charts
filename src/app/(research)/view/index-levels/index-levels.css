@@ -1883,3 +1883,20 @@
     font-size: 12px;
   }
 }
+
+/* 减少动态效果：菜单与提示卡的位移/缩放改成只淡。收起态不再留着偏移。 */
+@media (prefers-reduced-motion: reduce) {
+  @keyframes ilMenuIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes ilTipIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .index-levels .index-menu[data-open='false'] {
+    transform: none;
+  }
+}

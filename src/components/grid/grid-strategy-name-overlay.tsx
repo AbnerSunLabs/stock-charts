@@ -104,7 +104,12 @@ export function GridStrategyNameOverlay({
       const backdrop = rootRef.current.querySelector('.grid-name-overlay__backdrop');
       const panel = rootRef.current.querySelector('.grid-name-overlay__panel');
       if (reduce) {
-        finishClose();
+        /* 减少动态效果：只淡出，不位移、不缩放 */
+        const tl = gsap.timeline({
+          onComplete: contextSafe(() => finishClose()),
+        });
+        tl.to(panel, { autoAlpha: 0, duration: MOTION.exit.medium, ease: MOTION.ease.in }, 0);
+        tl.to(backdrop, { autoAlpha: 0, duration: MOTION.exit.medium, ease: MOTION.ease.in }, 0);
         return;
       }
       /* 退场比进场短：面板 exit-large 缓入，遮罩 exit-medium */
@@ -138,8 +143,17 @@ export function GridStrategyNameOverlay({
       const backdrop = rootRef.current.querySelector('.grid-name-overlay__backdrop');
       const panel = rootRef.current.querySelector('.grid-name-overlay__panel');
       if (reduce) {
-        gsap.set([backdrop, panel], { autoAlpha: 1, y: 0, scale: 1 });
-        inputRef.current?.focus();
+        gsap.set(panel, { y: 0, scale: 1 });
+        gsap.fromTo(
+          [backdrop, panel],
+          { autoAlpha: 0 },
+          {
+            autoAlpha: 1,
+            duration: MOTION.duration.medium,
+            ease: MOTION.ease.out,
+            onComplete: () => inputRef.current?.focus(),
+          }
+        );
         return;
       }
       gsap.set(backdrop, { autoAlpha: 0 });
@@ -175,10 +189,18 @@ export function GridStrategyNameOverlay({
       const form = rootRef.current.querySelector('.grid-name-overlay__form');
       const success = rootRef.current.querySelector('.grid-name-overlay__success');
       if (reduce) {
-        gsap.set(form, { autoAlpha: 0 });
-        gsap.set(success, { autoAlpha: 1 });
-        const timer = window.setTimeout(() => animateOut(contextSafe), 300);
-        return () => window.clearTimeout(timer);
+        const tl = gsap.timeline({
+          onComplete: contextSafe(() => animateOut(contextSafe)),
+        });
+        tl.to(form, { autoAlpha: 0, duration: MOTION.exit.small, ease: MOTION.ease.in }, 0);
+        tl.fromTo(
+          success,
+          { autoAlpha: 0 },
+          { autoAlpha: 1, duration: MOTION.duration.small, ease: MOTION.ease.out },
+          0
+        );
+        tl.to({}, { duration: 0.28 });
+        return;
       }
       const tl = gsap.timeline({
         onComplete: contextSafe(() => animateOut(contextSafe)),
