@@ -34,7 +34,6 @@
   --radius-card: 12px;
   --radius-compact: 8px;
   --radius-pill: 6px;
-  --z-tooltip: 99999;
   --font-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI',
     'Microsoft YaHei', sans-serif;
   --font-display: var(--font-sans);
@@ -718,7 +717,7 @@
 }
 
 .grid-shell .ant-tooltip {
-  z-index: var(--z-tooltip) !important;
+  z-index: var(--z-tooltip, 11500) !important;
   --antd-arrow-background-color: #ffffff;
 }
 

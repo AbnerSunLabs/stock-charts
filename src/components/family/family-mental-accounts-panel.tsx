@@ -11,6 +11,7 @@ import {
   Form,
   Input,
   InputNumber,
+  Dropdown,
   Modal,
   Row,
   Select,
@@ -39,13 +40,14 @@ import type {
 } from '@/types/family-finance';
 import { MENTAL_ACCOUNT_PRIORITIES } from '@/types/family-finance';
 import { isStructureFourPot } from '@/lib/family-finance/aggregates';
+import { useConfirmDiscard } from '@/hooks/use-confirm-discard';
 import { useKeyedInFlight } from '@/hooks/use-keyed-in-flight';
 import { useFamilyAmountVisibility } from '@/components/family/family-amount-visibility';
 import { FamilyMentalAccountLiquid } from '@/components/family/family-mental-account-liquid';
 import { FamilyMentalGoalsBarChart } from '@/components/family/family-mental-goals-bar-chart';
 import { FamilyChartAmountFade } from '@/components/family/family-chart-amount-fade';
 import Link from 'next/link';
-import { CloseOutlined, EditOutlined } from '@ant-design/icons';
+import { EditOutlined, MoreOutlined } from '@ant-design/icons';
 
 interface FamilyMentalAccountsPanelProps {
   repo: FamilyFinanceRepository;
@@ -205,13 +207,23 @@ export function FamilyMentalAccountsPanel({
   };
 
   const runInFlight = useKeyedInFlight();
+  const requestDiscardClose = useConfirmDiscard();
+
+  const closeAccountModal = () => {
+    if (savingRef.current) return;
+    requestDiscardClose({
+      isDirty: () => form.isFieldsTouched(),
+      onDiscard: () => setOpen(false),
+    });
+  };
+
   const remove = (account: FamilyMentalAccount) => {
     // 消费 confirm 返回的 thenable：onOk 抛错保留弹窗可重试，且不冒泡 unhandledrejection
     void modal.confirm({
       title: `删除心理账户「${account.name}」？`,
-      content: '不会删除关联的活账条目。',
+      content: '关联的活账条目会保留。',
+      icon: null,
       okText: '删除',
-      okButtonProps: { danger: true },
       cancelText: '取消',
       onOk: () =>
         // 按 ID 在途去重：取消后再确认同一账户，不并发第二个删除请求
@@ -299,14 +311,27 @@ export function FamilyMentalAccountsPanel({
                                     aria-label="编辑"
                                     onClick={() => openEdit(account)}
                                   />
-                                  <Button
-                                    type="text"
-                                    size="small"
-                                    danger
-                                    icon={<CloseOutlined />}
-                                    aria-label="删除"
-                                    onClick={() => remove(account)}
-                                  />
+                                  {/* 叉号会被当成关闭，删除收进「更多」并放在最后 */}
+                                  <Dropdown
+                                    trigger={['click']}
+                                    menu={{
+                                      items: [
+                                        {
+                                          key: 'delete',
+                                          danger: true,
+                                          label: '删除',
+                                          onClick: () => remove(account),
+                                        },
+                                      ],
+                                    }}
+                                  >
+                                    <Button
+                                      type="text"
+                                      size="small"
+                                      icon={<MoreOutlined />}
+                                      aria-label="更多"
+                                    />
+                                  </Dropdown>
                                 </Space>
                               </div>
                               <div className="mt-1 flex min-w-0 items-center gap-1.5">
@@ -383,9 +408,7 @@ export function FamilyMentalAccountsPanel({
       <Modal
         title={editing ? '编辑心理账户' : '添加心理账户'}
         open={open}
-        onCancel={() => {
-          if (!savingRef.current) setOpen(false);
-        }}
+        onCancel={closeAccountModal}
         onOk={() => save()}
         confirmLoading={saving}
         okButtonProps={{ disabled: saving || selectable.length === 0 }}

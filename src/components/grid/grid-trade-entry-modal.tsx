@@ -1,6 +1,7 @@
 'use client';
 
 import { HelpTooltip } from '@/components/shared/help-tooltip';
+import { useConfirmDiscard } from '@/hooks/use-confirm-discard';
 import { formatTradeAmount } from '@/lib/grid/format-grid-amount';
 import type { GridStrategyTradeSide } from '@/types/grid-strategy-trade';
 import { Button, DatePicker, Form, InputNumber, Modal, type FormInstance } from 'antd';
@@ -217,6 +218,7 @@ export function GridTradeEntryModal({
   onSubmit,
 }: GridTradeEntryModalProps) {
   const [form] = Form.useForm<FormValues>();
+  const requestDiscardClose = useConfirmDiscard();
   const price = Form.useWatch('price', form);
   const qty = Form.useWatch('qty', form);
   // 渲染期优先取当前 defaults、退场期（父层已清空）回落到上一次的值：
@@ -228,6 +230,14 @@ export function GridTradeEntryModal({
   }, [defaults]);
 
   const shownDefaults = defaults ?? lastDefaults;
+
+  const requestCancel = () => {
+    if (loading) return;
+    requestDiscardClose({
+      isDirty: () => form.isFieldsTouched(),
+      onDiscard: onCancel,
+    });
+  };
 
   useEffect(() => {
     if (!open || !defaults) return;
@@ -243,7 +253,7 @@ export function GridTradeEntryModal({
     <Modal
       open={open}
       title={getModalTitle(shownDefaults)}
-      onCancel={onCancel}
+      onCancel={requestCancel}
       afterClose={afterClose}
       footer={null}
       destroyOnHidden
@@ -261,7 +271,7 @@ export function GridTradeEntryModal({
           loading={loading}
           price={price}
           qty={qty}
-          onCancel={onCancel}
+          onCancel={requestCancel}
           onSubmit={onSubmit}
         />
       ) : null}
