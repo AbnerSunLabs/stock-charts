@@ -1,0 +1,49 @@
+src/app/opengraph-image.tsx
+  s_287b2ba9bb5fbc::t_7989e06c12dd1d 1-2,5,9,11,22-26,29,32
+src/components/family/family-shell-topbar.tsx
+  s_287b2ba9bb5fbc::t_7989e06c12dd1d 5,32-33
+src/app/view/layout.tsx
+  s_287b2ba9bb5fbc::t_7989e06c12dd1d 4
+src/lib/family-finance/mental-account.ts
+  s_287b2ba9bb5fbc::t_7989e06c12dd1d 93
+src/app/(research)/view/sunburst/layout.tsx
+  s_287b2ba9bb5fbc::t_7989e06c12dd1d 7,14
+src/components/research/research-shell.css
+  s_287b2ba9bb5fbc::t_7989e06c12dd1d 61,72-77,79,82-83,106,120,383
+src/app/home-final-b.css
+  s_287b2ba9bb5fbc::t_7989e06c12dd1d 111
+src/components/home/home-final-b.tsx
+  s_287b2ba9bb5fbc::t_7989e06c12dd1d 9,182-183
+docs/motion-system.md
+  s_287b2ba9bb5fbc::t_7989e06c12dd1d 1,124
+src/app/layout.tsx
+  s_287b2ba9bb5fbc::t_7989e06c12dd1d 7,17,20,27
+src/app/(research)/view/grid/layout.tsx
+  s_287b2ba9bb5fbc::t_7989e06c12dd1d 5
+src/components/brand/site-title.tsx
+  s_287b2ba9bb5fbc::t_7989e06c12dd1d 1-4
+__tests__/research/research-shell-narrow.test.ts
+  s_287b2ba9bb5fbc::t_7989e06c12dd1d 122-124,174
+src/app/(research)/view/index-levels/layout.tsx
+  s_287b2ba9bb5fbc::t_7989e06c12dd1d 6
+src/app/globals.css
+  s_287b2ba9bb5fbc::t_7989e06c12dd1d 341-357,384,387-388
+src/components/research/research-shell.tsx
+  s_287b2ba9bb5fbc::t_7989e06c12dd1d 23,134-136
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "69fd9f936e6951f2e459247761f60cf16e851df3",
+  "prompts": {},
+  "sessions": {
+    "s_287b2ba9bb5fbc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2819a-854e-79b1-8524-5ba71169fe49",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
