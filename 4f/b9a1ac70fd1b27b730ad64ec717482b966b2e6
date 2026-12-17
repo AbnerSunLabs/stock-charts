@@ -1,0 +1,31 @@
+docs/design/interaction-guidelines.md
+  s_121fa477b646b5::t_f9315a823e2979 1-236,252-260
+  s_121fa477b646b5::t_a57e25cd4fde1d 237-251
+docs/motion-system.md
+  s_121fa477b646b5::t_f8a023ce0b029f 49-51
+  s_121fa477b646b5::t_c3dee869cc9fa1 73
+  s_121fa477b646b5::t_d33192f7916fc9 97
+docs/design/focus-colors-design-language.md
+  s_121fa477b646b5::t_618768a2118243 108
+  s_121fa477b646b5::t_3ae8c376f1a926 25
+  s_121fa477b646b5::t_a1031439cd855f 78-85
+docs/design/motion-language.md
+  s_121fa477b646b5::t_575d1379b83668 16-17,19-20
+  s_121fa477b646b5::t_cfb92d0a062c23 5,7-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "4fb9a1ac70fd1b27b730ad64ec717482b966b2e6",
+  "prompts": {},
+  "sessions": {
+    "s_121fa477b646b5": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "af47c19f-7793-4824-bebb-29adf27a1a79",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
