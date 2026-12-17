@@ -1,0 +1,87 @@
+__tests__/programmatic-scroll.test.ts
+  s_121fa477b646b5::t_dcfe84872924e0 13-17,19,21,23,25-27,29-38,40-53,55,66-69,96,99-101,104-110,113-115,117,124-128,137-138,140,146-147,149,153-154,156,162-164,166,171-174,176,180-183,186,190,193,195,197,225,227-231,247,250-254
+  s_121fa477b646b5::t_1d915d1c59b5d2 72,75-76,78,81,87-89
+  s_121fa477b646b5::t_eb0378d9eca75f 20,22,24,28,39
+  s_121fa477b646b5::t_7e2e64cf2801b4 18
+  s_121fa477b646b5::t_21f209267afac0 1-12,54,56-65,70-71,73-74,77,79-80,82-86,90-95,97-98,102-103,111-112,116,118-123,129-136,139,141-145,148,150-152,155,157-161,165,167-170,175,177-179,184-185,187-189,191-192,194,196,198-216,222-224,226,232-246,248-249,255-257
+  s_121fa477b646b5::t_e97a3b3d381233 217-221
+src/components/grid/grid-portfolio-board.tsx
+  s_121fa477b646b5::t_b89e11c4f4c229 32-33
+  s_121fa477b646b5::t_c0abeb25712821 175
+  s_121fa477b646b5::t_3dd94ceaedaaf3 182
+src/hooks/use-focus-trap.ts
+  s_121fa477b646b5::t_1d372391d9282c 1-56
+__tests__/use-focus-trap.test.ts
+  s_121fa477b646b5::t_f5192b3c6a22c4 103-112,135-139,141-142,144,150,160
+  s_121fa477b646b5::t_f314717f7eef32 1-102,113-134,140,143,145-149,151-159,161-163
+src/lib/index-levels/tracker-logic.ts
+  s_121fa477b646b5::t_a5e974ebb75a2c 63-73
+src/app/(research)/view/index-levels/index-levels.css
+  s_121fa477b646b5::t_029f682aaa2e1c 878-883
+src/app/(research)/view/grid/page.tsx
+  s_121fa477b646b5::t_ae0a9c098c25c0 564-566
+  s_121fa477b646b5::t_050a40a5583fab 25-26
+  s_121fa477b646b5::t_83ebfa96612bb5 583
+  s_121fa477b646b5::t_4931a5ad10c643 660,662-665
+  s_121fa477b646b5::t_91846add007ab0 235-237,242-243
+  s_121fa477b646b5::t_be4a9af41c91fa 691
+  s_121fa477b646b5::t_ebd8b95f72785b 607,609-612
+  s_121fa477b646b5::t_878190dc5c62f4 12
+  s_121fa477b646b5::t_e62d6eb57df077 353-357
+src/lib/programmatic-scroll.ts
+  s_121fa477b646b5::t_7ad30c34ff3aa7 1-174
+src/lib/focus-trap.ts
+  s_121fa477b646b5::t_2a9c958a244dfc 22-148
+src/components/index-levels/index-level-tracker.tsx
+  s_121fa477b646b5::t_71e1cb1c61b6bd 412-416
+  s_121fa477b646b5::t_161233bae0da55 742-744
+  s_121fa477b646b5::t_ce39c56d8620a2 54
+  s_121fa477b646b5::t_beb693ec2cc36a 773
+  s_121fa477b646b5::t_205d970b0ae66e 745-772
+  s_121fa477b646b5::t_4c23a07e7b3765 730-736
+  s_121fa477b646b5::t_e758af8efbbbf7 738
+src/components/grid/grid-kept-pane.tsx
+  s_121fa477b646b5::t_3ca991dcde11ce 1-28
+src/app/(research)/view/sunburst/page.tsx
+  s_121fa477b646b5::t_de366f220f2b2e 145
+  s_121fa477b646b5::t_e18a947c7dc211 222-228,236
+  s_121fa477b646b5::t_8364193500eb3c 3-4
+src/components/index-levels/index-essay-rail.tsx
+  s_121fa477b646b5::t_e7f17bbb7bc23d 3
+  s_121fa477b646b5::t_331b37b340af71 46-54
+  s_121fa477b646b5::t_2b226e56399745 60
+  s_121fa477b646b5::t_294e0a247e113c 74
+  s_121fa477b646b5::t_fd6eb3376254c2 23
+__tests__/index-levels/chart-geometry-and-tracker.test.ts
+  s_121fa477b646b5::t_bd56c1ba13ea72 11
+  s_121fa477b646b5::t_2320671f8416de 89-91
+__tests__/grid/use-grid-latest-close.test.ts
+  s_121fa477b646b5::t_059acfe58d5d1e 102-126
+__tests__/use-visited-tabs.test.ts
+  s_121fa477b646b5::t_487b8567749d7b 1-76
+src/hooks/use-visited-tabs.ts
+  s_121fa477b646b5::t_ed9276822009c5 3,16-19,22-24
+  s_121fa477b646b5::t_b9188003d683d4 1-2,4-15,20-21,25
+src/hooks/use-grid-latest-close.ts
+  s_121fa477b646b5::t_a71a5c7218bcce 14,18-19
+  s_121fa477b646b5::t_4c96af9aecde7c 37-38
+  s_121fa477b646b5::t_696ff8f86e044f 55
+src/hooks/use-programmatic-scroll.ts
+  s_121fa477b646b5::t_a9ff218e3bbe75 1-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "80b79d5e1ca642241901deb8835cfd39dbc7f8a1",
+  "prompts": {},
+  "sessions": {
+    "s_121fa477b646b5": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "af47c19f-7793-4824-bebb-29adf27a1a79",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
