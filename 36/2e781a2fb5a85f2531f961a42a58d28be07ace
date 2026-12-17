@@ -1,0 +1,81 @@
+src/app/(research)/view/grid/grid.css
+  s_121fa477b646b5::t_d0c02159c40205 720
+src/app/globals.css
+  s_121fa477b646b5::t_9e0743773c2a85 67-70
+  s_121fa477b646b5::t_7a55ef7b7587cc 293,295,299-302
+  s_121fa477b646b5::t_2e34805694ed71 303-304
+src/app/(research)/view/index-levels/index-levels.css
+  s_121fa477b646b5::t_1ee1692043a940 1355
+src/hooks/use-confirm-discard.ts
+  s_121fa477b646b5::t_bdfc16fd9a4c26 1-45
+__tests__/destructive-confirm-retry.test.ts
+  s_121fa477b646b5::t_2b733478a2d322 1015,1030,1054,1063,1083,1089,1114,1138
+  s_121fa477b646b5::t_a86813afef9406 1144
+  s_121fa477b646b5::t_42405527832c49 245,248,257-262,266-267,271
+  s_121fa477b646b5::t_8ff8a86863b181 244,246-247,249-252,255,263-265,268-270,272
+  s_121fa477b646b5::t_52554a9bec5c45 306-308
+  s_121fa477b646b5::t_6d47054d3cc235 1013
+  s_121fa477b646b5::t_bbfa29df7ed6d7 236-237,239,253-254,256,273-274
+  s_121fa477b646b5::t_3e1b65209788a4 275
+src/lib/layer-z-index.ts
+  s_121fa477b646b5::t_7ba9a72ca6ace6 1-12
+src/components/family/family-ledger-page.tsx
+  s_121fa477b646b5::t_d15cb55faf45ee 408-409
+  s_121fa477b646b5::t_012a2e68cc5175 89
+  s_121fa477b646b5::t_2609b62a465943 46
+  s_121fa477b646b5::t_7a80f3f2e660d4 678-681
+src/components/grid/grid-trade-entry-modal.tsx
+  s_121fa477b646b5::t_de774002b14b7d 221
+  s_121fa477b646b5::t_5b4d0f501ac595 4
+  s_121fa477b646b5::t_ff9b4aa1de270d 256
+  s_121fa477b646b5::t_13af8d487558a6 234-241
+  s_121fa477b646b5::t_32bb6f70473d56 274
+src/app/(research)/view/grid/page.tsx
+  s_121fa477b646b5::t_3827202bf129a8 297,300-302,304-305
+  s_121fa477b646b5::t_3b27b8cb833156 461-462
+  s_121fa477b646b5::t_61cc94882df7e6 465
+src/components/family/family-mental-accounts-panel.tsx
+  s_121fa477b646b5::t_fff652d9359c5a 411
+  s_121fa477b646b5::t_c046768a66cd34 314-334
+  s_121fa477b646b5::t_787a3637598bfc 211-219
+  s_121fa477b646b5::t_9fa7ee8f549ccb 43
+  s_121fa477b646b5::t_cbcec75fc07f68 14
+  s_121fa477b646b5::t_463e237700eed7 210
+  s_121fa477b646b5::t_6b0e25012a3365 224-225
+  s_121fa477b646b5::t_0f43db031af673 50
+__tests__/use-confirm-discard.test.ts
+  s_121fa477b646b5::t_33460b86838abf 1-107
+src/components/grid/grid-trade-journal.tsx
+  s_121fa477b646b5::t_dda06cde23fac6 339-340
+src/components/family/family-overview-page.tsx
+  s_121fa477b646b5::t_2cb03b41a9fc28 22
+  s_121fa477b646b5::t_ae86474e809824 65
+  s_121fa477b646b5::t_ea93f4df9d05e1 228-232
+  s_121fa477b646b5::t_023ba3458b5fcc 242
+  s_121fa477b646b5::t_2ddbcf7f966cf3 268
+  s_121fa477b646b5::t_a00a844755476a 178-186
+src/components/shared/help-tooltip.tsx
+  s_121fa477b646b5::t_506750e9717766 7-8
+  s_121fa477b646b5::t_6cfd72e2e74d76 9-10
+src/components/family/family-policies-page.tsx
+  s_121fa477b646b5::t_2d5c692e720414 20
+  s_121fa477b646b5::t_e31fa4c8f45576 467-471
+  s_121fa477b646b5::t_2a24af65218da9 81
+  s_121fa477b646b5::t_938850fb4ef80d 438-439
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "362e781a2fb5a85f2531f961a42a58d28be07ace",
+  "prompts": {},
+  "sessions": {
+    "s_121fa477b646b5": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "af47c19f-7793-4824-bebb-29adf27a1a79",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
