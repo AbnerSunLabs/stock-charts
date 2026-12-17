@@ -1,4 +1,21 @@
-import { resolveResearchMenuKey } from '@/components/research/research-catalog';
+import {
+  RESEARCH_TOOLS,
+  resolveResearchMenuKey,
+} from '@/components/research/research-catalog';
+
+describe('RESEARCH_TOOLS 菜单文案', () => {
+  it('菜单项统一使用四字文案', () => {
+    expect(RESEARCH_TOOLS.map((tool) => tool.label)).toEqual([
+      '资产配置',
+      '网格策略',
+      '点位跟踪',
+      '术语扫盲',
+    ]);
+    for (const tool of RESEARCH_TOOLS) {
+      expect(Array.from(tool.label)).toHaveLength(4);
+    }
+  });
+});
 
 describe('resolveResearchMenuKey', () => {
   it('工具详情高亮对应菜单', () => {

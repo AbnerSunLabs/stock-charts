@@ -13,7 +13,7 @@ export interface ResearchTool {
 export const RESEARCH_TOOLS: readonly ResearchTool[] = [
   {
     href: '/view/sunburst',
-    label: '资产旭日图',
+    label: '资产配置',
     category: '看配置',
     description: '各类持仓填上金额，钱放在哪儿，一张图看占比。',
     detail: 'A 股 · 海外成熟 · 海外新兴',
@@ -22,7 +22,7 @@ export const RESEARCH_TOOLS: readonly ResearchTool[] = [
   },
   {
     href: '/view/grid',
-    label: '网格交易策略',
+    label: '网格策略',
     category: '定规矩',
     description: '价位和金额先写好。跌了照表买，涨了照表卖。',
     detail: '小网 · 中网 · 大网',
