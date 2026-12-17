@@ -1,0 +1,23 @@
+__tests__/grid/grid-trade-journal.test.ts
+  s_287b2ba9bb5fbc::t_12792ce651bc30 62-112,295,298-299,308-311,327,338-343,347-349,355,357,371,382-383,385-388,393-394,396
+e2e/grid-strategy.spec.ts
+  s_287b2ba9bb5fbc::t_477ffaf678b328 1,265,276,287,315-498
+src/components/grid/grid-trade-entry-modal.tsx
+  s_287b2ba9bb5fbc::t_5d140c6400857f 78-114,150,171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "3e4ad3a0d6c77203897a11f351ef2a765f8378df",
+  "prompts": {},
+  "sessions": {
+    "s_287b2ba9bb5fbc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2819a-854e-79b1-8524-5ba71169fe49",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
