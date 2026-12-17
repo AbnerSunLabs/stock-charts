@@ -2,32 +2,22 @@
 
 一套全站共用的时长与曲线。同类状态变化用同一节奏，不每处自己发明。
 
-## Token（定义于 `src/app/globals.css`）
+## Token
 
-| Token | 值 | 用途 |
-| --- | --- | --- |
-| `--duration-micro` | 0.1s | 按压、开关滑块、箭头旋转向 |
-| `--duration-fast` | 0.16s | 悬停、小元素状态切换（颜色/透明度）、内容淡入 |
-| `--duration-normal` | 0.24s | 进出场、面板滑入滑出、页面级一次性淡入 |
-| `--duration-exit` | 0.14s | 退场（比进场快，用户已知道结果） |
-| `--ease-out-expo` | cubic-bezier(0.16, 1, 0.3, 1) | 进场、出现 |
-| `--ease-in-out-smooth` | cubic-bezier(0.65, 0, 0.35, 1) | 对称变化：移动、宽度塌缩、遮罩淡入淡出 |
-| `--ease-snappy` | cubic-bezier(0.2, 0, 0, 1) | 微交互：悬停、按压、选中色 |
-| `--ease-in-quick` | cubic-bezier(0.4, 0, 1, 1) | 退场加速 |
-
-Ant Design 侧由 `src/components/app-shell/antd-provider.tsx` 的
-`motionDuration*` / `motionEase*` token 对齐同一套值，Modal / Drawer / Message /
-Dropdown 等弹层反馈随之统一；嵌套的网格页 Provider 自动继承。
+时长、曲线、按压缩放等 token 以 [`docs/motion-system.md`](../motion-system.md) 第 1 节为准（`--motion-*`，定义于 `src/app/globals.css`）。
+Ant Design 侧由 `src/components/app-shell/antd-provider.tsx` 经 `src/lib/motion-tokens.ts` 对齐同一套值。
+何时用、何时不用动效，以 [`interaction-guidelines.md`](interaction-guidelines.md) 第一节为准。
 
 ## 原则
 
 1. **动效解释状态变化**：出现/消失/换内容要有来有去；用户反复操作的更快（micro/fast）。
 2. **只动合成层属性**：transform / opacity 优先。允许的例外：投研侧栏宽度塌缩、
    summary-bar 的 border-color（范围小、元素少、一次性）。
-3. **退场必须完整**：弹层关闭先播退场再卸载，用 `src/hooks/use-presence.ts`
-   （`usePresence`）统一处理；不要在 open 变 false 时直接 `return null`。
+3. **退场必须完整、可以打断**：弹层关闭先播退场再卸载，用 `src/hooks/use-presence.ts`
+   （`usePresence`）统一处理；不要在 open 变 false 时直接 `return null`。退场中再次打开要立即生效。
 4. **克制**：宁少勿乱。金额滚数、表格逐行入场、整页出入场串联、股价闪烁等一律不做。
-5. **尊重系统偏好**：全局 `prefers-reduced-motion` 兜底把 CSS 动效归零；
+5. **尊重系统偏好**：`prefers-reduced-motion` 下去掉位移、缩放、模糊和弹簧，保留 opacity 淡入淡出，
+   停掉循环动画（依据 HIG，见 `interaction-guidelines.md` 第一节第 7 条）。
    JS 侧统一走 `src/lib/prefers-reduced-motion.ts` 的 `prefersReducedMotion()`
    （GSAP、`scrollIntoView({behavior:'smooth'})`、`usePresence` 共用，勿再内联 matchMedia）。
 6. **跟手**：悬停卡、拖拽平移不加位移过渡，出现只做一次淡入。

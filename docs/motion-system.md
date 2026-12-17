@@ -46,7 +46,9 @@
 
 废除旧 token（`--ease-out-expo`、`--ease-in-out-smooth`、`--duration-fast`、`--duration-normal`、home-final-b 局部 `--ease`），所有引用迁到 `--motion-*`。
 
-**Stagger 约束**：仅首屏前 8 个可见节点参与；总错峰 ≤ 180ms（GSAP `stagger: { each: 0.03, amount: 0.18 }`）；仅「首次打开/首次生成」播放，数据局部更新严禁重播整列。
+**减少动效口径**：上面的 `prefers-reduced-motion` 块是现状（时长全部归零）。目标口径以 `docs/design/interaction-guidelines.md` 第一节第 7 条为准：去掉位移、缩放、模糊和弹簧（`--motion-ease-spring` 退化为 `--motion-ease-out`），保留 opacity 过渡，停掉循环动画；代码待改。
+
+**Stagger 约束**：只用于首屏卡片组，表格和列表行不做错峰入场（高频区域不加动效，见 `interaction-guidelines.md` 第一节第 4 条）；仅首屏前 8 个可见节点参与；总错峰 ≤ 180ms（GSAP `stagger: { each: 0.03, amount: 0.18 }`）；仅「首次打开/首次生成」播放，数据局部更新严禁重播整列。
 
 ## 2. antd ConfigProvider 映射（antd-provider.tsx 注入，grid-antd-provider 继承）
 
@@ -68,7 +70,7 @@ motionEaseInOut: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
 
 | 类别 | 模式 | 参数 |
 |---|---|---|
-| 悬停 | 只过渡 color/bg/border/shadow，卡片可 translateY(-2px)；禁 `transition: all` | micro~small + ease-out |
+| 悬停 | 只在 `(hover: hover)` 下生效；只过渡 color/bg/border/shadow，低频大卡片入口可 translateY(-2px)，表格行与密集控件不位移；禁 `transition: all` | micro~small + ease-out |
 | 按压 | `:active:not(:disabled) { scale(var(--motion-press-scale)) }`（大卡 0.992）；删掉 `transform: none` 的反例 | micro |
 | 图标切换 | 叠层 crossfade + scale(0.85→1)，方向感用 rotate | micro |
 | 下拉/Popover | opacity + translateY(-4px) + scale(0.98→1)，origin 顶部；箭头 rotate 180° | small 进 / exit-small 出 |
@@ -92,7 +94,7 @@ motionEaseInOut: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
 2. `prefers-reduced-motion` 五层全覆盖：CSS token 归零 + 全局 `*` 兜底块 + antd duration 置 0 + GSAP/图表跳过 + scrollIntoView 退化。归零后必须立即到终态，不许卡隐藏态。
 3. 满帧：4x CPU 节流下滚动 p95 帧时间 ≤ 32ms、无 >100ms 卡顿（`scripts/motion-fps-audit.cjs` 实测交付）。水波图用 IntersectionObserver 只动视口内；sticky 条慎用 backdrop-filter；首页漂移在 `visibilitychange` 隐藏时暂停。
 4. CLS≈0：骨架与内容严格等高（指标卡 min-height）；全站数字 `tabular-nums`（修正 .px 的 proportional-nums）；金额列定宽右对齐。
-5. 键盘：自建浮层 Focus Trap + 关闭后焦点归还触发按钮。
+5. 键盘：自建浮层 Focus Trap + Esc 关闭 + 关闭后焦点归还触发按钮（触发元素已不在时落到相邻条目）。
 6. 手机/窄窗/宽屏全成立；动效全走 CSS 变量，未来暗色主题自动继承。
 
 ## 6. 文案规范
