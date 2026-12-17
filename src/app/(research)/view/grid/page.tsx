@@ -9,6 +9,7 @@ import {
 } from '@/components/grid/grid-portfolio-board';
 import { GridStrategyLibraryDrawer } from '@/components/grid/grid-strategy-library-drawer';
 import { GridStrategyNameOverlay } from '@/components/grid/grid-strategy-name-overlay';
+import { GridKeptPane } from '@/components/grid/grid-kept-pane';
 import { GridTradeEntryModal } from '@/components/grid/grid-trade-entry-modal';
 import { GridTradeJournal } from '@/components/grid/grid-trade-journal';
 import { useGridCalculator } from '@/hooks/use-grid-calculator';
@@ -21,13 +22,14 @@ import { useGridStrategyPersistence } from '@/hooks/use-grid-strategy-persistenc
 import { useGridStrategyTrades } from '@/hooks/use-grid-strategy-trades';
 import { useGridTradeEntry } from '@/hooks/use-grid-trade-entry';
 import { useKeyedInFlight } from '@/hooks/use-keyed-in-flight';
+import { useProgrammaticScroll } from '@/hooks/use-programmatic-scroll';
+import { useVisitedTabs } from '@/hooks/use-visited-tabs';
 import { describeError } from '@/lib/describe-error';
 import {
   getGridStrategySaveState,
   hasDiscardableGridChanges,
   isDraftConfigDirty,
 } from '@/lib/grid/grid-strategy-workflow';
-import { isReducedMotion } from '@/lib/motion-tokens';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { GridStrategyRepository } from '@/lib/supabase/grid-strategy-repository';
 import { DEFAULT_GRID_PARAMS, type GridRunResult } from '@/types/grid';
@@ -187,13 +189,6 @@ function GridStrategyPageInner() {
     userId: persistence.user?.id ?? null,
   });
 
-  const handleBoardListError = useCallback(
-    (error: unknown) => {
-      message.error(describeError(error, '加载看板失败，请重试'));
-    },
-    [message]
-  );
-
   const {
     boardStrategies,
     boardLoading,
@@ -203,7 +198,6 @@ function GridStrategyPageInner() {
   } = useGridStrategyBoard({
     userId: persistence.user?.id ?? null,
     repository: strategyRepo,
-    onListError: handleBoardListError,
   });
 
   const handleOpenStrategyError = useCallback(
@@ -230,10 +224,15 @@ function GridStrategyPageInner() {
     boardStrategies,
   });
 
+  const visitedTabs = useVisitedTabs(mainTab);
+  const scheduleScroll = useProgrammaticScroll();
+
   useEffect(() => {
     clearStaleStrategyParamRef.current = clearStaleStrategyParam;
   }, [clearStaleStrategyParam]);
 
+  // 页签保活后看板不会因切走而重挂载。切回看板或流水、以及策略列表变化时仍刷新，
+  // 这样在计算器里保存后回到看板能看到新策略。收盘价由看板在露出时再请求。
   useEffect(() => {
     if (mainTab === 'board' || mainTab === 'journal') {
       void refreshBoardStrategies();
@@ -294,12 +293,15 @@ function GridStrategyPageInner() {
       return;
     }
     void modal.confirm({
-      title: '放弃未保存的更改？',
+      title: '放弃未保存的修改？',
       content:
         kind === 'create'
-          ? '当前有未保存的结果或尚未重新生成的参数修改，另起一份将覆盖当前页面。云端已保存的策略不会被删除。'
-          : '当前有未保存的结果或尚未重新生成的参数修改，打开其他策略将覆盖当前页面。',
+          ? '当前页面上未保存的结果和参数修改会被覆盖。云端已保存的策略会保留。'
+          : '当前页面上未保存的结果和参数修改会被覆盖。',
+      icon: null,
       okText: kind === 'create' ? '放弃并新建' : '放弃并打开',
+      okButtonProps: { danger: true },
+      autoFocusButton: null,
       cancelText: '取消',
       onOk: onConfirm,
     }).then(() => undefined, () => undefined);
@@ -343,13 +345,11 @@ function GridStrategyPageInner() {
   };
 
   const scrollToPrimaryKpis = useCallback(() => {
-    window.setTimeout(() => {
-      document.getElementById('grid-primary-kpis')?.scrollIntoView({
-        behavior: isReducedMotion() ? 'auto' : 'smooth',
-        block: 'start',
-      });
-    }, 120);
-  }, []);
+    scheduleScroll({
+      delayMs: 120,
+      resolveTarget: () => document.getElementById('grid-primary-kpis'),
+    });
+  }, [scheduleScroll]);
 
   const handleGenerateStrategy = () => {
     if (applyCalculationResult()) scrollToPrimaryKpis();
@@ -455,10 +455,11 @@ function GridStrategyPageInner() {
       title: `删除策略「${strategy.name}」？`,
       content:
         tradeCount > 0
-          ? `该策略及其 ${tradeCount} 笔成交流水将一并永久删除，无法恢复。`
-          : '该策略及其全部成交流水（如有）将一并永久删除，无法恢复。',
+          ? `该策略下的 ${tradeCount} 笔成交流水会一并删除，且无法恢复。`
+          : '该策略下的全部成交流水（如有）会一并删除，且无法恢复。',
       okText: '删除',
       okButtonProps: { danger: true },
+      autoFocusButton: null,
       cancelText: '取消',
       onOk: () =>
         // 按策略 ID 在途去重：取消后再确认同一策略，不并发第二个删除请求
@@ -556,13 +557,10 @@ function GridStrategyPageInner() {
           ]}
         />
 
-        {/* key 随页签切换重挂载：新内容做一次轻淡入，交代"切到哪一页" */}
-        <div
-          key={mainTab}
-          className="animate-[viewFadeIn_var(--motion-duration-medium)_var(--motion-ease-out)_both]"
+        <GridKeptPane
+          shown={mainTab === 'board'}
+          mounted={visitedTabs.includes('board')}
         >
-          {mainTab === 'board' ? (
-            <div key="board" className="grid-tab-panel">
               {persistence.authLoading ? (
                 <BoardSkeleton />
               ) : !persistence.user ? (
@@ -578,11 +576,13 @@ function GridStrategyPageInner() {
                 </Card>
               ) : (
                 <GridPortfolioBoard
+                  active={mainTab === 'board'}
                   strategies={boardStrategies}
                   trades={tradesApi.trades}
                   loading={boardLoading || tradesApi.loading}
                   fetched={boardFetched}
-                  loadError={boardError ?? tradesApi.error}
+                  loadError={boardError}
+                  tradesError={tradesApi.error}
                   onRetry={() => {
                     void refreshBoardStrategies();
                     void tradesApi.refresh();
@@ -601,11 +601,12 @@ function GridStrategyPageInner() {
                   onEdit={nameModal.openRename}
                 />
               )}
-            </div>
-          ) : null}
+        </GridKeptPane>
 
-          {mainTab === 'journal' ? (
-            <div key="journal" className="grid-tab-panel">
+        <GridKeptPane
+          shown={mainTab === 'journal'}
+          mounted={visitedTabs.includes('journal')}
+        >
               {persistence.authLoading ? (
                 <div
                   className="grid-card space-y-3 p-4 sm:p-6"
@@ -638,7 +639,8 @@ function GridStrategyPageInner() {
                     trades={tradesApi.trades}
                     strategyId={journalStrategyFilter}
                     onStrategyChange={setJournalStrategyFilter}
-                    loadError={tradesApi.error ?? boardError}
+                    loadError={tradesApi.error}
+                    fetched={tradesApi.fetched}
                     onRetry={() => {
                       void tradesApi.refresh();
                       void refreshBoardStrategies();
@@ -653,11 +655,12 @@ function GridStrategyPageInner() {
                   />
                 </div>
               )}
-            </div>
-          ) : null}
+        </GridKeptPane>
 
-          {mainTab === 'calc' ? (
-            <div key="calc" className="grid-tab-panel">
+        <GridKeptPane
+          shown={mainTab === 'calc'}
+          mounted={visitedTabs.includes('calc')}
+        >
               <GridCalculatorView
                 result={result}
                 hasResult={hasResult}
@@ -683,9 +686,7 @@ function GridStrategyPageInner() {
                 onCloseParamsDrawer={() => setParamsDrawerOpen(false)}
                 onResetResult={() => setResult(null)}
               />
-            </div>
-          ) : null}
-        </div>
+        </GridKeptPane>
       </div>
 
       <LoginModal

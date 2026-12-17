@@ -1,6 +1,6 @@
 'use client';
 
-import { trapTabKey } from '@/lib/focus-trap';
+import { useFocusTrap } from '@/hooks/use-focus-trap';
 import { useEffect, useRef, useState } from 'react';
 
 import { quoteSource } from '@/lib/index-levels/catalog';
@@ -20,7 +20,7 @@ export function EssayRail({
   onClose: () => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
+  const railRef = useRef<HTMLElement>(null);
   // 状态变化：打开时先以 data-open="false" 挂载并绘出首帧，再经双帧翻为 true 触发滑入/淡入过渡；
   // 关闭时保持挂载至退场结束再卸载（禁止早卸载斩断退场）。
   const [mounted, setMounted] = useState(open);
@@ -43,26 +43,21 @@ export function EssayRail({
     return () => window.clearTimeout(timer);
   }, [open]);
 
-  useEffect(() => {
-    // 依赖 visible：data-open="false" 时容器为 visibility: hidden，浏览器会静默忽略 focus()，
-    // 必须等翻到 visible=true 后再把焦点移入关闭按钮并接管键盘。
-    if (!open || !mounted || !visible) return undefined;
-    closeRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-        return;
-      }
-      if (event.key === 'Tab' && panelRef.current) trapTabKey(panelRef.current, event);
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, mounted, visible, onClose]);
+  // 打开后立刻圈住 Tab（入场还不可见时也拦住，避免漏到背景）。
+  // 侧栏把内容区标成 inert 时本层让出键盘，与 research-shell 的 foreignDialogOpen 不抢。
+  useFocusTrap({
+    active: open && mounted,
+    focusReady: visible,
+    containerRef: railRef,
+    initialFocusRef: closeRef,
+    onEscape: onClose,
+  });
 
   if (!mounted) return null;
 
   return (
     <aside
+      ref={railRef}
       className="essay-rail"
       data-open={visible ? 'true' : 'false'}
       role="dialog"
@@ -76,7 +71,7 @@ export function EssayRail({
         aria-label="关闭发言"
         onClick={onClose}
       />
-      <div className="essay-panel" ref={panelRef}>
+      <div className="essay-panel">
         <div className="essay-head">
           <div>
             <h2>E大怎么说</h2>

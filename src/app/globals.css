@@ -64,21 +64,21 @@
      随视口分档放大（见下方媒体查询），解决大屏两侧留白过多的问题。 */
   --page-max: 1200px;
   --page-max-wide: 1440px;
+  /* 浮层：Modal/Drawer/自建浮层 < Tooltip < 确认框。数值与 src/lib/layer-z-index.ts 一致。
+     网格页弹层基线是 10000，确认框默认仍可能低于 Tooltip，所以确认框在下面单独抬高。 */
+  --z-tooltip: 11500;
+  --z-confirm: 13000;
 }
 
-/* 减少动态效果：时长 token 归零（引用 token 的过渡立即到达终态，不卡中间态） */
+/* 减少动态效果：时长保持非零，透明度淡入淡出仍有提示。
+   位移与按压缩放归零，弹簧退化为 ease-out（不再回弹）。
+   antd Modal/Drawer 的 zoom/slide 不走这组 token，由 getAntdMotionTokens 把时长置 0s。 */
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --motion-duration-micro: 0ms;
-    --motion-duration-small: 0ms;
-    --motion-duration-medium: 0ms;
-    --motion-duration-large: 0ms;
-    --motion-duration-exit-small: 0ms;
-    --motion-duration-exit-medium: 0ms;
-    --motion-duration-exit-large: 0ms;
     --motion-shift-sm: 0px;
     --motion-shift-md: 0px;
     --motion-press-scale: 1;
+    --motion-ease-spring: var(--motion-ease-out);
   }
 }
 
@@ -115,18 +115,15 @@
   box-sizing: border-box;
 }
 
-/* 系统"减少动态效果"：全站动效归零但保留最终状态。
-   用极短时长而非 none，保证依赖 transitionend/animationend 的组件仍能走完生命周期。 */
+/* 减少动态效果：去掉位移、缩放、模糊和尺寸过渡，保留透明度与颜色。
+   不把 transition-duration 归零，否则淡入淡出会一起消失。
+   程序滚动仍强制 auto，避免平滑滚动。 */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-delay: 0ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    transition-delay: 0ms !important;
     scroll-behavior: auto !important;
+    transition-property: opacity, color, background-color, border-color, outline-color, box-shadow, fill, stroke, text-decoration-color, visibility !important;
   }
 }
 
@@ -286,10 +283,16 @@ body::after {
   }
 }
 
-/* 全站统一说明 Tooltip 皮肤（白底深色字、最高层级），供网格/点位/家庭财务等所有页面共用 */
+/* 全站统一说明 Tooltip 皮肤（白底深色字）。高于 Modal/Drawer，低于打开的确认框。 */
 .ds-help-tooltip.ant-tooltip {
-  z-index: var(--z-tooltip, 99999) !important;
+  z-index: var(--z-tooltip, 11500) !important;
   --antd-arrow-background-color: #ffffff;
+}
+
+/* antd 把 z-index 写在确认框遮罩和 wrap 的行内样式上，必须压过 Tooltip 的 !important */
+.ant-modal-root:has(.ant-modal-confirm) > .ant-modal-mask,
+.ant-modal-root:has(.ant-modal-confirm) > .ant-modal-wrap {
+  z-index: var(--z-confirm, 13000) !important;
 }
 
 .ds-help-tooltip.ant-tooltip .ant-tooltip-container,
@@ -314,7 +317,7 @@ body::after {
   animation: cardFadeIn var(--motion-duration-large) var(--motion-ease-out) both;
 }
 
-/* 骨架扫光：供加载占位使用，reduced-motion 下由全局兜底块静止 */
+/* 骨架扫光：供加载占位使用；减少动态效果时停掉循环，只留静态底色 */
 @keyframes motionSkeletonSheen {
   from {
     background-position: -160px 0;
@@ -780,8 +783,8 @@ body::after {
     transform var(--motion-duration-micro) var(--motion-ease-out);
 }
 
-.family-finance-page .family-amount-visibility-toggle:active {
-  transform: scale(0.94);
+.family-finance-page .family-amount-visibility-toggle:active:not(:disabled) {
+  transform: scale(var(--motion-press-scale));
 }
 
 .family-finance-page .family-amount-visibility-toggle:hover {
@@ -1082,5 +1085,78 @@ body::after {
 
   .family-finance-page.family-overview-page .family-finance-header__actions .ant-space-item > a {
     display: block;
+  }
+}
+
+/* 可点控件的按压：缩放走 token，减少动态效果时 token 为 1，看起来不动。
+   首页大卡片有自己的按压语言，不在这里再缩一整张。 */
+:where(button, .ant-btn, .ant-segmented-item, [aria-label='查看说明']):not(.feature-panel):active:not(:disabled):not(.ant-segmented-item-disabled) {
+  transform: scale(var(--motion-press-scale));
+}
+
+/* 粗指针点击热区至少 44×44。精确指针不进这条，尺寸保持原样。
+   纯图标用伪元素扩热区，避免把 24px 图标撑开布局。 */
+@media (pointer: coarse) {
+  button:not(.research-rail-toggle):not(.family-amount-visibility-toggle),
+  .ant-btn:not(.ant-btn-icon-only),
+  .ant-segmented,
+  .ant-segmented-item {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .ant-btn.ant-btn-icon-only,
+  .research-rail-toggle,
+  .family-finance-page .family-amount-visibility-toggle,
+  [aria-label='查看说明'] {
+    position: relative;
+  }
+
+  .ant-btn.ant-btn-icon-only::after,
+  .research-rail-toggle::after,
+  .family-finance-page .family-amount-visibility-toggle::after,
+  [aria-label='查看说明']::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* 减少动态效果：含位移/缩放的入场关键帧只保留透明度。
+   必须写在原关键帧之后，匹配时才盖过前面的定义。 */
+@media (prefers-reduced-motion: reduce) {
+  @keyframes pageFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes cardFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes viewFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes viewFadeOut {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+
+  .motion-skeleton,
+  .ant-spin-dot-spin,
+  .ant-spin-dot-item {
+    animation: none !important;
+  }
+
+  /* 四点停住时默认透明度偏低，静态也要能看出「还在加载」 */
+  .ant-spin-dot-item {
+    opacity: 0.85;
   }
 }

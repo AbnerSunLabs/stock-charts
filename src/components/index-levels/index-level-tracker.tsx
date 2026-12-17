@@ -49,8 +49,9 @@ import {
 import {
   brackets,
   defaultLevelId,
-  hasPeLine,
   latestClose,
+  missingLevelEssayNote,
+  peChartAvailability,
   quotesForLevel,
   sliceSpan,
 } from "@/lib/index-levels/tracker-logic";
@@ -163,13 +164,11 @@ function useCloseSeries(
       .then(async (series) => {
         if (cancelled) return;
         if (series.length === 0) throw new Error("指数收盘数据为空");
-        // 页头可先展示收盘；图表继续等市盈率，不呈现只有点位的过渡帧。
+        // 页头可先展示收盘；图表继续等市盈率，避免先画一条线再补上估值。
         setPoints(series);
         const withPe = await attachIndexPe(code, series);
         if (cancelled) return;
-        if (csindexSymbol(code) && !hasPeLine(withPe)) {
-          throw new Error("指数市盈率折线数据不足");
-        }
+        // 市盈率缺失不升级成整图错误：收盘线照画，图例另标「暂无市盈率」。
         setPoints(withPe);
         setPhase("ready");
       })
@@ -270,7 +269,6 @@ export function IndexLevelTracker() {
   const [essayOpen, setEssayOpen] = useState(false);
   const closeEssays = useCallback(() => {
     setEssayOpen(false);
-    document.getElementById("essay-open")?.focus();
   }, []);
 
   useResetOnChange(code, () => {
@@ -307,10 +305,9 @@ export function IndexLevelTracker() {
       ),
     [points],
   );
-  const indexChartPhase = phase === "ready" && csindexSymbol(code) &&
-    !hasPeLine(windowed)
-    ? "error"
-    : phase;
+  const peMissing =
+    phase === "ready" &&
+    peChartAvailability(Boolean(csindexSymbol(code)), points) === "missing";
 
   if (!current) return null;
   const selected =
@@ -380,13 +377,13 @@ export function IndexLevelTracker() {
           name={current.name}
           code={current.code}
           points={windowed}
-          phase={indexChartPhase}
-          errorLabel={csindexSymbol(code) ? "点位或市盈率暂时无法读取" : "收盘数据暂时无法读取"}
+          phase={phase}
           onRetry={reloadIndex}
           span={span}
           levels={levelPoints}
           peHistory={peHistory}
           hasPeSeries={Boolean(csindexSymbol(code))}
+          peMissing={peMissing}
           activeLevel={selected?.point ?? null}
           onActiveLevel={
             selected ? () => chooseLevel(String(selected.point)) : undefined
@@ -409,8 +406,11 @@ export function IndexLevelTracker() {
           </div>
         ) : null}
         {/* 折叠槽常挂载：取消档位选择时 0fr→1fr 收起，下方内容不瞬跳 */}
-        <div className="level-sheet-wrap" data-open={quotes.length > 0 ? "true" : "false"}>
-          <QuoteSheet quotes={quotes} />
+        <div className="level-sheet-wrap" data-open={selected ? "true" : "false"}>
+          <QuoteSheet
+            quotes={quotes}
+            emptyNote={missingLevelEssayNote(selected != null, quotes.length)}
+          />
         </div>
       </section>
 
@@ -724,40 +724,50 @@ function LinkedFundCharts({
   );
 }
 
-function QuoteSheet({ quotes }: { quotes: IndexQuote[] }) {
+function QuoteSheet({
+  quotes,
+  emptyNote,
+}: {
+  quotes: IndexQuote[];
+  emptyNote: string | null;
+}) {
   // key 随贴文集合变化：换对照档时新内容淡入一次（旧内容已被折叠槽收起）。
-  const contentKey = quotes.map((quote) => quote.postId).join("-");
+  const contentKey = emptyNote ?? quotes.map(quote => quote.postId).join("-");
   return (
     <section className="level-sheet" aria-live="polite" aria-label="E大贴文">
       <div className="level-sheet-inner" key={contentKey}>
-        {quotes.map((quote) => {
-          const href = quoteHref(quote);
-          const paragraphs = quote.text
-            .split(/\n{2,}/)
-            .map((part) => part.trim())
-            .filter(Boolean);
-          const lines = paragraphs.length > 0 ? paragraphs : [quote.text];
-          return (
-            <article className="utter" key={quote.postId}>
-              <time dateTime={quote.date}>{quote.date.replaceAll("-", "/")}</time>
-              <div className="words">
-                {lines.map((line, index) => (
-                  <p className="words-para" key={`${quote.postId}-${index}`}>
-                    {line}
-                    {index === lines.length - 1 ? (
-                      <>
-                        {" "}
-                        <a href={href} data-source={quoteSource(href)} target="_blank" rel="noreferrer">
-                          查看原文
-                        </a>
-                      </>
-                    ) : null}
-                  </p>
-                ))}
-              </div>
-            </article>
-          );
-        })}
+        {emptyNote ? (
+          <p className="level-sheet-empty">{emptyNote}</p>
+        ) : (
+          quotes.map(quote => {
+            const href = quoteHref(quote);
+            const paragraphs = quote.text
+              .split(/\n{2,}/)
+              .map(part => part.trim())
+              .filter(Boolean);
+            const lines = paragraphs.length > 0 ? paragraphs : [quote.text];
+            return (
+              <article className="utter" key={quote.postId}>
+                <time dateTime={quote.date}>{quote.date.replaceAll("-", "/")}</time>
+                <div className="words">
+                  {lines.map((line, index) => (
+                    <p className="words-para" key={`${quote.postId}-${index}`}>
+                      {line}
+                      {index === lines.length - 1 ? (
+                        <>
+                          {" "}
+                          <a href={href} data-source={quoteSource(href)} target="_blank" rel="noreferrer">
+                            查看原文
+                          </a>
+                        </>
+                      ) : null}
+                    </p>
+                  ))}
+                </div>
+              </article>
+            );
+          })
+        )}
       </div>
     </section>
   );

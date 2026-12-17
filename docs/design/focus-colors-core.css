@@ -25,6 +25,7 @@
   --shadow-selected: 0 6px 16px rgb(99 102 241 / .12);
   --shadow-hover: 0 18px 32px rgb(99 102 241 / .18);
   --motion-duration: 300ms;
+  --motion-press-scale: 0.98;
   background: var(--page-bg);
   color: var(--text-body);
   font: 14px/1.6 var(--font-sans);
@@ -77,11 +78,10 @@
   .focus-design .button[aria-pressed="true"]:not(:disabled):hover { background: var(--selection-hover); }
   .focus-design .segment:not(:disabled):hover { color: var(--text-strong); }
 }
-/* 仅在空间允许的独立按钮上显式开启位移。 */
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .focus-design .button--lift:not(:disabled):hover { transform: translateY(-4px); box-shadow: var(--shadow-hover); }
-}
-.focus-design .button--lift:not(:disabled):active { transform: scale(.96); box-shadow: inset 0 4px 10px rgb(67 56 202 / .28); }
+/* 按钮与分段只换颜色，不上浮。按压缩放对齐 --motion-press-scale。 */
+.focus-design .button:not(:disabled):active,
+.focus-design .segment:not(:disabled):active { transform: scale(var(--motion-press-scale)); }
+.focus-design .button--lift:not(:disabled):active { box-shadow: inset 0 4px 10px rgb(67 56 202 / .28); }
 @media (max-width: 720px) {
   .focus-design .page-shell { padding: 24px 14px 28px; }
   .focus-design .page-header { flex-direction: column; align-items: stretch; gap: 20px; }
@@ -90,6 +90,6 @@
   .focus-design .display-value { font-size: 36px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .focus-design :where(.button, .segment, .link, .control) { transition: none; }
-  .focus-design .button--lift:not(:disabled):is(:hover, :active) { transform: none; }
+  .focus-design :where(.button, .segment, .link, .control) { transition-property: background-color, border-color, color, box-shadow, opacity; }
+  .focus-design :is(.button, .segment):not(:disabled):active { transform: none; }
 }

@@ -39,15 +39,17 @@ jest.mock('@/components/index-levels/index-level-chart', () => ({
   ],
   // SpanTabs 与图表同模块导出（页面统一渲染时间范围分段），mock 需一并提供
   SpanTabs: () => null,
-  IndexLevelChart: ({ code, phase, points, onRetry }: {
+  IndexLevelChart: ({ code, phase, points, onRetry, peMissing }: {
     code: string;
     phase: string;
     points: Array<{ peTtm?: number }>;
     onRetry?: () => void;
+    peMissing?: boolean;
   }) => require('react').createElement('div', {
     'data-chart-code': code,
     'data-phase': phase,
     'data-pe-count': points.filter(point => point.peTtm != null).length,
+    'data-pe-missing': peMissing ? 'true' : 'false',
     // 出错态的「重新加载」入口由 tracker 以 onRetry 注入
     'data-has-retry': typeof onRetry === 'function' ? 'true' : 'false',
   }),
@@ -100,21 +102,22 @@ describe('指数折线加载时序', () => {
     });
     expect(chart()?.dataset.phase).toBe('ready');
     expect(chart()?.dataset.peCount).toBe('2');
+    expect(chart()?.dataset.peMissing).toBe('false');
   });
 
-  it('市盈率请求结束但没有有效值时显示错误，不显示单条点位线', async () => {
+  it('市盈率请求结束但没有有效值时仍进入就绪，并标明缺失', async () => {
     mockAttachIndexPe.mockResolvedValue(closes);
     await act(async () => {
       root.render(createElement(IndexLevelTracker));
       await Promise.resolve();
     });
 
-    expect(chart()?.dataset.phase).toBe('error');
-    // 出错时挂上「重新加载」入口（复用父级加载函数）
-    expect(chart()?.dataset.hasRetry).toBe('true');
+    expect(chart()?.dataset.phase).toBe('ready');
+    expect(chart()?.dataset.peMissing).toBe('true');
+    expect(chart()?.dataset.peCount).toBe('0');
   });
 
-  it('只有一个市盈率点、无法构成折线时也不显示点位图', async () => {
+  it('只有一个市盈率点、无法构成折线时降级为收盘线', async () => {
     mockAttachIndexPe.mockResolvedValue([
       { ...closes[0], peTtm: 20 },
       closes[1],
@@ -124,7 +127,20 @@ describe('指数折线加载时序', () => {
       await Promise.resolve();
     });
 
+    expect(chart()?.dataset.phase).toBe('ready');
+    expect(chart()?.dataset.peMissing).toBe('true');
+  });
+
+  it('收盘数据本身失败时才进入错误态', async () => {
+    mockFetchIndexCloseSeries.mockRejectedValue(new Error('down'));
+    await act(async () => {
+      root.render(createElement(IndexLevelTracker));
+      await Promise.resolve();
+    });
+
     expect(chart()?.dataset.phase).toBe('error');
+    expect(chart()?.dataset.peMissing).toBe('false');
+    expect(chart()?.dataset.hasRetry).toBe('true');
   });
 
   it('关联场内 ETF 与场外基金在标题下方渲染各自的成立日期', async () => {

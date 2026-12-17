@@ -22,7 +22,6 @@
   --muted-foreground: var(--muted);
   --border: var(--line);
   --ds-shadow-lg: 0 8px 20px rgba(10, 11, 13, 0.06);
-  --z-tooltip: 99999;
   box-sizing: border-box;
   width: 100%;
   max-width: 1440px;
@@ -875,6 +874,12 @@
 .index-levels .level-sheet-inner {
   animation: ilFade var(--motion-duration-small) var(--motion-ease-out) both;
 }
+.index-levels .level-sheet-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
 .index-levels .utter {
   display: grid;
   grid-template-columns: 92px minmax(0, 1fr);
@@ -1218,6 +1223,13 @@
 .index-levels .series-legend button.off .swatch {
   background: #94a3b8;
 }
+.index-levels .series-legend .series-legend-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #5c647d;
+  font-size: 13px;
+}
 .index-levels .chart .pe-line {
   fill: none;
   stroke: #c4a15a;
@@ -1353,7 +1365,7 @@
 }
 
 .index-levels .ant-tooltip {
-  z-index: var(--z-tooltip) !important;
+  z-index: var(--z-tooltip, 11500) !important;
   --antd-arrow-background-color: #ffffff;
 }
 .index-levels .ant-tooltip .ant-tooltip-container {
@@ -1881,5 +1893,22 @@
   .index-levels .tab {
     padding: 6px 2px;
     font-size: 12px;
+  }
+}
+
+/* 减少动态效果：菜单与提示卡的位移/缩放改成只淡。收起态不再留着偏移。 */
+@media (prefers-reduced-motion: reduce) {
+  @keyframes ilMenuIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes ilTipIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .index-levels .index-menu[data-open='false'] {
+    transform: none;
   }
 }

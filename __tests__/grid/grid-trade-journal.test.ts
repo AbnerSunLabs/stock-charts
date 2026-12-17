@@ -249,7 +249,7 @@ describe('GridTradeJournal', () => {
     expect(container.textContent).toContain('组合看板加载失败');
     expect(container.textContent).not.toContain('还没有保存的策略');
     const retryBtn = Array.from(container.querySelectorAll('button')).find(
-      btn => btn.textContent?.replace(/\s+/g, '') === '重试'
+      btn => btn.textContent?.replace(/\s+/g, '') === '重新加载'
     );
     expect(retryBtn).toBeDefined();
     act(() => retryBtn?.click());
@@ -282,6 +282,74 @@ describe('GridTradeJournal', () => {
     expect(goBtn).toBeDefined();
     act(() => goBtn?.click());
     expect(onGoCalculator).toHaveBeenCalledTimes(1);
+  });
+
+  it('组合看板刷新失败时保留空态，并给出重新加载', () => {
+    act(() => {
+      root.render(
+        createElement(
+          App,
+          null,
+          createElement(GridPortfolioBoard, {
+            strategies: [],
+            trades: [],
+            fetched: true,
+            loadError: '网络异常',
+            onRetry: () => undefined,
+            onOpenCalculator: () => undefined,
+            onOpenJournal: () => undefined,
+          })
+        )
+      );
+    });
+
+    expect(container.textContent).toContain('还没有保存的策略');
+    expect(container.textContent).toContain('组合看板刷新失败');
+    expect(container.textContent).toContain('当前显示上次结果');
+  });
+
+  it('流水尚未成功时不把失败画成空表', () => {
+    act(() => {
+      root.render(
+        createElement(
+          App,
+          null,
+          createElement(GridTradeJournal, {
+            strategies: [],
+            trades: [],
+            strategyId: 'all',
+            onStrategyChange: () => undefined,
+            fetched: false,
+            loadError: '网络异常',
+          })
+        )
+      );
+    });
+
+    expect(container.textContent).toContain('成交流水加载失败');
+    expect(container.textContent).not.toContain('还没有成交流水');
+  });
+
+  it('流水已成功为空后再失败，保留空态并附错误', () => {
+    act(() => {
+      root.render(
+        createElement(
+          App,
+          null,
+          createElement(GridTradeJournal, {
+            strategies: [],
+            trades: [],
+            strategyId: 'all',
+            onStrategyChange: () => undefined,
+            fetched: true,
+            loadError: '网络异常',
+          })
+        )
+      );
+    });
+
+    expect(container.textContent).toContain('还没有成交流水');
+    expect(container.textContent).toContain('成交流水刷新失败');
   });
 
   it('同档多笔流水：全部行均可编辑，非最后录入行的删除按钮呈禁用状态', () => {

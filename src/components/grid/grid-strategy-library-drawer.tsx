@@ -118,21 +118,24 @@ export function GridStrategyLibraryDrawer({
       prevOpenRef.current = true;
       // 打开期间的后续数据刷新（改名/删除/打开策略后重拉）不重播整列
       if (!firstOpen) return;
-      if (!listRef.current || isReducedMotion()) return;
+      if (!listRef.current) return;
+      const reduce = isReducedMotion();
       const items = listRef.current.querySelectorAll(
         '.grid-strategy-library__item'
       );
       gsap.fromTo(
         items,
-        { autoAlpha: 0, y: 10 },
+        { autoAlpha: 0, y: reduce ? 0 : 10 },
         {
           autoAlpha: 1,
           y: 0,
           duration: MOTION.duration.medium,
-          stagger: {
-            each: MOTION.stagger.item,
-            amount: MOTION.stagger.maxTotal,
-          },
+          stagger: reduce
+            ? 0
+            : {
+                each: MOTION.stagger.item,
+                amount: MOTION.stagger.maxTotal,
+              },
           ease: MOTION.ease.out,
           overwrite: true,
         }

@@ -35,18 +35,17 @@
 
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --motion-duration-micro: 0ms;  --motion-duration-small: 0ms;
-    --motion-duration-medium: 0ms; --motion-duration-large: 0ms;
-    --motion-duration-exit-small: 0ms; --motion-duration-exit-medium: 0ms;
-    --motion-duration-exit-large: 0ms; --motion-shift-sm: 0px; --motion-shift-md: 0px;
+    --motion-shift-sm: 0px;
+    --motion-shift-md: 0px;
     --motion-press-scale: 1;
+    --motion-ease-spring: var(--motion-ease-out); /* 去掉回弹，时长 token 保持上面的非零值 */
   }
 }
 ```
 
-废除旧 token（`--ease-out-expo`、`--ease-in-out-smooth`、`--duration-fast`、`--duration-normal`、home-final-b 局部 `--ease`），所有引用迁到 `--motion-*`。
+**减少动效口径**（与 `interaction-guidelines.md` 第一节第 7 条一致，已落地）：`prefers-reduced-motion: reduce` 下时长 token **保持非零**，透明度淡入淡出仍在；`--motion-shift-*` 为 0、`--motion-press-scale` 为 1、`--motion-ease-spring` 退化为 `--motion-ease-out`。含 transform 的关键帧改为只淡或停播。循环动画（骨架扫光、背景漂移、保存岛扫光、按钮转圈、antd Spin）停止。金额显隐不播 `filter: blur()`。过渡属性收成透明度、颜色和 `visibility`，位移 / 缩放 / 模糊 / 尺寸变化不再插值。
 
-**Stagger 约束**：仅首屏前 8 个可见节点参与；总错峰 ≤ 180ms（GSAP `stagger: { each: 0.03, amount: 0.18 }`）；仅「首次打开/首次生成」播放，数据局部更新严禁重播整列。
+**Stagger 约束**：只用于首屏卡片组，表格和列表行不做错峰入场（高频区域不加动效，见 `interaction-guidelines.md` 第一节第 4 条）；仅首屏前 8 个可见节点参与；总错峰 ≤ 180ms（GSAP `stagger: { each: 0.03, amount: 0.18 }`）；仅「首次打开/首次生成」播放，数据局部更新严禁重播整列。
 
 ## 2. antd ConfigProvider 映射（antd-provider.tsx 注入，grid-antd-provider 继承）
 
@@ -57,7 +56,7 @@ motionDurationSlow: '0.24s',   // Drawer / Collapse（= --motion-duration-medium
 motionEaseOut: 'cubic-bezier(0.22, 1, 0.36, 1)',
 motionEaseInOut: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
 ```
-`prefers-reduced-motion` 时（用 `usePrefersReducedMotion()` 监听）把三个 duration token 置 `0s`，实现全组件动效关闭。
+`prefers-reduced-motion` 时（用 `usePrefersReducedMotion()` 监听）把三个 duration token 置 `0s`。这是刻意保留的例外：antd Modal / Drawer 的动效是 zoom / slide，不能改成淡入淡出，所以直接关掉。其余界面的淡入淡出不走这组 token。
 静态 `message` 全部改 `App.useApp()`（grid page / grid-result-table / sunburst page）。
 
 ## 3. GSAP 收口（新建 `src/lib/motion.ts`）
@@ -68,7 +67,7 @@ motionEaseInOut: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
 
 | 类别 | 模式 | 参数 |
 |---|---|---|
-| 悬停 | 只过渡 color/bg/border/shadow，卡片可 translateY(-2px)；禁 `transition: all` | micro~small + ease-out |
+| 悬停 | 只在 `(hover: hover)` 下生效；只过渡 color/bg/border/shadow，低频大卡片入口可 translateY(-2px)，表格行与密集控件不位移；禁 `transition: all` | micro~small + ease-out |
 | 按压 | `:active:not(:disabled) { scale(var(--motion-press-scale)) }`（大卡 0.992）；删掉 `transform: none` 的反例 | micro |
 | 图标切换 | 叠层 crossfade + scale(0.85→1)，方向感用 rotate | micro |
 | 下拉/Popover | opacity + translateY(-4px) + scale(0.98→1)，origin 顶部；箭头 rotate 180° | small 进 / exit-small 出 |
@@ -89,10 +88,10 @@ motionEaseInOut: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
 ## 5. 性能与可访问性红线
 
 1. 只动 transform/opacity（颜色过渡允许）；Tooltip 定位用 `translate3d` 不写 left/top；禁止 `transition: all`。
-2. `prefers-reduced-motion` 五层全覆盖：CSS token 归零 + 全局 `*` 兜底块 + antd duration 置 0 + GSAP/图表跳过 + scrollIntoView 退化。归零后必须立即到终态，不许卡隐藏态。
+2. `prefers-reduced-motion`：CSS 时长 token 保持非零以保留 opacity 淡入淡出；位移、按压缩放、弹簧按上一节退化。含 transform 的关键帧改为只淡或停播，循环动画停止。antd 三个 duration 置 `0s`（Modal/Drawer 例外，见第 2 节）。GSAP 去掉位移、缩放和弹簧，保留 opacity；图表路径动画与 Flip 布局位移跳过。`scrollIntoView` 为 `behavior: 'auto'`。不许停在隐藏态。
 3. 满帧：4x CPU 节流下滚动 p95 帧时间 ≤ 32ms、无 >100ms 卡顿（`scripts/motion-fps-audit.cjs` 实测交付）。水波图用 IntersectionObserver 只动视口内；sticky 条慎用 backdrop-filter；首页漂移在 `visibilitychange` 隐藏时暂停。
 4. CLS≈0：骨架与内容严格等高（指标卡 min-height）；全站数字 `tabular-nums`（修正 .px 的 proportional-nums）；金额列定宽右对齐。
-5. 键盘：自建浮层 Focus Trap + 关闭后焦点归还触发按钮。
+5. 键盘：自建浮层 Focus Trap + Esc 关闭 + 关闭后焦点归还触发按钮（触发元素已不在时落到相邻条目）。
 6. 手机/窄窗/宽屏全成立；动效全走 CSS 变量，未来暗色主题自动继承。
 
 ## 6. 文案规范
@@ -107,24 +106,7 @@ motionEaseInOut: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
 | 成功 | `已[动词][对象]` 2-8 字，无标点；原地有确认就不弹 toast | 已保存策略 / 已删除该笔流水 |
 | 出错 | `[对象][动作]失败` + 下一步，禁露变量名/状态码/英文枚举 | 未能读取收盘数据，请稍后重试 |
 
-**必改清单**（agy 逐条核对）：
-- `basePrice/minPrice` 暴露 → 「重新调整基准价与最低价」（grid page L667）
-- 「感官模式」→「扩张节奏」（grid-step-config L322）
-- 「等差指数模型（系数: 0）」→「固定步长」/「动态步长（基础 5%，系数 0.3）」（grid-step-config L409-418）
-- 展开永远显示「展开」→ 随状态切换（grid-params-panel L125）
-- `<Empty description="加载中…">` → 骨架屏 + 「正在加载组合看板…」（grid-portfolio-board L115）
-- 「搜索标的...」→「搜索策略名或代码」；「组合跌幅%」→「最大回撤幅度」
-- `'?'` 兜底 →「未命名策略」；电报体空态改写（grid-trade-journal L78/L224）
-- 保存岛/下载按钮 loading 时文案切「保存中…/导出中…」
-- 「校验登录…/鉴权失败」→「正在核验登录状态…/登录状态核验失败，请重试」（auth-gate，Spin tip 需嵌套容器）
-- 保单英文枚举 `lapsed/pending` → 已失效/待生效（family-policies L209）
-- 「你们好棒棒/继续保持哦/需要抓紧存钱啦」→ 领先于计划/与计划同步/落后于计划（mental-account.ts L94-99）
-- 「对照性的一句没有单列。」→ 改写（index-essay-rail L39）
-- 「读取收盘/收盘暂时读不出来」→「正在读取收盘…」+「重新加载」按钮（index-level-chart L111）
-- 返回首页的链接显示「家禾」两字。投研侧栏收起后仍保留完整站名。
-
 ## 7. 已知边界
 
 - 项目当前无暗色主题实现（无 prefers-color-scheme/data-theme）——动效全部基于 CSS 变量，未来接入暗色时颜色过渡自动成立，不预造主题系统。
-- 4 个无引用旧首页组件（home-tool-grid/home-tool-card/home-family-finance-section/home-family-finance-card）与其 CSS 段一并删除。
 - index-level-gauge / index-quote-ledger / index-strategy-cards 当前未被页面引用：保留并补上规范动效（防止误挂时闪烁），不删除。

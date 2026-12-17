@@ -34,7 +34,6 @@
   --radius-card: 12px;
   --radius-compact: 8px;
   --radius-pill: 6px;
-  --z-tooltip: 99999;
   --font-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI',
     'Microsoft YaHei', sans-serif;
   --font-display: var(--font-sans);
@@ -718,7 +717,7 @@
 }
 
 .grid-shell .ant-tooltip {
-  z-index: var(--z-tooltip) !important;
+  z-index: var(--z-tooltip, 11500) !important;
   --antd-arrow-background-color: #ffffff;
 }
 
@@ -820,7 +819,7 @@
 }
 
 .grid-shell .grid-save-island:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: scale(var(--motion-press-scale));
 }
 
 .grid-shell .grid-save-island:hover:not(:disabled):not(.grid-save-island--saved) {
@@ -924,18 +923,16 @@
     );
   box-shadow: var(--ds-shadow-sm);
   min-height: 4.75rem;
-  /* 卡片悬停（含 -1px 上浮）走 small 档 */
+  /* 列表项悬停只换边框色，不上浮、不加阴影（密集列表） */
   transition:
     border-color var(--motion-duration-small) var(--motion-ease-out),
-    box-shadow var(--motion-duration-small) var(--motion-ease-out),
-    transform var(--motion-duration-small) var(--motion-ease-out),
     background-color var(--motion-duration-small) var(--motion-ease-out);
 }
 
-.grid-shell .grid-strategy-library__item:hover {
-  border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--foreground) 6%, transparent);
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .grid-shell .grid-strategy-library__item:hover {
+    border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+  }
 }
 
 .grid-shell .grid-strategy-library__item--current {
@@ -1243,7 +1240,7 @@
 }
 
 .grid-shell .grid-name-overlay__btn:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: scale(var(--motion-press-scale));
 }
 
 .grid-shell .grid-name-overlay__btn:disabled {
@@ -1869,4 +1866,17 @@
   transition:
     opacity var(--motion-duration-small) var(--motion-ease-out),
     visibility 0s linear 0s;
+}
+
+/* 减少动态效果：高度展开与横向扫光停掉；Tab 入场只保留透明度。 */
+@media (prefers-reduced-motion: reduce) {
+  .grid-shell .grid-reveal,
+  .grid-shell .grid-save-island--loading .grid-save-island__pulse {
+    animation: none;
+  }
+
+  @keyframes gridTabPanelIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
 }

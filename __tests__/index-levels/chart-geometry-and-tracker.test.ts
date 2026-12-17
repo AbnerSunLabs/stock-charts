@@ -8,6 +8,8 @@ import {
   defaultLevelId,
   hasPeLine,
   latestClose,
+  missingLevelEssayNote,
+  peChartAvailability,
   quotesForLevel,
   sliceSpan,
 } from '@/lib/index-levels/tracker-logic';
@@ -70,6 +72,21 @@ describe('index-levels tracker-logic', () => {
     expect(
       hasPeLine([{ tradeDate: '2025-01-01', close: 100, peTtm: 10 }])
     ).toBe(false);
+    expect(peChartAvailability(false, [{ tradeDate: '2025-01-01', close: 100 }])).toBe(
+      'none'
+    );
+    expect(
+      peChartAvailability(true, [
+        { tradeDate: '2025-01-01', close: 100 },
+        { tradeDate: '2025-01-02', close: 101 },
+      ])
+    ).toBe('missing');
+    expect(
+      peChartAvailability(true, [
+        { tradeDate: '2025-01-01', close: 100, peTtm: 10 },
+        { tradeDate: '2025-01-02', close: 101, peTtm: 11 },
+      ])
+    ).toBe('line');
 
     const levels = [
       { name: '支撑', point: 1000, label: '1000' },
@@ -85,6 +102,9 @@ describe('index-levels tracker-logic', () => {
       { postId: 1, date: '2025-01-01', level: '1403 压力位', text: '注意风险' },
     ];
     expect(quotesForLevel(quotes, levels[1], levels)).toHaveLength(1);
+    expect(missingLevelEssayNote(true, 0)).toBe('该点位暂无关联原文');
+    expect(missingLevelEssayNote(true, 1)).toBeNull();
+    expect(missingLevelEssayNote(false, 0)).toBeNull();
 
     const series = [
       { tradeDate: '2018-01-01', close: 900 },

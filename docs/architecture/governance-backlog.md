@@ -108,7 +108,7 @@
 3. **[跨仓/性能] `fetchLatestIndexCloses` / `fetchLatestEtfCloses` 的 N+1 查询**：
    - 当前对每个标的并发发一条 `limit(5/8)` 查询；若要改为单次查询，需在 `scheduled-tasks` 提供 Postgres RPC 或视图（如 `DISTINCT ON (code)`）。
 4. **[产品决策] 未挂载的 3 个指数观察组件与 1 个家庭财务图表**：
-   - `index-level-gauge.tsx`、`index-quote-ledger.tsx`、`index-strategy-cards.tsx`（以及 `docs/motion-system.md:130` 明确标注「保留不删」）；
+   - `index-level-gauge.tsx`、`index-quote-ledger.tsx`、`index-strategy-cards.tsx`（以及 `docs/motion-system.md` 第 7 节 明确标注「保留不删」）；
    - `family-member-distribution-pie.tsx`（及 `lib/family-finance/member-distribution-pie.ts`，仅单测引用）；
    - `lib/index-levels/gauge.ts`（0 生产引用且与 `index-level-gauge.tsx` 几何不兼容）。
    - 本次尊重 `docs/motion-system.md` 边界保留已声明组件（仅修复其跨层违规），确认彻底废弃后可安全删除。

@@ -64,6 +64,7 @@
 }
 
 .research-rail-home {
+  justify-content: center;
   height: var(--research-bar);
   margin-bottom: 8px;
   color: #1f2140;
@@ -456,5 +457,4 @@
   }
 }
 
-/* prefers-reduced-motion：全局 token 归零 + globals.css 的 * 兜底块已覆盖本文件
-   的全部 transition/animation，故此处不再保留局部重复兜底。 */
+/* prefers-reduced-motion：本文件关键帧只有透明度。位移由全局 token 与过渡属性白名单处理，这里不再重复兜底。 */

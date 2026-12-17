@@ -1,14 +1,16 @@
 'use client';
 
 import { GridPortfolioCard, toPortfolioCardView } from '@/components/grid/grid-portfolio-card';
+import { ResourceLoadNotice } from '@/components/shared/resource-load-notice';
 import { useGridLatestCloses } from '@/hooks/use-grid-latest-close';
 import { formatGridAmount, formatSignedGridAmount } from '@/lib/grid/format-grid-amount';
-import { describeError } from '@/lib/describe-error';
 import { extractEtfCode } from '@/lib/market/market-primitives';
 import { MOTION, isReducedMotion } from '@/lib/motion';
+import { resolveResourceView, type ResourceView } from '@/lib/resource-view';
 import type { GridStrategyTrade } from '@/types/grid-strategy-trade';
 import type { SavedGridStrategyV1 } from '@/types/grid-strategy-storage';
-import { Alert, Button, Card, Empty, Input, Select } from 'antd';
+import { Button, Card, Empty, Input, Select } from 'antd';
+import type { ReactNode } from 'react';
 import { Flip } from 'gsap/Flip';
 import { gsap } from 'gsap';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -20,15 +22,19 @@ export interface GridPortfolioBoardProps {
   strategies: SavedGridStrategyV1[];
   trades: GridStrategyTrade[];
   loading?: boolean;
-  /** 是否已完成至少一次成功拉取（用于区分首帧未加载与真实空态） */
+  /** 是否已完成至少一次成功拉取。不传视为已确认，避免旧调用方被骨架挡住。 */
   fetched?: boolean;
-  /** 看板策略或流水加载失败时的错误提示 */
+  /** 策略列表加载失败。刷新失败时保留上次策略。 */
   loadError?: string | null;
+  /** 成交流水加载失败。不把策略空列表伪装成看板失败。 */
+  tradesError?: string | null;
   onRetry?: () => void;
   /** 空态快捷跳转计算器 */
   onGoCalculator?: () => void;
   /** 正在打开进计算器的策略 id，对应卡片按钮转 loading */
   openingStrategyId?: string | null;
+  /** 页签被隐藏时不请求收盘价；重新露出再拉，避免保活期间空转 */
+  active?: boolean;
   onOpenCalculator: (strategyId: string) => void;
   onOpenJournal: (strategyId: string) => void;
   onEdit?: (strategy: SavedGridStrategyV1) => void;
@@ -75,7 +81,7 @@ function useDebouncedSearch(onBeforeApply: () => void) {
 export function BoardSkeleton() {
   return (
     <div className="grid-portfolio-board" role="status" aria-busy="true">
-      <p className="sr-only">正在加载组合看板…</p>
+      <p className="sr-only">正在读取组合看板…</p>
       <div className="grid-portfolio-board__summary">
         {[0, 1, 2, 3, 4].map(index => (
           <div key={index} className="grid-portfolio-board__sk-summary-item">
@@ -103,6 +109,67 @@ export function BoardSkeleton() {
       </div>
     </div>
   );
+}
+
+function failureNotice(
+  key: string,
+  failedBefore: boolean,
+  objectName: string,
+  detail: string,
+  loading: boolean | undefined,
+  onRetry: (() => void) | undefined
+): ReactNode {
+  return (
+    <ResourceLoadNotice
+      key={key}
+      message={failedBefore ? `${objectName}刷新失败` : `${objectName}加载失败`}
+      description={detail}
+      loading={loading}
+      onReload={onRetry}
+    />
+  );
+}
+
+function BoardLoadNotices({
+  view,
+  loadError,
+  tradesError,
+  tradeCount,
+  loading,
+  onRetry,
+}: {
+  view: ResourceView;
+  loadError?: string | null;
+  tradesError?: string | null;
+  tradeCount: number;
+  loading?: boolean;
+  onRetry?: () => void;
+}): ReactNode {
+  const notices: ReactNode[] = [];
+  if (view.phase === 'error') {
+    notices.push(
+      failureNotice('board', false, '组合看板', loadError || '请稍后重新加载', loading, onRetry)
+    );
+  } else if (view.staleError) {
+    notices.push(
+      failureNotice('board-stale', true, '组合看板', '当前显示上次结果', loading, onRetry)
+    );
+  }
+  if (view.phase !== 'error' && tradesError) {
+    const kept = tradeCount > 0;
+    notices.push(
+      failureNotice(
+        'trades',
+        kept,
+        '成交流水',
+        kept ? '当前显示上次结果' : '请稍后重新加载',
+        loading,
+        onRetry
+      )
+    );
+  }
+  if (notices.length === 0) return null;
+  return <div className="mb-3 flex flex-col gap-3">{notices}</div>;
 }
 
 /** 顶部 KPI 汇总行：数值变化（收盘价到达/记账）以 small 档微闪淡入 */
@@ -164,19 +231,21 @@ export function GridPortfolioBoard({
   loading,
   fetched,
   loadError,
+  tradesError,
   onRetry,
   onGoCalculator,
   openingStrategyId,
   onOpenCalculator,
   onOpenJournal,
   onEdit,
+  active = true,
 }: GridPortfolioBoardProps) {
   const [sort, setSort] = useState<BoardSort>('maxLoss');
   const strategySymbols = useMemo(
     () => strategies.map(s => s.symbol),
     [strategies]
   );
-  const closes = useGridLatestCloses(strategySymbols, strategies);
+  const closes = useGridLatestCloses(strategySymbols, strategies, active);
   const cardsRef = useRef<HTMLDivElement>(null);
   const flipStateRef = useRef<BoardFlipState | null>(null);
 
@@ -257,36 +326,35 @@ export function GridPortfolioBoard({
     });
   }, [visible]);
 
-  const waitingInitialFetch =
-    !strategies.length && !loadError && (Boolean(loading) || fetched === false);
+  const strategyView = resolveResourceView({
+    fetched: fetched ?? !loading,
+    loading: Boolean(loading),
+    error: loadError ?? null,
+    isEmpty: strategies.length === 0,
+  });
+  const loadNotices = (
+    <BoardLoadNotices
+      view={strategyView}
+      loadError={loadError}
+      tradesError={tradesError}
+      tradeCount={trades.length}
+      loading={loading}
+      onRetry={onRetry}
+    />
+  );
 
-  if (waitingInitialFetch) {
+  if (strategyView.phase === 'loading') {
     return <BoardSkeleton />;
   }
 
-  if (!strategies.length && loadError) {
-    return (
-      <Card>
-        <Alert
-          type="error"
-          showIcon
-          message="组合看板加载失败"
-          description={describeError(loadError, '网络或服务暂时不可用，请稍后重试')}
-          action={
-            onRetry ? (
-              <Button size="small" loading={loading} onClick={onRetry}>
-                重试
-              </Button>
-            ) : undefined
-          }
-        />
-      </Card>
-    );
+  if (strategyView.phase === 'error') {
+    return <Card>{loadNotices}</Card>;
   }
 
-  if (!strategies.length) {
+  if (strategyView.phase === 'empty') {
     return (
       <Card>
+        {loadNotices}
         <Empty description="还没有保存的策略，请先在计算器中生成并保存">
           {onGoCalculator ? (
             <Button type="primary" onClick={onGoCalculator}>
@@ -300,21 +368,7 @@ export function GridPortfolioBoard({
 
   return (
     <div className="grid-portfolio-board">
-      {loadError ? (
-        <Alert
-          type="error"
-          showIcon
-          message="部分数据刷新失败，当前显示上次结果"
-          description={describeError(loadError, '网络或服务暂时不可用，请稍后重试')}
-          action={
-            onRetry ? (
-              <Button size="small" loading={loading} onClick={onRetry}>
-                重试
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : null}
+      {loadNotices}
       <BoardSummaryRow kpis={kpis} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">

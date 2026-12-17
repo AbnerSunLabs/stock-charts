@@ -34,6 +34,8 @@ export function useGridStrategyTrades(options: UseGridStrategyTradesOptions) {
   const [trades, setTrades] = useState<GridStrategyTrade[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** 成功过一次才算。首次失败保持 false，空数组不能冒充「还没有流水」。 */
+  const [fetched, setFetched] = useState(false);
   // 请求代际：每次刷新递增，旧的刷新响应不覆盖新结果；登出/换账号后旧响应也不写回
   const epochRef = useRef(0);
   // 用户代际：只在登出/换账号时递增。记账、删除的结果只认它——
@@ -49,6 +51,7 @@ export function useGridStrategyTrades(options: UseGridStrategyTradesOptions) {
     setTrades(prev => (prev.length > 0 ? [] : prev));
     setError(prev => (prev === null ? prev : null));
     setLoading(prev => (prev ? false : prev));
+    setFetched(prev => (prev ? false : prev));
   }, []);
 
   useEffect(() => {
@@ -73,6 +76,7 @@ export function useGridStrategyTrades(options: UseGridStrategyTradesOptions) {
       const list = await repo.list();
       if (epoch !== epochRef.current) return;
       setTrades(list);
+      setFetched(true);
       // 成功才清错误：重试期间保留失败提示，用户不失去"正在重试"的语境
       setError(null);
     } catch (e) {
@@ -137,6 +141,7 @@ export function useGridStrategyTrades(options: UseGridStrategyTradesOptions) {
     trades,
     loading,
     error,
+    fetched,
     refresh,
     createTrade,
     updateTrade,

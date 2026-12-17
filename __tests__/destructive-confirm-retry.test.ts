@@ -233,12 +233,44 @@ function findMemberDeleteButton(): HTMLButtonElement | undefined {
   return findButtonIn(document.querySelector('.ant-drawer-body'), '删除');
 }
 
-/** 心理账户卡片右上角的删除图标按钮 */
-function findMentalAccountDeleteButton(): HTMLButtonElement | undefined {
+/** 心理账户卡片上的「更多」；删除在菜单最后一项 */
+function findMentalAccountMoreButton(): HTMLButtonElement | undefined {
   return (
-    (document.querySelector('button[aria-label="删除"]') as HTMLButtonElement | null) ??
+    (document.querySelector('button[aria-label="更多"]') as HTMLButtonElement | null) ??
     undefined
   );
+}
+
+/** 只点当前展开的菜单。收起后节点还在 DOM 里，点隐藏项不会打开确认框。 */
+function findVisibleDeleteItem(): HTMLElement | undefined {
+  const open = Array.from(document.querySelectorAll<HTMLElement>('.ant-dropdown')).filter(
+    node => !node.classList.contains('ant-dropdown-hidden')
+  );
+  const item = open
+    .flatMap(node => Array.from(node.querySelectorAll<HTMLElement>('[role="menuitem"]')))
+    .find(el => normalizeText(el.textContent) === '删除');
+  return item;
+}
+
+/** 打开「更多」再点「删除」。总览页每次刷新都很重，只补几次渲染，不空转几十轮。 */
+async function clickMentalAccountDelete(): Promise<void> {
+  if (!findVisibleDeleteItem()) {
+    await act(async () => {
+      findMentalAccountMoreButton()?.dispatchEvent(
+        new MouseEvent('click', { bubbles: true })
+      );
+    });
+    for (let i = 0; i < 5 && !findVisibleDeleteItem(); i += 1) {
+      await flushOnce();
+    }
+  }
+  const item = findVisibleDeleteItem();
+  if (!item) {
+    throw new Error('更多菜单里没有删除');
+  }
+  await act(async () => {
+    item.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
 }
 
 function confirmDialogCount(): number {
@@ -257,13 +289,20 @@ async function flushOnce(): Promise<void> {
   });
 }
 
-/** 轮询等待条件成立；超时直接失败，避免假通过 */
-async function waitUntil(cond: () => boolean, rounds = 30): Promise<void> {
+/** 轮询等待条件成立；超时直接失败，避免假通过。
+ *  前几轮让出即可（弹窗开关）；之后每轮约 8ms，盖住减少动态效果下仍保留的 140ms 行淡出。 */
+async function waitUntil(cond: () => boolean, rounds = 40): Promise<void> {
   for (let i = 0; i < rounds; i += 1) {
     if (cond()) {
       return;
     }
-    await flushOnce();
+    if (i < 8) {
+      await flushOnce();
+    } else {
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 8));
+      });
+    }
   }
   if (!cond()) {
     throw new Error('等待条件超时未满足');
@@ -271,6 +310,9 @@ async function waitUntil(cond: () => boolean, rounds = 30): Promise<void> {
 }
 
 describe('删除确认失败：保留弹窗可重试且不冒泡 unhandledrejection', () => {
+  // 总览页带图表，并行跑全量测试时单条会超过 Jest 默认 5 秒
+  jest.setTimeout(20000);
+
   let container: HTMLDivElement;
   let root: Root;
 
@@ -279,7 +321,7 @@ describe('删除确认失败：保留弹窗可重试且不冒泡 unhandledreject
       true;
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
-      // 按「减少动态效果」处理：行淡出等待 0ms，断言不必依赖真实动画时长
+      // 按「减少动态效果」处理：位移关掉，行淡出仍保留约 140ms 的透明度
       value: (query: string) => ({
         matches: /prefers-reduced-motion:\s*reduce/.test(query),
         addEventListener: () => undefined,
@@ -975,9 +1017,9 @@ describe('删除确认失败：保留弹窗可重试且不冒泡 unhandledreject
         )
       );
     });
-    await waitUntil(() => findMentalAccountDeleteButton() != null);
+    await waitUntil(() => findMentalAccountMoreButton() != null);
 
-    clickButton(findMentalAccountDeleteButton());
+    await clickMentalAccountDelete();
     clickButton(findConfirmOkButtonAny());
     await waitUntil(() => confirmDialogCount() === 0);
 
@@ -992,7 +1034,7 @@ describe('删除确认失败：保留弹窗可重试且不冒泡 unhandledreject
       .mockResolvedValue(undefined);
     await renderOverviewWithMentalAccount();
 
-    clickButton(findMentalAccountDeleteButton());
+    await clickMentalAccountDelete();
     expect(confirmDialogCount()).toBe(1);
 
     clickButton(findConfirmOkButtonAny());
@@ -1016,7 +1058,7 @@ describe('删除确认失败：保留弹窗可重试且不冒泡 unhandledreject
     mockRepo.deleteMentalAccount.mockReturnValue(gate.promise);
     await renderOverviewWithMentalAccount();
 
-    clickButton(findMentalAccountDeleteButton());
+    await clickMentalAccountDelete();
     clickButton(findConfirmOkButtonAny());
     await flushOnce();
     expect(mockRepo.deleteMentalAccount).toHaveBeenCalledTimes(1);
@@ -1025,7 +1067,7 @@ describe('删除确认失败：保留弹窗可重试且不冒泡 unhandledreject
     await waitUntil(() => confirmDialogCount() === 0);
 
     // 再次确认：复用在途请求；成功后仍要提示并移除，不能因为换了弹窗就漏掉收尾
-    clickButton(findMentalAccountDeleteButton());
+    await clickMentalAccountDelete();
     clickButton(findConfirmOkButtonAny());
     await flushOnce();
     expect(mockRepo.deleteMentalAccount).toHaveBeenCalledTimes(1);
@@ -1045,13 +1087,13 @@ describe('删除确认失败：保留弹窗可重试且不冒泡 unhandledreject
     mockRepo.deleteMentalAccount.mockReturnValue(gate.promise);
     await renderOverviewWithMentalAccount();
 
-    clickButton(findMentalAccountDeleteButton());
+    await clickMentalAccountDelete();
     clickButton(findConfirmOkButtonAny());
     await flushOnce();
     clickButton(findConfirmCancelButton());
     await waitUntil(() => confirmDialogCount() === 0);
     // 只打开弹窗、不点确定
-    clickButton(findMentalAccountDeleteButton());
+    await clickMentalAccountDelete();
     await waitUntil(() => confirmDialogCount() === 1);
 
     // 第一个请求这时才落地：不等第二个弹窗收场，直接提示并移除
@@ -1076,7 +1118,7 @@ describe('删除确认失败：保留弹窗可重试且不冒泡 unhandledreject
     mockRepo.deleteMentalAccount.mockReturnValue(gate.promise);
     await renderOverviewWithMentalAccount();
 
-    clickButton(findMentalAccountDeleteButton());
+    await clickMentalAccountDelete();
     clickButton(findConfirmOkButtonAny());
     await flushOnce();
     clickButton(findConfirmCancelButton());
@@ -1100,13 +1142,13 @@ describe('删除确认失败：保留弹窗可重试且不冒泡 unhandledreject
     await renderOverview();
     await waitUntil(() => document.body.textContent?.includes('旅行基金') ?? false);
 
-    clickButton(findMentalAccountDeleteButton());
+    await clickMentalAccountDelete();
     clickButton(findConfirmOkButtonAny());
     await waitUntil(() => confirmDialogCount() === 0);
 
     expect(document.body.textContent).toContain('数据刷新失败');
     expect(document.body.textContent).not.toContain('旅行基金');
-    expect(findMentalAccountDeleteButton()).toBeUndefined();
+    expect(findMentalAccountMoreButton()).toBeUndefined();
     expect(mockRepo.deleteMentalAccount).toHaveBeenCalledTimes(1);
     expect(unhandledRejections).toEqual([]);
   });

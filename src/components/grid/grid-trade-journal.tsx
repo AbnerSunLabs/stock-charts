@@ -15,13 +15,15 @@ import {
   computeSellRealizedPnlMap,
   computeTradeEditQtyBounds,
 } from '@/lib/grid/grid-strategy-trade-stats';
+import { ResourceLoadNotice } from '@/components/shared/resource-load-notice';
 import { describeError } from '@/lib/describe-error';
+import { resolveResourceView } from '@/lib/resource-view';
 import type {
   GridStrategyTrade,
   GridStrategyTradeUpdatePayload,
 } from '@/types/grid-strategy-trade';
 import type { SavedGridStrategyV1 } from '@/types/grid-strategy-storage';
-import { Alert, App, Button, Empty, Select, Space, Table, Tag } from 'antd';
+import { App, Button, Empty, Select, Space, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useKeyedInFlight } from '@/hooks/use-keyed-in-flight';
@@ -36,10 +38,12 @@ export interface GridTradeJournalProps {
     payload: GridStrategyTradeUpdatePayload
   ) => Promise<void>;
   onDelete?: (id: string) => Promise<void>;
-  /** 流水读取失败（保留上次数据展示）；null 表示无错误 */
+  /** 流水读取失败。刷新失败时保留上次流水，不把失败画成空表。 */
   loadError?: string | null;
+  /** 是否成功读取过。不传时：加载中视为未确认，其余视为已确认。 */
+  fetched?: boolean;
   onRetry?: () => void;
-  /** 正在（重新）读取流水，用于重试按钮的加载态 */
+  /** 正在（重新）读取流水，用于重新加载按钮的加载态 */
   loading?: boolean;
 }
 
@@ -69,6 +73,7 @@ export function GridTradeJournal({
   onEdit,
   onDelete,
   loadError,
+  fetched,
   onRetry,
   loading,
 }: GridTradeJournalProps) {
@@ -336,9 +341,9 @@ export function GridTradeJournal({
                       // onOk 抛错保留弹窗可重试的同时不再冒泡 unhandledrejection
                       void modal.confirm({
                         title: `删除 ${r.date} 的${r.side === 'buy' ? '买入' : '卖出'}流水？`,
-                        content: '删除后将重新计算该档持仓与已实现盈亏。',
+                        content: '该档持仓与已实现盈亏会按剩余流水重算。',
+                        icon: null,
                         okText: '删除',
-                        okButtonProps: { danger: true },
                         cancelText: '取消',
                         onOk: () => deleteTrade(r.id),
                       }).then(() => undefined, () => undefined);
@@ -355,24 +360,33 @@ export function GridTradeJournal({
   ];
 
   const hasFilter = strategyId !== 'all' || sideFilter !== 'all';
+  const tradeView = resolveResourceView({
+    fetched: fetched ?? !loading,
+    loading: Boolean(loading),
+    error: loadError ?? null,
+    isEmpty: trades.length === 0,
+  });
+  const reload = onRetry
+    ? () => {
+        void onRetry();
+      }
+    : undefined;
 
   return (
     <Space direction="vertical" size={12} className="w-full">
-      {loadError ? (
-        <Alert
-          type="error"
-          showIcon
-          message={
-            rows.length > 0 ? '流水刷新失败，当前显示上次结果' : '流水加载失败'
-          }
-          description={describeError(loadError, '网络或服务暂时不可用，请稍后重试')}
-          action={
-            onRetry ? (
-              <Button size="small" loading={loading} onClick={() => void onRetry()}>
-                重试
-              </Button>
-            ) : undefined
-          }
+      {tradeView.phase === 'error' ? (
+        <ResourceLoadNotice
+          message="成交流水加载失败"
+          description={loadError || '请稍后重新加载'}
+          loading={loading}
+          onReload={reload}
+        />
+      ) : tradeView.staleError ? (
+        <ResourceLoadNotice
+          message="成交流水刷新失败"
+          description="当前显示上次结果"
+          loading={loading}
+          onReload={reload}
         />
       ) : null}
       <Space wrap>
@@ -404,12 +418,12 @@ export function GridTradeJournal({
           </span>
         ) : null}
       </Space>
-      {loading && rows.length === 0 ? (
+      {tradeView.phase === 'loading' ? (
         <div
           className="space-y-3 py-2"
           role="status"
           aria-busy="true"
-          aria-label="正在加载成交流水"
+          aria-label="正在读取成交流水"
         >
           {[0, 1, 2, 3, 4].map(index => (
             <div
@@ -418,9 +432,8 @@ export function GridTradeJournal({
             />
           ))}
         </div>
-      ) : rows.length === 0 ? (
-        /* 读失败不算"无流水"：错误横幅已交代失败与重试，空态文案反而误导 */
-        loadError ? null : hasFilter ? (
+      ) : tradeView.phase === 'error' ? null : rows.length === 0 ? (
+        trades.length > 0 && hasFilter ? (
           <Empty description="当前筛选没有流水">
             <Button
               onClick={() => {

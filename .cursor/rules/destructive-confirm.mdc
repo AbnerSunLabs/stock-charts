@@ -1,32 +1,49 @@
 ---
-description: 删除等破坏性操作必须二次确认弹窗，禁止单击立即执行
+description: 破坏性操作按 HIG 区分直接执行、撤销与确认；确认框按是否用户本意决定红色与默认按钮
 alwaysApply: true
 ---
 
-# 破坏性操作二次确认
+# 破坏性操作：确认还是撤销
 
-用户点击「删除」等不可轻易撤销的写操作时，必须先弹出确认，点确认后才执行。适用于表格操作列、菜单项、图标按钮。
+依据 `docs/design/interaction-guidelines.md` 第五节（对照 Apple HIG Alerts / Feedback / Undo and redo）。
 
-## 要求
+## 先判断要不要确认
+
+从上往下取第一条命中的：
+
+| 情形 | 做法 |
+| --- | --- |
+| 丢失是预期结果且没有持久化（清空筛选、删除未保存的草稿行、关闭没改过的表单） | 直接执行，不确认 |
+| 删除可撤销（软删除，或提交前有撤销窗口） | 直接执行，`message` 里带「撤销」按钮 |
+| 删除不可撤销 | 先 `modal.confirm`，点确认后才调删除 API |
+
+本站目前没有撤销通道，已持久化数据的删除一律按「不可撤销」处理。
+
+## 确认框写法
 
 - 用 `App.useApp()` 的 `modal.confirm`（组件已在 antd `App` 内时）；禁止 `window.confirm` 和静态 `Modal.confirm`（后者的返回值没法消费）。
-- `okText` 用动作词（如「删除」）；`okButtonProps: { danger: true }`；必须有「取消」。
-- 标题点明对象（如「删除该笔流水？」）；需要时加一句后果或约束。
-- 点击「删除」不得直接调用删除 API。
+- 标题点明对象和动作（如「删除该笔流水？」）；正文只写后果，不解释按钮。
+- 所有确认框（含非删除）显式写 `okText` 动词，不用默认的「确定」；`cancelText: '取消'`。
+- 红色样式与默认按钮按「是不是用户本意」区分：
+  - 用户主动选择的破坏（点了某一行的「删除」）：不加 `danger`，保留回车确认。
+  - 不是用户本意的破坏（连带删除其他记录、覆盖已有数据、关闭时丢弃未保存修改、批量删除）：`okButtonProps: { danger: true }` 加 `autoFocusButton: null`。
+  - 「取消」永远不设为默认按钮，不用 `autoFocusButton: 'cancel'`。
+- 普通删除、覆盖不放警告图标（`icon: null`）；只有可能造成意外数据丢失时保留。
+- 不设 `keyboard: false`，Esc 必须能取消。
 - `confirm` 的返回值必须紧接着 `.then(() => undefined, () => undefined)`，否则 `onOk` 抛错保留弹窗时会冒泡成 `unhandledrejection`（由 `__tests__/destructive-confirm-guard.test.ts` 守住）。
-- 同一记录的删除请求按 ID 在途去重（`useKeyedInFlight`，提示与 `throw` 写在任务里）；删除成功后先本地移除该行再刷新。
+- 同一记录的删除请求按 ID 在途去重（`useKeyedInFlight`，提示与 `throw` 写在任务里）；删除成功后先本地移除该行再刷新，焦点落到相邻行。
 
 ```tsx
-// ❌
+// ❌ 单击直接删除
 onClick={() => void onDelete(r.id)}
 
-// ✅
+// ✅ 用户主动删除一行：不标红，不放警告图标
 onClick={() => {
   // 消费 thenable：antd 切换静默模式，onOk 抛错保留弹窗且不冒泡 unhandledrejection
   void modal.confirm({
     title: '删除该笔流水？',
+    icon: null,
     okText: '删除',
-    okButtonProps: { danger: true },
     cancelText: '取消',
     onOk: () =>
       runInFlight(r.id, async () => {
@@ -41,4 +58,15 @@ onClick={() => {
       }),
   }).then(() => undefined, () => undefined);
 }}
+
+// ✅ 连带删除其他记录：标红，任何按钮都不默认
+void modal.confirm({
+  title: '删除该策略？',
+  content: '该策略下的全部成交流水会一并删除。',
+  okText: '删除',
+  okButtonProps: { danger: true },
+  autoFocusButton: null,
+  cancelText: '取消',
+  onOk: () => runInFlight(s.id, () => onDeleteStrategy(s.id)),
+}).then(() => undefined, () => undefined);
 ```
