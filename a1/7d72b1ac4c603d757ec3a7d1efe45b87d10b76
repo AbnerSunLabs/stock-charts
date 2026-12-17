@@ -1,0 +1,51 @@
+src/app/layout.tsx
+  s_287b2ba9bb5fbc::t_295b8e05aa9642 7,17,20,27
+src/components/research/research-shell.tsx
+  s_287b2ba9bb5fbc::t_295b8e05aa9642 23,134-136
+src/app/globals.css
+  s_287b2ba9bb5fbc::t_295b8e05aa9642 341-357,384,387-388
+src/app/(research)/view/index-levels/layout.tsx
+  s_287b2ba9bb5fbc::t_295b8e05aa9642 6
+src/app/opengraph-image.tsx
+  s_287b2ba9bb5fbc::t_295b8e05aa9642 1-2,5,9,11,22-26,29,32
+src/components/family/family-shell-topbar.tsx
+  s_287b2ba9bb5fbc::t_295b8e05aa9642 5,32-33
+src/lib/family-finance/mental-account.ts
+  s_287b2ba9bb5fbc::t_295b8e05aa9642 93
+__tests__/research/research-shell-narrow.test.ts
+  s_287b2ba9bb5fbc::t_295b8e05aa9642 122-124,174
+src/app/home-final-b.css
+  s_287b2ba9bb5fbc::t_295b8e05aa9642 111
+src/app/(research)/view/sunburst/layout.tsx
+  s_287b2ba9bb5fbc::t_295b8e05aa9642 7,14
+docs/motion-system.md
+  s_287b2ba9bb5fbc::t_295b8e05aa9642 1,124
+src/components/research/research-shell.css
+  s_287b2ba9bb5fbc::t_295b8e05aa9642 61,73,77,83,106,120,385
+  s_287b2ba9bb5fbc::t_3323130d69692e 72,74,79,82
+  s_287b2ba9bb5fbc::t_2ef412611a0949 75-76
+src/app/view/layout.tsx
+  s_287b2ba9bb5fbc::t_295b8e05aa9642 4
+src/app/(research)/view/grid/layout.tsx
+  s_287b2ba9bb5fbc::t_295b8e05aa9642 5
+src/components/home/home-final-b.tsx
+  s_287b2ba9bb5fbc::t_295b8e05aa9642 9,182-183
+src/components/brand/site-title.tsx
+  s_287b2ba9bb5fbc::t_295b8e05aa9642 1-4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "a17d72b1ac4c603d757ec3a7d1efe45b87d10b76",
+  "prompts": {},
+  "sessions": {
+    "s_287b2ba9bb5fbc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2819a-854e-79b1-8524-5ba71169fe49",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
