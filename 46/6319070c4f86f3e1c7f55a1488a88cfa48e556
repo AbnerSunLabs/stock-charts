@@ -1,0 +1,23 @@
+__tests__/grid/grid-trade-journal.test.ts
+  s_287b2ba9bb5fbc::t_5ec8b57116a3aa 235-509
+docs/superpowers/specs/2026-09-09-grid-portfolio-journal-design.md
+  s_287b2ba9bb5fbc::t_c414d16ef4eb3f 54
+src/app/(research)/view/grid/page.tsx
+  s_287b2ba9bb5fbc::t_30c1ff47e2346a 669-671
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "466319070c4f86f3e1c7f55a1488a88cfa48e556",
+  "prompts": {},
+  "sessions": {
+    "s_287b2ba9bb5fbc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2819a-854e-79b1-8524-5ba71169fe49",
+        "model": "unknown"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
