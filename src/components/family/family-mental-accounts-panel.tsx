@@ -47,7 +47,7 @@ import { FamilyMentalAccountLiquid } from '@/components/family/family-mental-acc
 import { FamilyMentalGoalsBarChart } from '@/components/family/family-mental-goals-bar-chart';
 import { FamilyChartAmountFade } from '@/components/family/family-chart-amount-fade';
 import Link from 'next/link';
-import { EditOutlined, MoreOutlined } from '@ant-design/icons';
+import { MoreHorizontalIcon, PencilIcon } from '@/components/icons/line-icon';
 
 interface FamilyMentalAccountsPanelProps {
   repo: FamilyFinanceRepository;
@@ -307,7 +307,7 @@ export function FamilyMentalAccountsPanel({
                                   <Button
                                     type="text"
                                     size="small"
-                                    icon={<EditOutlined />}
+                                    icon={<PencilIcon />}
                                     aria-label="编辑"
                                     onClick={() => openEdit(account)}
                                   />
@@ -328,7 +328,7 @@ export function FamilyMentalAccountsPanel({
                                     <Button
                                       type="text"
                                       size="small"
-                                      icon={<MoreOutlined />}
+                                      icon={<MoreHorizontalIcon />}
                                       aria-label="更多"
                                     />
                                   </Dropdown>

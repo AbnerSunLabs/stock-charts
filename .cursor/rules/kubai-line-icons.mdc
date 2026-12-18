@@ -1,0 +1,14 @@
+---
+description: 本站新增和替换的图标用 Kubai Icons 的线性风格（Line），不走分层动态或双色面性
+alwaysApply: true
+---
+
+# 图标：Kubai 线性
+
+本站新增、替换的图标，用已安装的 `kubai-icons`，并且只用其中的线性风格。规则以该 skill 的 `styles/line/SKILL.md` 和 `styles/line/GUIDE.md` 为准。
+
+- 固定线性：24 网格、圆角线条。线宽跟旁边文字的字重，常规为 2。交付默认是静态 SVG，颜色用本站已有的颜色 token。
+- 不使用分层动态，也不使用双色面性。skill 按尺寸改推双色面性时，仍用线性。
+- 界面图标用 `src/components/icons/line-icon.tsx` 里已导出的线性图标。库里没有的，再按 skill 补画，线宽 2，导出后加进这个文件。
+- GitHub 登录按钮继续用官方标记。
+- 表单问号说明走 `CircleHelpIcon`，仍包在 `HelpTooltip` 里。

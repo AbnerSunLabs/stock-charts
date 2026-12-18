@@ -57,7 +57,7 @@ alwaysApply: true
 ## 6. 项目特殊说明
 - 所有代码改动走第 7 节「合并到 main 并推送」流程，不建 PR
 - 交互规范：全站交互行为对照 Apple HIG，以 `docs/design/interaction-guidelines.md` 为准；视觉以 `docs/design/focus-colors-design-language.md` 为准，动效 token 以 `docs/motion-system.md` 为准
-- 表单 UI：必填标签前加 `*` 并原位报错；禁止「可选/必选」文案；说明用 `QuestionCircleOutlined` Tooltip（悬停/聚焦/点击，一句话），必需信息就地说明。详见 `.cursor/rules/form-field-chrome.mdc`
+- 表单 UI：必填标签前加 `*` 并原位报错；禁止「可选/必选」文案；说明用线性问号图标 `CircleHelpIcon` 的 Tooltip（悬停/聚焦/点击，一句话），必需信息就地说明。详见 `.cursor/rules/form-field-chrome.mdc`
 - 破坏性操作：预期内的丢失直接执行；可撤销的给「撤销」；不可撤销的先 `modal.confirm`，红色与默认按钮按是否用户本意区分。详见 `.cursor/rules/destructive-confirm.mdc`
 
 ## 7. 合并到 main 并推送（所有代码改动）

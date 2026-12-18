@@ -2,10 +2,10 @@
 
 import { Button, Drawer, Dropdown, Empty } from 'antd';
 import {
-  ClockCircleOutlined,
-  MoreOutlined,
-  ReloadOutlined,
-} from '@ant-design/icons';
+  ClockIcon,
+  MoreHorizontalIcon,
+  RotateCwIcon,
+} from '@/components/icons/line-icon';
 import type { MenuProps } from 'antd';
 import type { GridStrategyMetadata } from '@/types/grid-strategy-storage';
 import { MOTION, isReducedMotion } from '@/lib/motion';
@@ -154,7 +154,7 @@ export function GridStrategyLibraryDrawer({
     body = (
       <div className="grid-strategy-library__center">
         <p className="grid-strategy-library__error">{error}</p>
-        <Button icon={<ReloadOutlined />} onClick={onRetry}>
+        <Button icon={<RotateCwIcon />} onClick={onRetry}>
           重试
         </Button>
       </div>
@@ -226,7 +226,7 @@ export function GridStrategyLibraryDrawer({
                     className="grid-strategy-library__time"
                     title={formatAbsoluteTime(strategy.updatedAt)}
                   >
-                    <ClockCircleOutlined
+                    <ClockIcon
                       className="grid-strategy-library__time-icon"
                       aria-hidden
                     />
@@ -248,7 +248,7 @@ export function GridStrategyLibraryDrawer({
                     <Button
                       type="text"
                       className="grid-strategy-library__more"
-                      icon={<MoreOutlined />}
+                      icon={<MoreHorizontalIcon />}
                       aria-label={`更多操作：${strategy.name}`}
                       disabled={Boolean(actionId)}
                     />

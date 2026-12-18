@@ -26,7 +26,7 @@ alwaysApply: true
 
 依据 `docs/design/interaction-guidelines.md` 第二节「Tooltip 与就地说明」、第五节「表单」（对照 Apple HIG Offering help / Text fields / Writing）。
 
-- 默认用 `@ant-design/icons` 的 `QuestionCircleOutlined` 放在**该表单项标签旁**，悬停、键盘聚焦、点击都能打开 Tooltip（`trigger={['hover', 'focus', 'click']}`，触屏没有悬停）。
+- 默认用线性风格的 `CircleHelpIcon`（经 `HelpTooltip`）放在**该表单项标签旁**，悬停、键盘聚焦、点击都能打开 Tooltip（`trigger={['hover', 'focus', 'click']}`，触屏没有悬停）。
 - Tooltip 一句话写完，只说明这一个字段，不重复字段名；写不下就简化表单，或改用就地说明。
 - 不看就会填错的必需信息不放进 Tooltip，改为字段旁或区块内的一句就地说明。
 - 格式示例写进 placeholder（如「如 510300」），不放进问号说明；placeholder 不替代标签。

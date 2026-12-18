@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { ArrowRightIcon } from '@/components/icons/line-icon';
 import { GLOSSARY_TERMS, type GlossaryTerm } from '@/lib/glossary/catalog';
 
 /** 环比二阶导词条右侧曲率分叉预览图（与首页 mini SVG 同源几何语言）。 */
@@ -98,10 +99,7 @@ function GlossarySpecimenCard({ term }: { term: GlossaryTerm }) {
           <span className="glossary-specimen-keys">{term.keywords.join(' · ')}</span>
           <span className="glossary-specimen-go">
             进入图解
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5 12h14" />
-              <path d="m13 6 6 6-6 6" />
-            </svg>
+            <ArrowRightIcon />
           </span>
         </div>
       </div>

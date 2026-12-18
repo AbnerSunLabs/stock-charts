@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Avatar, Dropdown, App } from 'antd';
-import { LoadingOutlined, LogoutOutlined } from '@ant-design/icons';
+import { LoaderIcon, LogOutIcon } from '@/components/icons/line-icon';
 import type { MenuProps } from 'antd';
 import type { User } from '@supabase/supabase-js';
 import { signOut } from '@/lib/supabase/auth';
@@ -35,7 +35,7 @@ export function UserMenu({ user, onSignedOut }: UserMenuProps) {
     { type: 'divider' },
     {
       key: 'logout',
-      icon: loggingOut ? <LoadingOutlined /> : <LogoutOutlined />,
+      icon: loggingOut ? <LoaderIcon spin /> : <LogOutIcon />,
       label: loggingOut ? '退出中…' : '退出登录',
       disabled: loggingOut,
       onClick: async () => {

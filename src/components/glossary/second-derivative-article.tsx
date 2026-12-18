@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { ArrowLeftIcon } from '@/components/icons/line-icon';
 import { SecondDerivativeLab } from '@/components/glossary/second-derivative-lab';
 import type { GlossaryTerm } from '@/lib/glossary/catalog';
 
@@ -146,10 +147,7 @@ export function SecondDerivativeArticle({ term }: { term: GlossaryTerm }) {
     <article className="glossary-page">
       <div className="glossary-article-topbar">
         <Link href="/view/glossary" className="glossary-back-link">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M19 12H5" />
-            <path d="m11 18-6-6 6-6" />
-          </svg>
+          <ArrowLeftIcon />
           返回术语扫盲
         </Link>
         <span className="glossary-article-ref">

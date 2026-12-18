@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { EyeFilled, EyeInvisibleFilled } from '@ant-design/icons';
+import { EyeIcon, EyeOffIcon } from '@/components/icons/line-icon';
 import { useFamilyAmountVisibility } from '@/components/family/family-amount-visibility';
 
 /** 单个图标层：绝对定位铺满按钮图标位，仅过渡 opacity/transform（micro 档）。 */
@@ -50,10 +50,10 @@ export function FamilyAmountVisibilityButton({
         aria-hidden
       >
         <IconLayer shown={visible}>
-          <EyeFilled />
+          <EyeIcon />
         </IconLayer>
         <IconLayer shown={!visible}>
-          <EyeInvisibleFilled />
+          <EyeOffIcon />
         </IconLayer>
       </span>
     </button>

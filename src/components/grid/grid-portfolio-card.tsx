@@ -1,6 +1,6 @@
 'use client';
 
-import { EditOutlined } from '@ant-design/icons';
+import { PencilIcon } from '@/components/icons/line-icon';
 import { Button, Card, Space, Tag } from 'antd';
 import { useRef, useState } from 'react';
 
@@ -103,7 +103,7 @@ export function GridPortfolioCard({
               type="text"
               size="small"
               className="grid-portfolio-card__edit"
-              icon={<EditOutlined />}
+              icon={<PencilIcon />}
               aria-label="编辑"
               onClick={() => onEdit(s)}
             />

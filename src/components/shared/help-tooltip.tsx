@@ -1,6 +1,6 @@
 "use client";
 
-import { QuestionCircleOutlined } from '@ant-design/icons';
+import { CircleHelpIcon } from '@/components/icons/line-icon';
 import { Tooltip, type TooltipProps } from 'antd';
 import type { ReactNode } from 'react';
 
@@ -115,7 +115,7 @@ export function HelpTooltip({
         }}
       >
         {/* 状态变化：悬停/聚焦问号图标时颜色与透明度同步升高——color 与 opacity 一起过渡（micro token），避免颜色瞬跳闪变 */}
-        <QuestionCircleOutlined
+        <CircleHelpIcon
           className={`text-[var(--muted-foreground,var(--text-muted))] opacity-60 transition-[color,opacity] duration-[var(--motion-duration-micro)] ease-[var(--motion-ease-out)] hover:text-[var(--accent)] hover:opacity-100 ${className}`}
           style={{ fontSize: SIZE_PX[size] }}
         />

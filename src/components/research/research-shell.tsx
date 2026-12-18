@@ -1,13 +1,13 @@
 'use client';
 
 import {
-  LineChartOutlined,
-  MenuFoldOutlined,
-  MenuUnfoldOutlined,
-  PieChartOutlined,
-  ReadOutlined,
-  TableOutlined,
-} from '@ant-design/icons';
+  BookOpenIcon,
+  ChartLineIcon,
+  ChartPieIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+  TableIcon,
+} from '@/components/icons/line-icon';
 import { Tooltip } from 'antd';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -37,10 +37,10 @@ import './research-shell.css';
 const NARROW_RAIL_QUERY = '(max-width: 720px)';
 
 const TOOL_ICONS: Record<string, ReactNode> = {
-  '/view/sunburst': <PieChartOutlined />,
-  '/view/grid': <TableOutlined />,
-  '/view/index-levels': <LineChartOutlined />,
-  '/view/glossary': <ReadOutlined />,
+  '/view/sunburst': <ChartPieIcon />,
+  '/view/grid': <TableIcon />,
+  '/view/index-levels': <ChartLineIcon />,
+  '/view/glossary': <BookOpenIcon />,
 };
 
 interface RailItem {
@@ -132,7 +132,7 @@ function ResearchRail({
           aria-label="关闭菜单"
           onClick={onClose}
         >
-          <MenuFoldOutlined />
+          <PanelLeftCloseIcon />
         </button>
       ) : null}
       <Tooltip title={iconOnly ? '家禾 · 返回首页' : null} placement="right">
@@ -164,10 +164,10 @@ function RailToggleIcon({ folded }: { folded: boolean }) {
   return (
     <span className={className} aria-hidden="true">
       <span className="research-toggle-icon-in">
-        <MenuFoldOutlined />
+        <PanelLeftCloseIcon />
       </span>
       <span className="research-toggle-icon-in">
-        <MenuUnfoldOutlined />
+        <PanelLeftOpenIcon />
       </span>
     </span>
   );

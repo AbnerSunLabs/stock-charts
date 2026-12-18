@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckOutlined } from '@ant-design/icons';
+import { CheckIcon } from '@/components/icons/line-icon';
 import { MOTION, isReducedMotion } from '@/lib/motion';
 import { useGSAP } from '@gsap/react';
 import { gsap } from 'gsap';
@@ -372,7 +372,7 @@ export function GridStrategyNameOverlay({
         </div>
         <div className="grid-name-overlay__success" aria-live="polite">
           <span className="grid-name-overlay__success-icon" aria-hidden>
-            <CheckOutlined />
+            <CheckIcon />
           </span>
           <span className="grid-name-overlay__success-label">{successLabel}</span>
         </div>

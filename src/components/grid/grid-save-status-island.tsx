@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckOutlined } from '@ant-design/icons';
+import { CheckIcon } from '@/components/icons/line-icon';
 import { DsTooltip } from '@/components/shared/help-tooltip';
 import { MOTION, isReducedMotion } from '@/lib/motion';
 import { useGSAP } from '@gsap/react';
@@ -92,7 +92,7 @@ export function GridSaveStatusIsland({
       <span className="grid-save-island__pulse" aria-hidden />
       {showCheck ? (
         <span ref={checkRef} className="grid-save-island__check" aria-hidden>
-          <CheckOutlined />
+          <CheckIcon />
         </span>
       ) : null}
       <span className="grid-save-island__label">{displayLabel}</span>

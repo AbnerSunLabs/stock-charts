@@ -44,8 +44,8 @@ describe('FamilyAmountVisibilityButton eye icon contract', () => {
       'utf8'
     );
 
-    expect(toggleSource).toContain('EyeFilled');
-    expect(toggleSource).toContain('EyeInvisibleFilled');
+    expect(toggleSource).toContain('EyeIcon');
+    expect(toggleSource).toContain('EyeOffIcon');
     // 叠层切换只过渡 opacity/transform，时长走 motion token
     expect(toggleSource).toContain("'opacity, transform'");
     expect(toggleSource).toContain('var(--motion-duration-micro)');

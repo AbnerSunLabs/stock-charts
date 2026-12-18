@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { App } from 'antd';
 import { LoginModal } from '@/components/auth/login-modal';
+import { ArrowRightIcon, EyeOffIcon } from '@/components/icons/line-icon';
 import { SiteTitle } from '@/components/brand/site-title';
 import {
   RESEARCH_ENTRY_HREF,
@@ -21,7 +22,7 @@ const moneyFills = [
 ];
 
 function Arrow() {
-  return <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h10M8.5 4l4 4-4 4" /></svg>;
+  return <ArrowRightIcon />;
 }
 
 function FamilyPaper() {
@@ -29,7 +30,7 @@ function FamilyPaper() {
     <div className="chart-paper family-paper">
       <div className="paper-head">
         <span className="paper-title">家庭总资产</span>
-        <svg className="eye-off" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6.2C3.5 4.8 5.5 4 8 4c2.5 0 4.5.8 6 2.2M2 9.8C3.5 11.2 5.5 12 8 12c2.5 0 4.5-.8 6-2.2M8 6.5a1.5 1.5 0 0 0-1.5 1.5M2 14 14 2" /></svg>
+        <EyeOffIcon className="eye-off" />
       </div>
       <div className="hidden-balance" aria-label="金额已隐藏"><span aria-hidden="true">¥</span><span className="balance-dots" aria-hidden="true">{Array.from({ length: 6 }, (_, index) => <i key={index} />)}</span></div>
       <div className="waffle money-waffle" aria-hidden="true">{moneyFills.map((fill, index) => <i key={index} style={{ background: fill }} />)}</div>

@@ -164,7 +164,7 @@ HIG 按设备分 iOS（触控、窄屏）与 macOS（指针、宽屏）。Web �
 
 9. **页头布局：** 左侧依次是返回、侧栏开关、标题；右侧放重要操作，任何宽度下都可见。出处：Toolbars › Item groupings。
 10. **每个操作组只有一个主操作，放在最右。** 同组只有一个 `type="primary"`。出处：Toolbars › Actions，"Only specify one primary action, and put it on the trailing side of the toolbar."
-11. **操作不塞满：** 变窄时先定好哪些项收进「更多」（`MoreOutlined` 触发的 `Dropdown`），重要项不收；操作分组不超过 3 组。出处：Toolbars › Best practices、Item groupings。
+11. **操作不塞满：** 变窄时先定好哪些项收进「更多」（`MoreHorizontalIcon` 触发的 `Dropdown`），重要项不收；操作分组不超过 3 组。出处：Toolbars › Best practices、Item groupings。
 12. **每页都有简短标题（约 15 字以内），浏览器标题以页面名开头，不只写站名。** 出处：Toolbars › Titles，"Don't title windows with your app name."
 13. **返回和关闭用标准图标，不写「返回」「关闭」文字；返回沿层级回退。** 图标按钮带 `aria-label`。出处：Toolbars › Navigation，"don't use a text label that says Back or Close"。
 
@@ -254,7 +254,7 @@ HIG 按设备分 iOS（触控、窄屏）与 macOS（指针、宽屏）。Web �
 
 以下 HIG 内容在本站不适用：
 
-- **系统级能力：** Liquid Glass 的变体与系统材质、SF Symbols、系统强调色、Spotlight、Quick Look、Dynamic Island。Web 用项目自己的颜色 token 和 `@ant-design/icons`。
+- **系统级能力：** Liquid Glass 的变体与系统材质、SF Symbols、系统强调色、Spotlight、Quick Look、Dynamic Island。Web 用项目自己的颜色 token。界面图标用 Kubai 线性风格；GitHub 登录按钮用官方标记。
 - **原生手势：** 摇一摇撤销、三指撤销、Sheet 的高度档位与下滑关闭、iOS 大标题随滚动收缩、tab bar 滚动最小化、下拉刷新作为主要刷新方式。Web 上会和页面滚动、浏览器地址栏冲突，或引起布局抖动。
 - **macOS 专属：** 系统菜单栏与 Edit 菜单、确认框里的应用图标和「不再提示」勾选框（金融数据场景风险高）、每窗口一个的圆形帮助按钮、按钮标题加「…」表示打开新界面（本站「…」表示进行中）、可拖出的 Popover、Sheet 打开时可操作其他窗口。
 - **其他平台：** watchOS、tvOS、visionOS 的尺寸与交互，游戏相关条目，触觉与声音反馈。

@@ -166,7 +166,7 @@
     .home-final-b .feature-panel:active:not(:disabled) .chart-paper { transform: translateY(0); }
     .home-final-b .paper-head { display: flex; align-items: center; justify-content: space-between; }
     .home-final-b .paper-title { font-size: 13px; font-weight: 600; }
-    .home-final-b .eye-off { width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+    .home-final-b .eye-off { width: 16px; height: 16px; color: var(--muted); }
     .home-final-b .hidden-balance { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 20px; font-weight: 600; line-height: 1.2; }
     .home-final-b .balance-dots { display: flex; align-items: center; gap: 6px; }
     .home-final-b .balance-dots i { display: block; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
