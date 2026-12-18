@@ -1,0 +1,81 @@
+src/components/family/family-amount-visibility-toggle.tsx
+  s_f0b90bc1063809::t_2c99ee72bca31c 56
+  s_f0b90bc1063809::t_c3c2d83781f11a 4
+  s_f0b90bc1063809::t_9226dcca1ca93e 53
+src/components/shared/help-tooltip.tsx
+  s_f0b90bc1063809::t_c74e79464e8a57 118
+  s_f0b90bc1063809::t_ef505a3bf0dbea 3
+src/components/home/home-final-b.tsx
+  s_f0b90bc1063809::t_6e4507fc016b1c 33
+  s_f0b90bc1063809::t_e5a3cc068a0760 9
+  s_f0b90bc1063809::t_597634d063034e 25
+__tests__/family-finance/amount-visibility-ui.test.ts
+  s_f0b90bc1063809::t_c70605fb33c554 47-48
+src/components/grid/grid-strategy-name-overlay.tsx
+  s_f0b90bc1063809::t_42d206679cc9f2 375
+  s_f0b90bc1063809::t_73cc2c5e78ade8 3
+src/components/grid/grid-save-status-island.tsx
+  s_f0b90bc1063809::t_e12119b4c27a83 95
+  s_f0b90bc1063809::t_6cb39983b42933 3
+src/components/auth/user-menu.tsx
+  s_f0b90bc1063809::t_c62589fa9402ae 5
+  s_f0b90bc1063809::t_8933fa9b5095d3 38
+src/components/family/family-mental-accounts-panel.tsx
+  s_f0b90bc1063809::t_3a21b0fcd9627c 310
+  s_f0b90bc1063809::t_f1fb31d04ecddb 331
+  s_f0b90bc1063809::t_8c58a972c4ac1c 50
+.cursor/rules/kubai-line-icons.mdc
+  s_f0b90bc1063809::t_6dfc5fab94a5ef 12-14
+  s_f0b90bc1063809::t_cd99062bb9c327 1-11
+src/components/glossary/second-derivative-article.tsx
+  s_f0b90bc1063809::t_5d2d46dae4921e 3
+  s_f0b90bc1063809::t_4a2c99ea634a80 150
+CLAUDE.md
+  s_f0b90bc1063809::t_6b861e41388f36 60
+src/app/home-final-b.css
+  s_f0b90bc1063809::t_1bea77514ed4e9 169
+src/components/grid/grid-portfolio-card.tsx
+  s_f0b90bc1063809::t_68f3583bb33bfa 3
+  s_f0b90bc1063809::t_3137e0b512a65e 106
+src/components/research/research-shell.tsx
+  s_f0b90bc1063809::t_c46718a33fb867 167
+  s_f0b90bc1063809::t_ee14319e38e41d 170
+  s_f0b90bc1063809::t_0decf2c7b59660 4-10
+  s_f0b90bc1063809::t_71da1268f21619 135
+  s_f0b90bc1063809::t_9422b02ef8a475 40-43
+.cursor/rules/form-field-chrome.mdc
+  s_f0b90bc1063809::t_6073fc2c44f84a 29
+src/components/glossary/glossary-directory.tsx
+  s_f0b90bc1063809::t_add0db1a3812c5 3
+  s_f0b90bc1063809::t_13127cf33f94d5 102
+docs/design/interaction-guidelines.md
+  s_f0b90bc1063809::t_50a6f0536843d6 167
+  s_f0b90bc1063809::t_ccfa6de975874f 257
+src/components/research/research-shell.css
+  s_f0b90bc1063809::t_7a69a8a0b20654 218
+src/components/grid/grid-strategy-library-drawer.tsx
+  s_f0b90bc1063809::t_0248c5551fc90a 251
+  s_f0b90bc1063809::t_6150b7ae8def8a 5-8
+  s_f0b90bc1063809::t_e8e8d841e7f670 157
+  s_f0b90bc1063809::t_3bd2e28d695b64 229
+src/app/icon.svg
+  s_f0b90bc1063809::t_22cb130d534069 1
+src/components/icons/line-icon.tsx
+  s_f0b90bc1063809::t_ff12e7c041502c 1-147
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "dfe8f3cc0dde865e4eb30492f778713aa12cb289",
+  "prompts": {},
+  "sessions": {
+    "s_f0b90bc1063809": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "f6d87aff-a2b3-4786-9729-29e407d54f17",
+        "model": "grok-4.7"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
