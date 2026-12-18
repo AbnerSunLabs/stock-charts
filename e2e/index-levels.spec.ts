@@ -678,6 +678,10 @@ test.describe('投研外壳 · 窄屏侧栏', () => {
       const essay = page.locator('.essay-rail');
       await page.locator('.essay-open').click();
       await expect(essay).toHaveAttribute('data-open', 'true');
+      // 滑入还没结束时，左沿仍是遮罩，这时点击会把抽屉关掉。先等到面板停住。
+      await page.locator('.essay-panel').evaluate(panel =>
+        Promise.all(panel.getAnimations().map(animation => animation.finished)),
+      );
 
       const point = { x: 28, y: 140 };
       // 视口左沿最上面画的是抽屉（面板或者它的遮罩），不是隐藏的侧栏
