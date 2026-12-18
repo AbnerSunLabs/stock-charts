@@ -40,7 +40,7 @@ export interface GridPortfolioBoardProps {
   onEdit?: (strategy: SavedGridStrategyV1) => void;
 }
 
-type BoardSort = 'maxLoss' | 'occupied';
+type BoardSort = 'maxLoss' | 'occupied' | 'realized';
 
 /** Flip 前置状态：在触发重排的状态更新之前捕获（此时 DOM 仍是旧布局） */
 type BoardFlipState = ReturnType<typeof Flip.getState>;
@@ -296,11 +296,11 @@ export function GridPortfolioBoard({
         s.name.toLowerCase().includes(q) || s.symbol.toLowerCase().includes(q)
       );
     });
-    return [...list].sort((a, b) =>
-      sort === 'occupied'
-        ? b.st.occupied - a.st.occupied
-        : b.maxLoss - a.maxLoss
-    );
+    return [...list].sort((a, b) => {
+      if (sort === 'occupied') return b.st.occupied - a.st.occupied;
+      if (sort === 'realized') return b.latestProfit - a.latestProfit;
+      return b.maxLoss - a.maxLoss;
+    });
   }, [cards, search, sort]);
 
   /* 搜索/排序重排：Flip 位移过渡；数据刷新等非用户触发的重排无前置状态，保持瞬时 */
@@ -391,6 +391,7 @@ export function GridPortfolioBoard({
             options={[
               { value: 'maxLoss', label: '预计最大亏损' },
               { value: 'occupied', label: '已投入金额' },
+              { value: 'realized', label: '已实现收益' },
             ]}
           />
           <Input.Search

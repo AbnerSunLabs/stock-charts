@@ -205,6 +205,49 @@ describe('GridTradeJournal', () => {
     expect(container.textContent).not.toContain('打开计算器');
   });
 
+  it('组合看板按已实现收益从大到小排序', async () => {
+    act(() => {
+      root.render(
+        createElement(
+          App,
+          null,
+          createElement(GridPortfolioBoard, {
+            strategies: [
+              strategy('strategy-b', '策略 B'),
+              strategy('strategy-a', '策略 A'),
+            ],
+            trades: makeLevelBuySellTrades(),
+            fetched: true,
+            onOpenCalculator: () => undefined,
+            onOpenJournal: () => undefined,
+          })
+        )
+      );
+    });
+
+    const cardNames = () =>
+      Array.from(container.querySelectorAll('.grid-portfolio-card')).map(card =>
+        card.textContent?.includes('策略 A') ? 'A' : 'B'
+      );
+    expect(cardNames()).toEqual(['B', 'A']);
+
+    const selector = container.querySelector('.grid-portfolio-board__sort .ant-select-selector');
+    await act(async () => {
+      selector?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+    const option = Array.from(
+      document.querySelectorAll<HTMLElement>('.ant-select-item-option')
+    ).find(el => el.textContent === '已实现收益');
+    expect(option).toBeDefined();
+    await act(async () => {
+      option?.click();
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+
+    expect(cardNames()).toEqual(['A', 'B']);
+  });
+
   it('流水加载中且暂无数据时显示骨架占位，不闪烁空态文案', () => {
     act(() => {
       root.render(
