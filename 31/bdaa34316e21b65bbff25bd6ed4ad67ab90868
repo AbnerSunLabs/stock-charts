@@ -1,0 +1,19 @@
+e2e/index-levels.spec.ts
+  s_f0b90bc1063809::t_e82b8281bfb8d7 681-684
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "31bdaa34316e21b65bbff25bd6ed4ad67ab90868",
+  "prompts": {},
+  "sessions": {
+    "s_f0b90bc1063809": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "f6d87aff-a2b3-4786-9729-29e407d54f17",
+        "model": "grok-4.7"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
