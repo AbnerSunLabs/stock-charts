@@ -403,6 +403,85 @@
   color: var(--text-muted);
 }
 
+.re-gated-wrap {
+  position: relative;
+  margin-top: 14px;
+  border-radius: 12px;
+  overflow: hidden;
+  min-height: 290px;
+}
+
+.re-gated-backdrop {
+  padding: 18px;
+  background: var(--bg-deep);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  filter: blur(6px);
+  opacity: 0.55;
+  pointer-events: none;
+  user-select: none;
+}
+
+.re-gated-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  height: 180px;
+  padding: 12px 8px;
+}
+
+.re-gated-bar {
+  flex: 1;
+  border-radius: 6px 6px 0 0;
+  background: var(--border-muted);
+}
+
+.re-gated-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.re-gated-line {
+  height: 14px;
+  border-radius: 6px;
+  background: var(--border-subtle);
+}
+
+.re-gated-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.58);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+[data-theme='dark'] .re-gated-overlay {
+  background: rgba(15, 23, 42, 0.62);
+}
+
+.re-gated-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.re-gated-desc {
+  margin: 0;
+  max-width: 340px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
 @media (max-width: 720px) {
   .re-surface {
     padding: 16px 14px;

@@ -5,9 +5,13 @@ import { Button, Result, Spin } from 'antd';
 import type { User } from '@supabase/supabase-js';
 
 import { LoginModal } from '@/components/auth/login-modal';
-import type { RealEstateDataset } from '@/lib/real-estate/types';
+import type { CommunityDealRow } from '@/lib/real-estate/types';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
-import { fetchRealEstateDataset } from '@/lib/supabase/real-estate-repository';
+import {
+  fetchCommunityDeals,
+  fetchPublicRealEstateDataset,
+  type PublicRealEstateDataset,
+} from '@/lib/supabase/real-estate-repository';
 
 import { CitySection } from './city-section';
 import { CommunitySection } from './community-section';
@@ -31,23 +35,47 @@ const SOURCE_LINKS: Array<{ href: string; label: string }> = [
   { href: 'https://zjj.xa.gov.cn/zw/zfxxgkml/zwxx/gsgg/fcscjy/1.html', label: '西安住建局 · 房产市场交易月报' },
   { href: 'https://www.chinamoney.com.cn/chinese/bklpr/', label: '中国货币网 · LPR 报价' },
   { href: 'https://zygh.xa.gov.cn/ywpd/tdcrgg/zpgcrgg/1.html', label: '西安资源规划局 · 土地出让公告' },
-  { href: 'http://sxggzyjy.xa.gov.cn/jydt/trading.html', label: '西安公共资源交易中心 · 土地成交结果' },
+  { href: 'https://sxggzyjy.xa.gov.cn/jydt/trading.html', label: '西安公共资源交易中心 · 土地成交结果' },
   { href: 'https://www.yicai.com/news/102638963.html', label: '第一财经 · 2025 年新一线城市名单' },
 ];
 
 type AuthPhase = 'checking' | 'unauthenticated' | 'authenticated';
 
-/** 西安楼市数据看板主容器：登录后只读拉取 5 张 Supabase 表并按 全国→城市→板块/土拍→小区 展示。 */
+/** 西安楼市数据看板：官方全国/城市/土拍数据公开可读，仅「小区成交价」加蒙层要求登录后查看。 */
 export function RealEstateDashboard() {
   const [authPhase, setAuthPhase] = useState<AuthPhase>('checking');
   const [user, setUser] = useState<User | null>(null);
   const [loginOpen, setLoginOpen] = useState(false);
-  const [dataset, setDataset] = useState<RealEstateDataset | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [publicData, setPublicData] = useState<PublicRealEstateDataset | null>(null);
+  const [publicLoading, setPublicLoading] = useState(true);
+  const [publicError, setPublicError] = useState<string | null>(null);
+
+  const [communityDeals, setCommunityDeals] = useState<CommunityDealRow[]>([]);
+  const [communityLoading, setCommunityLoading] = useState(false);
+  const [communityError, setCommunityError] = useState<string | null>(null);
+
   const authEpochRef = useRef(0);
-  const dataEpochRef = useRef(0);
+  const communityEpochRef = useRef(0);
   const activeUserId = user?.id ?? null;
+
+  const loadPublicData = useCallback(async () => {
+    setPublicLoading(true);
+    setPublicError(null);
+    try {
+      const client = createBrowserSupabaseClient();
+      const res = await fetchPublicRealEstateDataset(client);
+      setPublicData(res);
+    } catch (err) {
+      setPublicError(err instanceof Error ? err.message : '公开楼市数据加载失败，请稍后重试。');
+    } finally {
+      setPublicLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadPublicData();
+  }, [loadPublicData]);
 
   useEffect(() => {
     let cancelled = false;
@@ -58,11 +86,11 @@ export function RealEstateDashboard() {
         if (cancelled || event === 'INITIAL_SESSION') return;
         authEpochRef.current += 1;
         if (event === 'SIGNED_OUT') {
-          dataEpochRef.current += 1;
+          communityEpochRef.current += 1;
           setUser(null);
-          setDataset(null);
-          setErrorMsg(null);
-          setLoading(false);
+          setCommunityDeals([]);
+          setCommunityError(null);
+          setCommunityLoading(false);
           setAuthPhase('unauthenticated');
         } else if (
           (event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED') &&
@@ -70,9 +98,9 @@ export function RealEstateDashboard() {
         ) {
           setUser((prev) => {
             if (prev && prev.id !== session.user.id) {
-              dataEpochRef.current += 1;
-              setDataset(null);
-              setErrorMsg(null);
+              communityEpochRef.current += 1;
+              setCommunityDeals([]);
+              setCommunityError(null);
             }
             return session.user;
           });
@@ -87,17 +115,17 @@ export function RealEstateDashboard() {
             setUser(res.user);
             setAuthPhase('authenticated');
           } else {
-            dataEpochRef.current += 1;
+            communityEpochRef.current += 1;
             setUser(null);
-            setDataset(null);
+            setCommunityDeals([]);
             setAuthPhase('unauthenticated');
           }
         })
         .catch(() => {
           if (cancelled || authEpochRef.current !== initialEpoch) return;
-          dataEpochRef.current += 1;
+          communityEpochRef.current += 1;
           setUser(null);
-          setDataset(null);
+          setCommunityDeals([]);
           setAuthPhase('unauthenticated');
         });
       return () => {
@@ -112,68 +140,32 @@ export function RealEstateDashboard() {
     }
   }, []);
 
-  const loadData = useCallback(async () => {
-    const reqEpoch = ++dataEpochRef.current;
-    setLoading(true);
-    setErrorMsg(null);
+  const loadCommunityData = useCallback(async () => {
+    const reqEpoch = ++communityEpochRef.current;
+    setCommunityLoading(true);
+    setCommunityError(null);
     try {
       const client = createBrowserSupabaseClient();
-      const res = await fetchRealEstateDataset(client);
-      if (dataEpochRef.current !== reqEpoch) return;
-      setDataset(res);
+      const rows = await fetchCommunityDeals(client);
+      if (communityEpochRef.current !== reqEpoch) return;
+      setCommunityDeals(rows);
     } catch (err) {
-      if (dataEpochRef.current !== reqEpoch) return;
-      setErrorMsg(err instanceof Error ? err.message : '数据加载失败，请稍后重试。');
+      if (communityEpochRef.current !== reqEpoch) return;
+      setCommunityError(err instanceof Error ? err.message : '小区成交数据加载失败，请稍后重试。');
     } finally {
-      if (dataEpochRef.current === reqEpoch) {
-        setLoading(false);
+      if (communityEpochRef.current === reqEpoch) {
+        setCommunityLoading(false);
       }
     }
   }, []);
 
   useEffect(() => {
     if (authPhase === 'authenticated' && activeUserId) {
-      void loadData();
+      void loadCommunityData();
     }
-  }, [authPhase, activeUserId, loadData]);
+  }, [authPhase, activeUserId, loadCommunityData]);
 
-  if (authPhase === 'checking') {
-    return (
-      <div className="flex min-h-[56vh] w-full items-center justify-center py-16">
-        <Spin size="large" tip="正在核验登录状态…">
-          <div className="h-24 w-64" aria-hidden />
-        </Spin>
-      </div>
-    );
-  }
-
-  if (authPhase !== 'authenticated') {
-    return (
-      <div className="re-shell">
-        <section className="re-surface">
-          <Result
-            status="info"
-            title="登录后查看西安楼市"
-            subTitle="本页汇总全国 70 城与 16 城指数、西安网签与 LPR、住宅用地出让及小区成交记录，需登录账号后查看。"
-            extra={
-              <Button type="primary" onClick={() => setLoginOpen(true)}>
-                使用 GitHub 登录
-              </Button>
-            }
-          />
-          <LoginModal
-            open={loginOpen}
-            onClose={() => setLoginOpen(false)}
-            redirectTo="/view/real-estate"
-            title="登录以查看西安楼市"
-            description="请使用 GitHub 账号登录后查看西安楼市行情与小区成交记录。"
-          />
-        </section>
-      </div>
-    );
-  }
-
-  if (loading && !dataset) {
+  if (publicLoading && !publicData) {
     return (
       <div className="flex min-h-[56vh] w-full items-center justify-center py-16">
         <Spin size="large" tip="正在加载西安楼市数据…">
@@ -183,16 +175,16 @@ export function RealEstateDashboard() {
     );
   }
 
-  if (errorMsg && !dataset) {
+  if (publicError && !publicData) {
     return (
       <div className="re-shell">
         <section className="re-surface">
           <Result
             status="warning"
             title="加载楼市数据失败"
-            subTitle={errorMsg}
+            subTitle={publicError}
             extra={
-              <Button type="primary" onClick={() => void loadData()}>
+              <Button type="primary" onClick={() => void loadPublicData()}>
                 重试
               </Button>
             }
@@ -202,7 +194,7 @@ export function RealEstateDashboard() {
     );
   }
 
-  if (!dataset) return null;
+  if (!publicData) return null;
 
   return (
     <div className="re-shell">
@@ -222,10 +214,18 @@ export function RealEstateDashboard() {
         </nav>
       </header>
 
-      <NationalSection nbs70={dataset.nbs70} />
-      <CitySection zjjMonthly={dataset.zjjMonthly} lprMonthly={dataset.lprMonthly} />
-      <LandSection landDeals={dataset.landDeals} />
-      <CommunitySection communityDeals={dataset.communityDeals} />
+      <NationalSection nbs70={publicData.nbs70} />
+      <CitySection zjjMonthly={publicData.zjjMonthly} lprMonthly={publicData.lprMonthly} />
+      <LandSection landDeals={publicData.landDeals} />
+      <CommunitySection
+        communityDeals={communityDeals}
+        isAuthenticated={authPhase === 'authenticated'}
+        authChecking={authPhase === 'checking'}
+        loading={communityLoading}
+        errorMsg={communityError}
+        onRequestLogin={() => setLoginOpen(true)}
+        onRetry={() => void loadCommunityData()}
+      />
 
       <footer className="re-surface" id="sources">
         <h2 className="re-section-title">数据来源</h2>
@@ -243,6 +243,14 @@ export function RealEstateDashboard() {
           ))}
         </nav>
       </footer>
+
+      <LoginModal
+        open={loginOpen}
+        onClose={() => setLoginOpen(false)}
+        redirectTo="/view/real-estate"
+        title="登录以查看小区成交价"
+        description="全国、西安网签与土拍数据无需登录即可查看；小区成交记录仅对已登录账号开放。"
+      />
     </div>
   );
 }

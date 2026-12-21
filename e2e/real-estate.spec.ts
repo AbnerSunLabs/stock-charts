@@ -1,9 +1,96 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+async function mockPublicRealEstateApis(page: Page) {
+  await page.route('**/rest/v1/real_estate_nbs_70city*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          ym: '2026-11',
+          city: '西安',
+          all_mom: 99.6,
+          all_yoy: 96.3,
+          mid_mom: 99.5,
+          mid_yoy: 96.1,
+          base_year: 2025,
+          published_date: '2026-12-15',
+          source_url: 'https://www.stats.gov.cn/sj/zxfb/202612/t20261215_1966077.html',
+        },
+        {
+          ym: '2026-11',
+          city: '成都',
+          all_mom: 99.6,
+          all_yoy: 95.3,
+          mid_mom: 99.6,
+          mid_yoy: 95.4,
+          base_year: 2025,
+          published_date: '2026-12-15',
+          source_url: 'https://www.stats.gov.cn/sj/zxfb/202612/t20261215_1966077.html',
+        },
+      ]),
+    })
+  );
+  await page.route('**/rest/v1/real_estate_xian_zjj_monthly*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          ym: '2026-11',
+          total_area_wan_sqm: 106.46,
+          res_units: 8694,
+          res_area_wan_sqm: 88.97,
+          published_date: '2026-12-07',
+          source_url: 'https://zjj.xa.gov.cn/zw/zfxxgkml/zwxx/gsgg/fcscjy/1.html',
+        },
+      ]),
+    })
+  );
+  await page.route('**/rest/v1/real_estate_lpr_monthly*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          ym: '2026-12',
+          published_date: '2026-12-21',
+          lpr_1y: 3.0,
+          lpr_5y: 3.5,
+          source_url: 'https://www.chinamoney.com.cn/chinese/bklpr/',
+        },
+      ]),
+    })
+  );
+  await page.route('**/rest/v1/real_estate_xian_land_deals*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          deal_date: '2026-05-29',
+          ym: '2026-05',
+          parcel_code: 'GX3-18-4',
+          district: '高新区',
+          location: '高新区星虹路以东',
+          land_use: '住宅',
+          area_mu: 80.94,
+          max_gfa_sqm: 134900,
+          deal_price_wan: 172150,
+          floor_price_yuan: 12761,
+          buyer: '西安中海兴东置业有限公司',
+          source_url: 'https://sxggzyjy.xa.gov.cn/jydt/trading.html',
+        },
+      ]),
+    })
+  );
+}
 
 test.describe('西安楼市数据看板', () => {
-  test('从侧栏进入西安楼市，未登录时展示登录引导并可弹出登录框', async ({
+  test('从侧栏进入西安楼市，官方板块公开可见，小区成交价展示登录蒙层', async ({
     page,
   }) => {
+    await mockPublicRealEstateApis(page);
     await page.goto('/view/sunburst');
 
     const realEstateNav = page.getByRole('link', {
@@ -15,18 +102,28 @@ test.describe('西安楼市数据看板', () => {
 
     await expect(page).toHaveURL(/\/view\/real-estate$/);
     await expect(realEstateNav).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByText('登录后查看西安楼市')).toBeVisible();
 
-    const loginBtn = page.getByRole('button', { name: '使用 GitHub 登录' });
-    await expect(loginBtn).toBeVisible();
+    // 官方公开板块直接展示
+    await expect(page.getByRole('heading', { name: '西安与 70 城同比' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '西安二手住宅网签' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '西安住宅用地出让' })).toBeVisible();
+
+    // 仅小区成交价展示蒙层并可弹出登录框
+    const overlay = page.getByTestId('community-login-overlay');
+    await expect(overlay).toBeVisible();
+    await expect(overlay.getByText('登录后查看小区成交价')).toBeVisible();
+
+    const loginBtn = overlay.getByRole('button', { name: '使用 GitHub 登录' });
     await loginBtn.click();
     await expect(page.getByRole('dialog')).toBeVisible();
   });
 
   test('手机端访问西安楼市无横向溢出', async ({ page }) => {
+    await mockPublicRealEstateApis(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/view/real-estate');
-    await expect(page.getByText('登录后查看西安楼市')).toBeVisible();
+    await expect(page.getByRole('heading', { name: '西安与 70 城同比' })).toBeVisible();
+    await expect(page.getByTestId('community-login-overlay')).toBeVisible();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth
     );
