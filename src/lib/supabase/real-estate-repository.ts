@@ -42,7 +42,7 @@ export async function fetchPublicRealEstateDataset(
         });
       }
       return (data ?? []) as Nbs70CityRow[];
-    }),
+    }, { maxRows: 50_000 }),
     client
       .from('real_estate_xian_zjj_monthly')
       .select(
