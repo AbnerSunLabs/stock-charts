@@ -4,6 +4,7 @@ import {
   BookOpenIcon,
   ChartLineIcon,
   ChartPieIcon,
+  ChevronDownIcon,
   HomeIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
@@ -55,20 +56,38 @@ const RAIL_ITEMS: RailItem[] = RESEARCH_TOOLS.map((tool) => ({
   label: tool.label,
 }));
 
+const EQUITY_GROUP_HREFS = new Set(['/view/sunburst', '/view/grid', '/view/index-levels']);
+
+const EQUITY_RAIL_ITEMS: RailItem[] = RAIL_ITEMS.filter((item) =>
+  EQUITY_GROUP_HREFS.has(item.href)
+);
+
+const STANDALONE_RAIL_ITEMS: RailItem[] = RAIL_ITEMS.filter(
+  (item) => !EQUITY_GROUP_HREFS.has(item.href)
+);
+
 /** 一条菜单。扩展态带文字，收缩态只留图标，名称改由提示出现。 */
 function RailLink({
   item,
   active,
   collapsed,
+  nested = false,
   onNavigate,
 }: {
   item: RailItem;
   active: boolean;
   collapsed: boolean;
+  nested?: boolean;
   /** 普通点击（不含新标签打开用的修饰键）之后要做的事 */
   onNavigate: () => void;
 }) {
-  const className = active ? 'research-rail-item is-active' : 'research-rail-item';
+  const className = [
+    'research-rail-item',
+    nested ? 'is-nested' : '',
+    active ? 'is-active' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
   const link = (
     <Link
       href={item.href}
@@ -117,6 +136,8 @@ function ResearchRail({
   closeRef: RefObject<HTMLButtonElement>;
 }) {
   const current = resolveResearchMenuKey(pathname);
+  const [equityOpen, setEquityOpen] = useState(true);
+  const showEquityItems = iconOnly || equityOpen;
 
   return (
     <aside
@@ -143,7 +164,39 @@ function ResearchRail({
         </Link>
       </Tooltip>
       <nav aria-label="投研工具">
-        {RAIL_ITEMS.map((item) => (
+        <div className="research-rail-group">
+          {!iconOnly ? (
+            <button
+              type="button"
+              className="research-rail-group-btn"
+              aria-expanded={equityOpen}
+              onClick={() => setEquityOpen((open) => !open)}
+            >
+              <span className="research-rail-group-label">股票基金</span>
+              <span
+                className={`research-rail-group-arrow${equityOpen ? ' is-open' : ''}`}
+                aria-hidden="true"
+              >
+                <ChevronDownIcon />
+              </span>
+            </button>
+          ) : null}
+          {showEquityItems ? (
+            <div className="research-rail-group-items">
+              {EQUITY_RAIL_ITEMS.map((item) => (
+                <RailLink
+                  key={item.href}
+                  item={item}
+                  active={item.href === current}
+                  collapsed={iconOnly}
+                  nested={!iconOnly}
+                  onNavigate={onNavigate}
+                />
+              ))}
+            </div>
+          ) : null}
+        </div>
+        {STANDALONE_RAIL_ITEMS.map((item) => (
           <RailLink
             key={item.href}
             item={item}
