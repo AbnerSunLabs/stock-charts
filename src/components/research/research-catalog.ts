@@ -39,15 +39,6 @@ export const RESEARCH_TOOLS: readonly ResearchTool[] = [
     alt: '指数走势与买入、卖出点位',
   },
   {
-    href: '/view/glossary',
-    label: '术语扫盲',
-    category: '认指标',
-    description: '把容易引发情绪误判的专业词拆成直觉与实盘用法。',
-    detail: '环比二阶导 · 四象限打分',
-    chart: 'glossary',
-    alt: '投研术语图解与曲率分叉示意',
-  },
-  {
     href: '/view/real-estate',
     label: '西安楼市',
     category: '看楼市',
@@ -55,6 +46,15 @@ export const RESEARCH_TOOLS: readonly ResearchTool[] = [
     detail: '16 城对比 · 网签土拍 · 小区成交',
     chart: 'real-estate',
     alt: '西安二手住宅价格、网签量、土拍与小区成交统计',
+  },
+  {
+    href: '/view/glossary',
+    label: '术语扫盲',
+    category: '认指标',
+    description: '把容易引发情绪误判的专业词拆成直觉与实盘用法。',
+    detail: '环比二阶导 · 四象限打分',
+    chart: 'glossary',
+    alt: '投研术语图解与曲率分叉示意',
   },
 ];
 

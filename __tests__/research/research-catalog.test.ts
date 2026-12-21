@@ -9,8 +9,8 @@ describe('RESEARCH_TOOLS 菜单文案', () => {
       '资产配置',
       '网格策略',
       '点位跟踪',
-      '术语扫盲',
       '西安楼市',
+      '术语扫盲',
     ]);
     for (const tool of RESEARCH_TOOLS) {
       expect(Array.from(tool.label)).toHaveLength(4);

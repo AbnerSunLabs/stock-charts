@@ -448,8 +448,8 @@ describe('投研外壳的侧栏', () => {
       '/view/sunburst',
       '/view/grid',
       '/view/index-levels',
-      '/view/glossary',
       '/view/real-estate',
+      '/view/glossary',
     ]);
     links().forEach((link) => expect(link.getAttribute('aria-label')).not.toBeNull());
     expect(container.querySelector('a[aria-label="点位跟踪"]')?.getAttribute('aria-current')).toBe('page');
