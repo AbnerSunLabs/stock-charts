@@ -5,11 +5,11 @@ export interface ResearchTool {
   category: string;
   description: string;
   detail: string;
-  chart: 'sunburst' | 'grid' | 'levels' | 'glossary';
+  chart: 'sunburst' | 'grid' | 'levels' | 'glossary' | 'real-estate';
   alt: string;
 }
 
-/** 现有四项投研工具，顺序即侧栏顺序。 */
+/** 现有五项投研工具，顺序即侧栏顺序。 */
 export const RESEARCH_TOOLS: readonly ResearchTool[] = [
   {
     href: '/view/sunburst',
@@ -46,6 +46,15 @@ export const RESEARCH_TOOLS: readonly ResearchTool[] = [
     detail: '环比二阶导 · 四象限打分',
     chart: 'glossary',
     alt: '投研术语图解与曲率分叉示意',
+  },
+  {
+    href: '/view/real-estate',
+    label: '西安楼市',
+    category: '看楼市',
+    description: '从全国 70 城、西安网签与土拍到小区真实成交，一层层看清市场冷暖。',
+    detail: '16 城对比 · 网签土拍 · 小区成交',
+    chart: 'real-estate',
+    alt: '西安二手住宅价格、网签量、土拍与小区成交统计',
   },
 ];
 

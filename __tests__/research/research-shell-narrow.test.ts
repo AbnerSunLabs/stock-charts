@@ -441,7 +441,7 @@ describe('投研外壳的侧栏', () => {
     expect(document.activeElement).toBe(link);
   });
 
-  it('窄屏收起后菜单只剩图标，但四个入口都还在、各自带着给读屏用的名称', async () => {
+  it('窄屏收起后菜单只剩图标，但五个入口都还在、各自带着给读屏用的名称', async () => {
     await mount(true);
 
     expect(links().map((link) => link.getAttribute('href'))).toEqual([
@@ -449,6 +449,7 @@ describe('投研外壳的侧栏', () => {
       '/view/grid',
       '/view/index-levels',
       '/view/glossary',
+      '/view/real-estate',
     ]);
     links().forEach((link) => expect(link.getAttribute('aria-label')).not.toBeNull());
     expect(container.querySelector('a[aria-label="点位跟踪"]')?.getAttribute('aria-current')).toBe('page');

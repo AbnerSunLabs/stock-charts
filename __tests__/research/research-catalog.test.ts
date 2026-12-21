@@ -10,6 +10,7 @@ describe('RESEARCH_TOOLS 菜单文案', () => {
       '网格策略',
       '点位跟踪',
       '术语扫盲',
+      '西安楼市',
     ]);
     for (const tool of RESEARCH_TOOLS) {
       expect(Array.from(tool.label)).toHaveLength(4);
@@ -23,6 +24,7 @@ describe('resolveResearchMenuKey', () => {
     expect(resolveResearchMenuKey('/view/grid')).toBe('/view/grid');
     expect(resolveResearchMenuKey('/view/index-levels')).toBe('/view/index-levels');
     expect(resolveResearchMenuKey('/view/glossary')).toBe('/view/glossary');
+    expect(resolveResearchMenuKey('/view/real-estate')).toBe('/view/real-estate');
   });
 
   it('工具子路径仍高亮该工具', () => {

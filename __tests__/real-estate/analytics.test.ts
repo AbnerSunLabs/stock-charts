@@ -1,0 +1,85 @@
+import {
+  build16CityRanking,
+  buildCommunityScatter,
+  buildLandBuckets,
+  buildXianVs70Series,
+  buildZjjVolumeBuckets,
+  sliceByTimeSpan,
+} from '@/lib/real-estate/analytics';
+import type {
+  CommunityDealRow,
+  LprMonthlyRow,
+  Nbs70CityRow,
+  XianLandDealRow,
+  XianZjjMonthlyRow,
+} from '@/lib/real-estate/types';
+
+describe('real-estate analytics pure functions', () => {
+  it('buildXianVs70Series computes simple average and diff correctly', () => {
+    const rows: Nbs70CityRow[] = [
+      { ym: '2026-11', city: '西安', all_mom: 99.6, all_yoy: 96.3, mid_mom: 99.5, mid_yoy: 96.1, base_year: 2025, published_date: '2026-12-15', source_url: 'https://example.com' },
+      { ym: '2026-11', city: '北京', all_mom: 99.8, all_yoy: 98.3, mid_mom: 99.7, mid_yoy: 98.0, base_year: 2025, published_date: '2026-12-15', source_url: 'https://example.com' },
+    ];
+    const series = buildXianVs70Series(rows, 'all');
+    expect(series).toHaveLength(1);
+    expect(series[0].xianYoy).toBe(-3.7);
+    expect(series[0].avg70Yoy).toBe(-2.7);
+    expect(series[0].diff).toBe(-1);
+  });
+
+  it('build16CityRanking handles ties and counts up/flat/down', () => {
+    const rows: Nbs70CityRow[] = [
+      { ym: '2026-11', city: '上海', all_mom: 100.1, all_yoy: 100.5, mid_mom: 100.1, mid_yoy: 100.5, base_year: 2025, published_date: null, source_url: '' },
+      { ym: '2026-11', city: '北京', all_mom: 100.0, all_yoy: 100.0, mid_mom: 100.0, mid_yoy: 100.0, base_year: 2025, published_date: null, source_url: '' },
+      { ym: '2026-11', city: '西安', all_mom: 99.6, all_yoy: 96.3, mid_mom: 99.5, mid_yoy: 96.1, base_year: 2025, published_date: null, source_url: '' },
+      { ym: '2026-11', city: '成都', all_mom: 99.6, all_yoy: 96.3, mid_mom: 99.5, mid_yoy: 96.0, base_year: 2025, published_date: null, source_url: '' },
+    ];
+    const summary = build16CityRanking(rows, '2026-11', 'all');
+    expect(summary.upCount).toBe(1);
+    expect(summary.flatCount).toBe(1);
+    expect(summary.downCount).toBe(2);
+    expect(summary.xianRank).toBe(3);
+    expect(summary.items.find((i) => i.city === '成都')?.rank).toBe(3);
+  });
+
+  it('buildZjjVolumeBuckets uses only residential area for avgSqm and merges Jan-Feb in cny mode', () => {
+    const zjj: XianZjjMonthlyRow[] = [
+      { ym: '2026-01', total_area_wan_sqm: 98.6, res_units: 8643, res_area_wan_sqm: 90.09, published_date: '2026-02-04', source_url: '' },
+      { ym: '2026-02', total_area_wan_sqm: 54.59, res_units: 4859, res_area_wan_sqm: 50.63, published_date: '2026-03-06', source_url: '' },
+    ];
+    const lpr: LprMonthlyRow[] = [
+      { ym: '2026-01', published_date: '2026-01-20', lpr_1y: 3.0, lpr_5y: 3.5, source_url: '' },
+      { ym: '2026-02', published_date: '2026-02-20', lpr_1y: 3.0, lpr_5y: 3.5, source_url: '' },
+    ];
+    const monthly = buildZjjVolumeBuckets(zjj, lpr, 'monthly', 'all');
+    expect(monthly).toHaveLength(2);
+    expect(monthly[0].avgSqm).toBeCloseTo(104.23, 2);
+
+    const merged = buildZjjVolumeBuckets(zjj, lpr, 'cny', 'all');
+    expect(merged).toHaveLength(1);
+    expect(merged[0].label).toBe('2026-01~02');
+    expect(merged[0].sumUnits).toBe(13502);
+  });
+
+  it('buildLandBuckets excludes null floor_price_yuan from weighted average', () => {
+    const deals: XianLandDealRow[] = [
+      { deal_date: '2026-05-29', ym: '2026-05', parcel_code: 'GX3-18-4', district: '高新区', location: '', land_use: '住宅', area_mu: 80.94, max_gfa_sqm: 134900, deal_price_wan: 172150, floor_price_yuan: 12761, buyer: '中海', source_url: '' },
+      { deal_date: '2026-05-10', ym: '2026-05', parcel_code: 'LH10-2-36', district: '莲湖区', location: '', land_use: '住宅', area_mu: 42.38, max_gfa_sqm: null, deal_price_wan: 29630, floor_price_yuan: null, buyer: '某司', source_url: '' },
+    ];
+    const res = buildLandBuckets(deals, '', 'quarter');
+    expect(res.buckets).toHaveLength(1);
+    expect(res.buckets[0].count).toBe(2);
+    expect(res.overallFloorPrice).toBe(12761);
+  });
+
+  it('buildCommunityScatter filters by sizeRange and estate', () => {
+    const deals: CommunityDealRow[] = [
+      { id: 1, deal_date: '2026-10-25', ym: '2026-10', community_name: '天谷时代', area_sqm: 133, total_price_wan: 233, unit_price_yuan: 17500, unit_price_approx: true, layout: '3室2厅', source: '西安房小团' },
+      { id: 2, deal_date: '2026-10-20', ym: '2026-10', community_name: '天谷时代', area_sqm: 118, total_price_wan: 201, unit_price_yuan: 17100, unit_price_approx: true, layout: '3室2厅', source: '西安房小团' },
+    ];
+    const exact = buildCommunityScatter(deals, 'exact', '天谷时代', '');
+    expect(exact.rows).toHaveLength(1);
+    expect(exact.rows[0].area_sqm).toBe(133);
+    expect(sliceByTimeSpan([{ ym: '2024-01' }, { ym: '2025-01' }, { ym: '2026-01' }], 'all')).toHaveLength(3);
+  });
+});

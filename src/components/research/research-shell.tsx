@@ -4,6 +4,7 @@ import {
   BookOpenIcon,
   ChartLineIcon,
   ChartPieIcon,
+  HomeIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
   TableIcon,
@@ -41,6 +42,7 @@ const TOOL_ICONS: Record<string, ReactNode> = {
   '/view/grid': <TableIcon />,
   '/view/index-levels': <ChartLineIcon />,
   '/view/glossary': <BookOpenIcon />,
+  '/view/real-estate': <HomeIcon />,
 };
 
 interface RailItem {

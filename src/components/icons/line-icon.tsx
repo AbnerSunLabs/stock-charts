@@ -145,3 +145,9 @@ const TableMarkup = `<path d="M3 10.2C3 7.228 3 5.343 4.172 4.172C5.343 3 7.228 
 export function TableIcon(props: LineIconProps) {
   return <LineIcon markup={TableMarkup} {...props} />;
 }
+
+const HomeMarkup = `<path d="M3 10.5L12 3L21 10.5V19.5A1.5 1.5 0 0 1 19.5 21H4.5A1.5 1.5 0 0 1 3 19.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 21V13.5H15V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+export function HomeIcon(props: LineIconProps) {
+  return <LineIcon markup={HomeMarkup} {...props} />;
+}
