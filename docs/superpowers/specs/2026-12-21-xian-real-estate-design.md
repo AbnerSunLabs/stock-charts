@@ -91,4 +91,4 @@
   - `dispatch-xian-real-estate-1000`
   - `dispatch-xian-real-estate-1100`
 - 调用 `private.dispatch_xian_real_estate()` → 触发 `.github/workflows/sync-xian-real-estate.yml`（不挂 A 股交易日闸门）。
-- 判停逻辑：若当周已存在成功的 `sync_runs`（`job_name = 'sync_xian_real_estate'` 且在最近 24 小时内），周日 `11:00` 档自动跳过。
+- 判停逻辑：若当天（按上海日期 `meta->>'session_date'`）已存在成功的 `sync_runs`（`job_name = 'sync_xian_real_estate'`），周日 `11:00` 档自动跳过。

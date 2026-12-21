@@ -84,6 +84,20 @@ export interface CommunityScatterPoint extends CommunityDealRow {
   x: number;
 }
 
+/** 校验外部链接仅允许 http/https 协议，防止 javascript:/data: XSS。 */
+export function toSafeExternalUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.href;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /** 按时间跨度截取按 ym 升序排列的记录列表。 */
 export function sliceByTimeSpan<T extends { ym: string }>(
   rows: readonly T[],
@@ -119,7 +133,10 @@ export function buildXianVs70Series(
       validYoy.length > 0
         ? Number((validYoy.reduce((s, v) => s + v, 0) / validYoy.length - 100).toFixed(2))
         : null;
-    const xianYoy = xian?.all_yoy != null ? Number((xian.all_yoy - 100).toFixed(2)) : null;
+    const xianYoy =
+      xian?.all_yoy != null && Number.isFinite(xian.all_yoy)
+        ? Number((xian.all_yoy - 100).toFixed(2))
+        : null;
     const diff =
       xianYoy !== null && avg70 !== null ? Number((xianYoy - avg70).toFixed(2)) : null;
     allPoints.push({
@@ -127,7 +144,10 @@ export function buildXianVs70Series(
       xianYoy,
       avg70Yoy: avg70,
       diff,
-      xianMom: xian?.all_mom != null ? Number((xian.all_mom - 100).toFixed(2)) : null,
+      xianMom:
+        xian?.all_mom != null && Number.isFinite(xian.all_mom)
+          ? Number((xian.all_mom - 100).toFixed(2))
+          : null,
       baseYear: xian?.base_year ?? list[0]?.base_year ?? 2020,
       sourceUrl: xian?.source_url ?? list[0]?.source_url ?? '',
     });
@@ -148,11 +168,11 @@ export function build16CityRanking(
   for (const r of monthRows) {
     const yoyIdx = scope === 'mid' ? r.mid_yoy : r.all_yoy;
     const momIdx = scope === 'mid' ? r.mid_mom : r.all_mom;
-    if (yoyIdx === null) continue;
+    if (yoyIdx === null || !Number.isFinite(yoyIdx)) continue;
     rawItems.push({
       city: r.city,
       yoy: Number((yoyIdx - 100).toFixed(2)),
-      mom: momIdx !== null ? Number((momIdx - 100).toFixed(2)) : null,
+      mom: momIdx !== null && Number.isFinite(momIdx) ? Number((momIdx - 100).toFixed(2)) : null,
     });
   }
   rawItems.sort((a, b) => b.yoy - a.yoy || a.city.localeCompare(b.city, 'zh-CN'));
@@ -191,7 +211,7 @@ export function build16CityTrendSeries(
   for (const r of rows) {
     if (!FOCUS_16_CITIES.includes(r.city)) continue;
     const yoyIdx = scope === 'mid' ? r.mid_yoy : r.all_yoy;
-    if (yoyIdx === null) continue;
+    if (yoyIdx === null || !Number.isFinite(yoyIdx)) continue;
     let entry = byYm.get(r.ym);
     if (!entry) {
       entry = { ym: r.ym };
@@ -218,12 +238,22 @@ export function buildZjjVolumeBuckets(
   const sorted = [...zjjRows].sort((a, b) => a.ym.localeCompare(b.ym));
   const byYm = new Map(sorted.map((r) => [r.ym, r]));
 
-  const roll3Sum = (ym: string): number | null => {
-    const idx = sorted.findIndex((r) => r.ym === ym);
-    if (idx < 2) return null;
-    return sorted[idx].res_units + sorted[idx - 1].res_units + sorted[idx - 2].res_units;
+  const shiftYm = (ym: string, deltaMonths: number): string => {
+    const total = Number(ym.slice(0, 4)) * 12 + (Number(ym.slice(5, 7)) - 1) + deltaMonths;
+    const y = Math.floor(total / 12);
+    const m = (total % 12) + 1;
+    return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}`;
   };
-  const prevYearYm = (ym: string): string => `${Number(ym.slice(0, 4)) - 1}${ym.slice(4)}`;
+
+  // 严格按连续 3 个自然月求和，任一月份缺失返回 null（不跨缺月拼接）
+  const roll3Sum = (ym: string): number | null => {
+    const m0 = byYm.get(ym);
+    const m1 = byYm.get(shiftYm(ym, -1));
+    const m2 = byYm.get(shiftYm(ym, -2));
+    if (!m0 || !m1 || !m2) return null;
+    return m0.res_units + m1.res_units + m2.res_units;
+  };
+  const prevYearYm = (ym: string): string => shiftYm(ym, -12);
 
   const roll3YoyOf = (ym: string): number | null => {
     const cur = roll3Sum(ym);

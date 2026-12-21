@@ -46,9 +46,16 @@ export function RealEstateTooltipCard({
   );
 }
 
-/** 将同比/环比涨跌幅格式化为带正负号的百分比。 */
+/** 将同比/环比涨跌幅格式化为带正负号的百分比（消除 -0.0%）。 */
 export function formatSignedPct(val: number | null | undefined): string {
   if (val == null || !Number.isFinite(val)) return '—';
-  const sign = val > 0 ? '+' : '';
-  return `${sign}${val.toFixed(1)}%`;
+  const normalized = Math.abs(val) < 0.05 ? 0 : val;
+  const sign = normalized > 0 ? '+' : '';
+  return `${sign}${normalized.toFixed(1)}%`;
+}
+
+/** 按数值正负返回涨跌色语义（0 或 null 返回空字符串，不误标下跌色）。 */
+export function signedTone(val: number | null | undefined): 'rise' | 'fall' | '' {
+  if (val == null || !Number.isFinite(val) || Math.abs(val) < 0.05) return '';
+  return val > 0 ? 'rise' : 'fall';
 }

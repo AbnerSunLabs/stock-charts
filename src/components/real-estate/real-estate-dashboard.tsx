@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Result, Spin } from 'antd';
 import type { User } from '@supabase/supabase-js';
 
@@ -45,32 +45,61 @@ export function RealEstateDashboard() {
   const [dataset, setDataset] = useState<RealEstateDataset | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const authEpochRef = useRef(0);
+  const dataEpochRef = useRef(0);
+  const activeUserId = user?.id ?? null;
 
   useEffect(() => {
     let cancelled = false;
+    const initialEpoch = ++authEpochRef.current;
     try {
       const client = createBrowserSupabaseClient();
       const { data } = client.auth.onAuthStateChange((event, session) => {
-        if (cancelled) return;
+        if (cancelled || event === 'INITIAL_SESSION') return;
+        authEpochRef.current += 1;
         if (event === 'SIGNED_OUT') {
+          dataEpochRef.current += 1;
+          setUser(null);
+          setDataset(null);
+          setErrorMsg(null);
+          setLoading(false);
+          setAuthPhase('unauthenticated');
+        } else if (
+          (event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED') &&
+          session?.user
+        ) {
+          setUser((prev) => {
+            if (prev && prev.id !== session.user.id) {
+              dataEpochRef.current += 1;
+              setDataset(null);
+              setErrorMsg(null);
+            }
+            return session.user;
+          });
+          setAuthPhase('authenticated');
+        }
+      });
+      void client.auth
+        .getUser()
+        .then(({ data: res, error }) => {
+          if (cancelled || authEpochRef.current !== initialEpoch) return;
+          if (!error && res.user) {
+            setUser(res.user);
+            setAuthPhase('authenticated');
+          } else {
+            dataEpochRef.current += 1;
+            setUser(null);
+            setDataset(null);
+            setAuthPhase('unauthenticated');
+          }
+        })
+        .catch(() => {
+          if (cancelled || authEpochRef.current !== initialEpoch) return;
+          dataEpochRef.current += 1;
           setUser(null);
           setDataset(null);
           setAuthPhase('unauthenticated');
-        } else if (session?.user) {
-          setUser(session.user);
-          setAuthPhase('authenticated');
-        }
-      });
-      void client.auth.getUser().then(({ data: res, error }) => {
-        if (cancelled) return;
-        if (!error && res.user) {
-          setUser(res.user);
-          setAuthPhase('authenticated');
-        } else {
-          setUser(null);
-          setAuthPhase('unauthenticated');
-        }
-      });
+        });
       return () => {
         cancelled = true;
         data.subscription.unsubscribe();
@@ -84,24 +113,29 @@ export function RealEstateDashboard() {
   }, []);
 
   const loadData = useCallback(async () => {
+    const reqEpoch = ++dataEpochRef.current;
     setLoading(true);
     setErrorMsg(null);
     try {
       const client = createBrowserSupabaseClient();
       const res = await fetchRealEstateDataset(client);
+      if (dataEpochRef.current !== reqEpoch) return;
       setDataset(res);
     } catch (err) {
+      if (dataEpochRef.current !== reqEpoch) return;
       setErrorMsg(err instanceof Error ? err.message : '数据加载失败，请稍后重试。');
     } finally {
-      setLoading(false);
+      if (dataEpochRef.current === reqEpoch) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    if (authPhase === 'authenticated' && user) {
+    if (authPhase === 'authenticated' && activeUserId) {
       void loadData();
     }
-  }, [authPhase, user, loadData]);
+  }, [authPhase, activeUserId, loadData]);
 
   if (authPhase === 'checking') {
     return (
@@ -131,6 +165,8 @@ export function RealEstateDashboard() {
             open={loginOpen}
             onClose={() => setLoginOpen(false)}
             redirectTo="/view/real-estate"
+            title="登录以查看西安楼市"
+            description="请使用 GitHub 账号登录后查看西安楼市行情与小区成交记录。"
           />
         </section>
       </div>

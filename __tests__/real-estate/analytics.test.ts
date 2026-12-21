@@ -5,6 +5,7 @@ import {
   buildXianVs70Series,
   buildZjjVolumeBuckets,
   sliceByTimeSpan,
+  toSafeExternalUrl,
 } from '@/lib/real-estate/analytics';
 import type {
   CommunityDealRow,
@@ -81,5 +82,11 @@ describe('real-estate analytics pure functions', () => {
     expect(exact.rows).toHaveLength(1);
     expect(exact.rows[0].area_sqm).toBe(133);
     expect(sliceByTimeSpan([{ ym: '2024-01' }, { ym: '2025-01' }, { ym: '2026-01' }], 'all')).toHaveLength(3);
+  });
+
+  it('toSafeExternalUrl allows only http/https protocols', () => {
+    expect(toSafeExternalUrl('https://www.stats.gov.cn/a.html')).toBe('https://www.stats.gov.cn/a.html');
+    expect(toSafeExternalUrl('javascript:alert(1)')).toBeNull();
+    expect(toSafeExternalUrl('data:text/html,<h1>x</h1>')).toBeNull();
   });
 });

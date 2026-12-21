@@ -17,10 +17,11 @@ import {
   build16CityRanking,
   build16CityTrendSeries,
   buildXianVs70Series,
+  toSafeExternalUrl,
 } from '@/lib/real-estate/analytics';
 import type { Nbs70CityRow, NbsScopeOption, TimeSpanOption } from '@/lib/real-estate/types';
 
-import { RealEstateTooltipCard, formatSignedPct } from './tooltip-card';
+import { RealEstateTooltipCard, formatSignedPct, signedTone } from './tooltip-card';
 
 const SPAN_OPTIONS: Array<{ value: TimeSpanOption; label: string }> = [
   { value: '1y', label: '1 年' },
@@ -97,7 +98,7 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
               <span className="re-meta">{latestVs70.ym} 西安二手同比</span>
               <span
                 className={`re-kpi-val ${
-                  (latestVs70.xianYoy ?? 0) > 0 ? 're-rise' : 're-fall'
+                  signedTone(latestVs70.xianYoy) ? `re-${signedTone(latestVs70.xianYoy)}` : ''
                 }`}
               >
                 {formatSignedPct(latestVs70.xianYoy)}
@@ -108,7 +109,7 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
               <span className="re-meta">{latestVs70.ym} 70 城简单平均同比</span>
               <span
                 className={`re-kpi-val ${
-                  (latestVs70.avg70Yoy ?? 0) > 0 ? 're-rise' : 're-fall'
+                  signedTone(latestVs70.avg70Yoy) ? `re-${signedTone(latestVs70.avg70Yoy)}` : ''
                 }`}
               >
                 {formatSignedPct(latestVs70.avg70Yoy)}
@@ -158,17 +159,17 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
                           label: '西安二手同比',
                           value: formatSignedPct(row.xianYoy),
                           color: '#3b73f0',
-                          tone: (row.xianYoy ?? 0) > 0 ? 'rise' : 'fall',
+                          tone: signedTone(row.xianYoy),
                         },
                         {
                           label: '70 城均值同比',
                           value: formatSignedPct(row.avg70Yoy),
-                          tone: (row.avg70Yoy ?? 0) > 0 ? 'rise' : 'fall',
+                          tone: signedTone(row.avg70Yoy),
                         },
                         {
                           label: '西安相对均值',
                           value: formatSignedPct(row.diff),
-                          tone: (row.diff ?? 0) > 0 ? 'rise' : 'fall',
+                          tone: signedTone(row.diff),
                         },
                       ]}
                       note={`基期 ${row.baseYear} 年 · 统计局市辖区口径`}
@@ -309,13 +310,13 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
                           label: '西安',
                           value: formatSignedPct(xaVal),
                           color: '#3b73f0',
-                          tone: (xaVal ?? 0) > 0 ? 'rise' : 'fall',
+                          tone: signedTone(xaVal),
                         },
                         {
                           label: peerCity,
                           value: formatSignedPct(peerVal),
                           color: '#d96b27',
-                          tone: (peerVal ?? 0) > 0 ? 'rise' : 'fall',
+                          tone: signedTone(peerVal),
                         },
                       ]}
                       note={scope === 'mid' ? '90–144㎡ 分类同比' : '二手住宅全部面积同比'}
@@ -365,9 +366,9 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
                 {ranking.downCount}
               </span>
             </div>
-            {ranking.sourceUrl ? (
+            {toSafeExternalUrl(ranking.sourceUrl) ? (
               <a
-                href={ranking.sourceUrl}
+                href={toSafeExternalUrl(ranking.sourceUrl) ?? undefined}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="re-source-link"

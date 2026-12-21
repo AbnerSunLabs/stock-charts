@@ -12,7 +12,11 @@ import {
   YAxis,
 } from 'recharts';
 
-import { LAND_DISTRICT_ORDER, buildLandBuckets } from '@/lib/real-estate/analytics';
+import {
+  LAND_DISTRICT_ORDER,
+  buildLandBuckets,
+  toSafeExternalUrl,
+} from '@/lib/real-estate/analytics';
 import type { LandPeriodOption, XianLandDealRow } from '@/lib/real-estate/types';
 
 import { RealEstateTooltipCard } from './tooltip-card';
@@ -202,14 +206,18 @@ export function LandSection({ landDeals }: LandSectionProps) {
                       {x.district}
                     </td>
                     <td>
-                      <a
-                        href={x.source_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="re-source-link"
-                      >
-                        {x.parcel_code}
-                      </a>
+                      {toSafeExternalUrl(x.source_url) ? (
+                        <a
+                          href={toSafeExternalUrl(x.source_url) ?? undefined}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="re-source-link"
+                        >
+                          {x.parcel_code}
+                        </a>
+                      ) : (
+                        x.parcel_code
+                      )}
                     </td>
                     <td>{x.area_mu.toFixed(2)} 亩</td>
                     <td>
