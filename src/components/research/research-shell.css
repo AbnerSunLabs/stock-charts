@@ -329,7 +329,8 @@
 }
 
 .research-content:has(.index-levels),
-.research-content:has(.sunburst-page) {
+.research-content:has(.sunburst-page),
+.research-content:has(.re-shell) {
   padding-top: 16px;
 }
 
