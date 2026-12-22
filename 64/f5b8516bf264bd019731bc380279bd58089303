@@ -1,0 +1,27 @@
+docs/superpowers/specs/2026-12-21-xian-real-estate-design.md
+  s_b7a8c0ab105404::t_42843689a4991f 78
+__tests__/real-estate/analytics.test.ts
+  s_b7a8c0ab105404::t_d1343d3e370a21 1-2,19,79,82,84-93
+src/components/real-estate/community-section.tsx
+  s_b7a8c0ab105404::t_0bf7163b832bcc 260,303
+src/lib/real-estate/analytics.ts
+  s_b7a8c0ab105404::t_a2d0a03ec02b8a 22
+src/lib/supabase/real-estate-repository.ts
+  s_b7a8c0ab105404::t_c63fa0e63c5de8 114-119
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "64f5b8516bf264bd019731bc380279bd58089303",
+  "prompts": {},
+  "sessions": {
+    "s_b7a8c0ab105404": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cc2-147d-7633-ac06-1b6b6d947cbb",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
