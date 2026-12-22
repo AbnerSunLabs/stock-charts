@@ -1,9 +1,67 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
+import { runGridCalculation } from '@/lib/grid/grid-run-calculation';
+import { validateGridParams } from '@/lib/grid/grid-validate-params';
+import { DEFAULT_GRID_PARAMS } from '@/types/grid';
+
 /** 等待网格页静态 SSR 与客户端水合就绪后再交互，避免点击落在未绑定事件的静态按钮上 */
 async function openGridPage(page: Page, path = '/view/grid') {
   await page.goto(path, { waitUntil: 'networkidle' });
+}
+
+for (const scenario of [
+  { width: 1440, colorScheme: 'light' },
+  { width: 390, colorScheme: 'dark' },
+] as const) {
+  test(`组合看板的 ETF 名称打开对应指数（${scenario.width}px / ${scenario.colorScheme}）`, async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width: scenario.width, height: 900 });
+    await page.emulateMedia({ colorScheme: scenario.colorScheme });
+    await setupJournalEditFixtures(page, context);
+    const options = { dynamicGridEnabled: false, dynamicGridMode: 'stable' } as const;
+    const config = { params: DEFAULT_GRID_PARAMS, ...options };
+    const resultSnapshot = runGridCalculation(
+      config.params,
+      options,
+      validateGridParams(config.params)
+    );
+    await page.route('**/rest/v1/grid_strategies*', route =>
+      route.fulfill({
+        json: [
+          { ...buildMockJournalStrategy('media'), name: '传媒ETF', symbol: '512980.SH' },
+          buildMockJournalStrategy('consumption'),
+          { ...buildMockJournalStrategy('invalid'), name: '代码多一位', symbol: '5129801' },
+        ].map(row => ({ ...row, config, result_snapshot: resultSnapshot })),
+      })
+    );
+    await page.route('**/rest/v1/etf_pool*', route =>
+      route.fulfill({
+        json: [
+          { etf_code: '512980', tracking_index_code: '399971.SZ' },
+          { etf_code: '513970', tracking_index_code: 'HSCGSI.HI' },
+        ],
+      })
+    );
+
+    const etfPoolResponse = page.waitForResponse('**/rest/v1/etf_pool*');
+    await page.goto('/view/grid?tab=board');
+    const response = await etfPoolResponse;
+    expect(response.ok()).toBe(true);
+    expect(new URL(response.url()).searchParams.get('etf_code')).toBe('in.(512980,513970)');
+    const link = page.getByRole('link', { name: '传媒ETF', exact: true });
+    await expect(link).toHaveAttribute('href', '/view/index-levels?index=399971.SZ');
+    await expect(page.locator('.grid-portfolio-card__title-text').filter({ hasText: '恒生消费ETF' })).toBeVisible();
+    await expect(page.getByRole('link', { name: '恒生消费ETF' })).toHaveCount(0);
+    await expect(page.locator('.grid-portfolio-card__title-text').filter({ hasText: '代码多一位' })).toBeVisible();
+    await expect(page.getByRole('link', { name: '代码多一位' })).toHaveCount(0);
+
+    await link.click();
+    await expect(page).toHaveURL(/\/view\/index-levels\?index=399971\.SZ$/);
+    await expect(page.locator('.index-select').filter({ hasText: '中证传媒' })).toBeVisible();
+  });
 }
 
 test.describe('网格策略', () => {

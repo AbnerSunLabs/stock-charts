@@ -28,3 +28,23 @@ export async function fetchTrackingEtfs(
     return [{ code, name, indexCode: tracked }];
   });
 }
+
+/** 批量读取看板标的对应的跟踪指数。 */
+export async function fetchEtfTrackingIndexes(
+  client: SupabaseClient,
+  codes: string[]
+): Promise<Map<string, string>> {
+  const indexes = new Map<string, string>();
+  if (codes.length === 0) return indexes;
+  const { data, error } = await client
+    .from('etf_pool')
+    .select('etf_code, tracking_index_code')
+    .in('etf_code', codes);
+  if (error || !data) return indexes;
+  for (const row of data) {
+    if (row.etf_code && row.tracking_index_code) {
+      indexes.set(row.etf_code, row.tracking_index_code);
+    }
+  }
+  return indexes;
+}

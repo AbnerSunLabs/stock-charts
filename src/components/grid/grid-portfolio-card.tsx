@@ -2,6 +2,7 @@
 
 import { PencilIcon } from '@/components/icons/line-icon';
 import { Button, Card, Space, Tag } from 'antd';
+import Link from 'next/link';
 import { useRef, useState } from 'react';
 
 import { DsTooltip } from '@/components/shared/help-tooltip';
@@ -72,12 +73,15 @@ export function toPortfolioCardView(
  */
 export function GridPortfolioCard({
   view,
+  indexCode,
   opening,
   onOpenCalculator,
   onOpenJournal,
   onEdit,
 }: {
   view: PortfolioCardView;
+  /** 标的对应的点位跟踪指数代码。 */
+  indexCode?: string;
   /** 正在打开进计算器时按钮转 loading，避免等待期无反馈或重复点击 */
   opening?: boolean;
   onOpenCalculator: (strategyId: string) => void;
@@ -91,7 +95,15 @@ export function GridPortfolioCard({
       title={
         <span className="grid-portfolio-card__title">
           <span className="grid-portfolio-card__title-text">
-            {s.name}
+            {indexCode ? (
+              <Link
+                href={{ pathname: '/view/index-levels', query: { index: indexCode } }}
+                prefetch={false}
+                className="text-[var(--primary)] underline underline-offset-2"
+              >
+                {s.name}
+              </Link>
+            ) : s.name}
             {s.symbol ? (
               <span className="ml-2 font-mono text-sm font-normal text-[var(--muted-foreground)]">
                 {s.symbol}

@@ -2,6 +2,7 @@
 
 import { GridPortfolioCard, toPortfolioCardView } from '@/components/grid/grid-portfolio-card';
 import { ResourceLoadNotice } from '@/components/shared/resource-load-notice';
+import { useGridEtfIndexes } from '@/hooks/use-grid-etf-indexes';
 import { useGridLatestCloses } from '@/hooks/use-grid-latest-close';
 import { formatGridAmount, formatSignedGridAmount } from '@/lib/grid/format-grid-amount';
 import { extractEtfCode } from '@/lib/market/market-primitives';
@@ -245,6 +246,7 @@ export function GridPortfolioBoard({
     () => strategies.map(s => s.symbol),
     [strategies]
   );
+  const getEtfIndex = useGridEtfIndexes(strategySymbols, active);
   const closes = useGridLatestCloses(strategySymbols, strategies, active);
   const cardsRef = useRef<HTMLDivElement>(null);
   const flipStateRef = useRef<BoardFlipState | null>(null);
@@ -418,6 +420,7 @@ export function GridPortfolioBoard({
             <GridPortfolioCard
               key={view.s.id}
               view={view}
+              indexCode={getEtfIndex(view.s.symbol)}
               opening={openingStrategyId === view.s.id}
               onOpenCalculator={onOpenCalculator}
               onOpenJournal={onOpenJournal}
