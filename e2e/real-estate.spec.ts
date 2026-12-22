@@ -94,7 +94,7 @@ test.describe('西安楼市数据看板', () => {
     await page.goto('/view/sunburst');
 
     const realEstateNav = page.getByRole('link', {
-      name: '西安楼市',
+      name: '楼市观察',
       exact: true,
     });
     await expect(realEstateNav).toBeVisible();
@@ -107,6 +107,29 @@ test.describe('西安楼市数据看板', () => {
     await expect(page.getByRole('heading', { name: '西安与 70 城同比' })).toBeVisible();
     await expect(page.getByRole('heading', { name: '西安二手住宅网签' })).toBeVisible();
     await expect(page.getByRole('heading', { name: '西安住宅用地出让' })).toBeVisible();
+
+    // 校验全国层排序：国家财政收支结构排第 1，且不再单独展示全国土地出让收入折线卡
+    const chartSections = page.locator('section.re-surface');
+    await expect(chartSections.nth(0)).toHaveAttribute('aria-label', '国家财政收支结构');
+    await expect(page.locator('section[aria-label="全国土地出让收入"]')).toHaveCount(0);
+
+    // 校验年度国家财政收支桑基图：默认 2025 年、含土地出让收入、可切换年份与视角
+    const fiscalSankey = page.getByRole('region', { name: '国家财政收支结构' });
+    await page.getByRole('link', { name: '国家财政收支结构', exact: true }).click();
+    await expect(page).toHaveURL(/#nationalFiscalSankeyHeading$/);
+    await expect(fiscalSankey.getByText('数据截至 2025-12')).toBeVisible();
+    await expect(fiscalSankey.getByText('28.23 万亿元')).toBeVisible();
+    await expect(fiscalSankey.getByText('40.29 万亿元')).toBeVisible();
+    await expect(fiscalSankey.getByText('41,518 亿元')).toBeVisible();
+    await expect(fiscalSankey.locator('.re-sankey-node')).toHaveCount(28);
+    await expect(fiscalSankey.locator('table')).toHaveCount(0);
+
+    await fiscalSankey.locator('.ant-select').first().click();
+    await page.locator('.ant-select-item-option', { hasText: '2012 年' }).click();
+    await expect(fiscalSankey.getByText('16.18 万亿元')).toBeVisible();
+    await fiscalSankey.getByRole('button', { name: '按中央与地方' }).click();
+    await expect(fiscalSankey.getByText('地方财政支出合计')).toBeVisible();
+    await expect(fiscalSankey.getByText('中央本级支出合计')).toBeVisible();
 
     // 校验卡片统一头部：数据截止日期、分享/下载按钮及可收缩看板说明
     const firstCard = page.locator('section[aria-label="西安与 70 城同比"]');
@@ -135,6 +158,12 @@ test.describe('西安楼市数据看板', () => {
     await page.goto('/view/real-estate');
     await expect(page.getByRole('heading', { name: '西安与 70 城同比' })).toBeVisible();
     await expect(page.getByTestId('community-login-overlay')).toBeVisible();
+    // 移动端点击含长备注的桑基图节点（赤字/举债及结转补口）后仍无页面横向溢出
+    const deficitBar = page
+      .locator('section[aria-label="国家财政收支结构"] .re-sankey-node')
+      .filter({ hasText: '赤字/举债及结转补口' })
+      .locator('rect');
+    await deficitBar.click({ force: true });
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth
     );

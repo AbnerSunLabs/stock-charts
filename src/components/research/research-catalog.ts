@@ -40,12 +40,12 @@ export const RESEARCH_TOOLS: readonly ResearchTool[] = [
   },
   {
     href: '/view/real-estate',
-    label: '西安楼市',
+    label: '楼市观察',
     category: '看楼市',
-    description: '从全国 70 城、西安网签与土拍到小区真实成交，一层层看清市场冷暖。',
-    detail: '16 城对比 · 网签土拍 · 小区成交',
+    description: '从全国财政收支与 70 城、西安网签与土拍到小区真实成交，一层层看清市场冷暖。',
+    detail: '财政收支 · 16 城对比 · 网签土拍',
     chart: 'real-estate',
-    alt: '西安二手住宅价格、网签量、土拍与小区成交统计',
+    alt: '全国财政收支、二手住宅价格、网签量、土拍与小区成交统计',
   },
   {
     href: '/view/glossary',
