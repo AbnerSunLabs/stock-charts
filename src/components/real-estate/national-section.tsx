@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { Select } from 'antd';
 import {
   CartesianGrid,
   Line,
@@ -21,6 +22,7 @@ import {
 } from '@/lib/real-estate/analytics';
 import type { Nbs70CityRow, NbsScopeOption, TimeSpanOption } from '@/lib/real-estate/types';
 
+import { NationalFiscalSankeyChart } from './national-fiscal-sankey-chart';
 import { RealEstateChartCard } from './real-estate-chart-card';
 import { RealEstateTooltipCard, formatSignedPct, signedTone } from './tooltip-card';
 
@@ -35,7 +37,7 @@ export interface NationalSectionProps {
   nbs70: Nbs70CityRow[];
 }
 
-/** 全国层：西安与 70 城同比 + 16 城房价走势与同比排名。 */
+/** 全国层：国家财政收支结构、西安与 70 城同比、16 城房价走势与同比排名。 */
 export function NationalSection({ nbs70 }: NationalSectionProps) {
   const [span, setSpan] = useState<TimeSpanOption>('all');
   const [scope, setScope] = useState<NbsScopeOption>('all');
@@ -63,6 +65,7 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
 
   return (
     <>
+      <NationalFiscalSankeyChart />
       <RealEstateChartCard
         anchorId="compareHeading"
         title="西安与 70 城同比"
@@ -210,30 +213,23 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
         asOfDate={activeYm || latestAsOf}
         controls={
           <>
-            <select
-              className="re-select"
+            <Select<string>
               aria-label="对比城市"
               value={peerCity}
-              onChange={(e) => setPeerCity(e.target.value)}
-            >
-              {FOCUS_16_CITIES.filter((c) => c !== '西安').map((city) => (
-                <option key={city} value={city}>
-                  对比：{city}
-                </option>
-              ))}
-            </select>
-            <select
-              className="re-select"
+              style={{ width: 124 }}
+              options={FOCUS_16_CITIES.filter((c) => c !== '西安').map((city) => ({
+                value: city,
+                label: `对比：${city}`,
+              }))}
+              onChange={(val) => setPeerCity(val)}
+            />
+            <Select<string>
               aria-label="排名月份"
               value={activeYm}
-              onChange={(e) => setSelectedYm(e.target.value)}
-            >
-              {availableMonths.map((ym) => (
-                <option key={ym} value={ym}>
-                  {ym}
-                </option>
-              ))}
-            </select>
+              style={{ width: 112 }}
+              options={availableMonths.map((ym) => ({ value: ym, label: ym }))}
+              onChange={(val) => setSelectedYm(val)}
+            />
             <div className="re-segmented" role="group" aria-label="面积口径">
               <button
                 type="button"

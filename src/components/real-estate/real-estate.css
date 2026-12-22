@@ -308,17 +308,6 @@
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
-.re-select {
-  min-height: 34px;
-  padding: 0 10px;
-  border-radius: 8px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-elevated);
-  color: var(--text-primary);
-  font-size: 13px;
-  cursor: pointer;
-}
-
 .re-kpi-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -373,6 +362,82 @@
   height: 290px;
   margin-top: 10px;
   min-width: 0;
+}
+
+.re-sankey-axis-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.re-sankey-stage {
+  position: relative;
+}
+
+.re-sankey-scroll {
+  width: 100%;
+  margin-top: 6px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.re-sankey-canvas {
+  width: 100%;
+  min-width: 920px;
+}
+
+.re-sankey-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.re-sankey-node {
+  cursor: pointer;
+  transition: opacity var(--motion-duration-micro) var(--motion-ease-out);
+}
+
+.re-sankey-link {
+  cursor: pointer;
+  transition: fill-opacity var(--motion-duration-micro) var(--motion-ease-out);
+}
+
+.re-sankey-tooltip-layer {
+  position: absolute;
+  z-index: 12;
+  pointer-events: none;
+}
+
+.re-sankey-tooltip-layer .re-tooltip {
+  max-width: min(260px, calc(100vw - 48px));
+  white-space: normal;
+  word-break: break-word;
+}
+
+.re-sankey-label {
+  font-size: 12px;
+  user-select: none;
+  paint-order: stroke;
+  stroke: var(--bg-card);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.re-sankey-label-name {
+  fill: var(--text-primary);
+  font-weight: 600;
+}
+
+.re-sankey-label-val {
+  fill: var(--text-muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 .re-rank-grid {

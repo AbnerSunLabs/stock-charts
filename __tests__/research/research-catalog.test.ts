@@ -9,7 +9,7 @@ describe('RESEARCH_TOOLS 菜单文案', () => {
       '资产配置',
       '网格策略',
       '点位跟踪',
-      '西安楼市',
+      '楼市观察',
       '术语扫盲',
     ]);
     for (const tool of RESEARCH_TOOLS) {

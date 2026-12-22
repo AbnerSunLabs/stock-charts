@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Button, Spin } from 'antd';
+import { Button, Select, Spin } from 'antd';
 import {
   CartesianGrid,
   ResponsiveContainer,
@@ -84,42 +84,38 @@ export function CommunitySection({
       controls={
         isAuthenticated ? (
           <>
-            <select
-              className="re-select"
+            <Select<CommunitySizeOption>
               aria-label="成交面积"
               value={sizeRange}
-              onChange={(e) => setSizeRange(e.target.value as CommunitySizeOption)}
-            >
-              <option value="all">全部面积</option>
-              <option value="near">125–144㎡</option>
-              <option value="exact">133–134㎡</option>
-            </select>
-            <select
-              className="re-select"
+              style={{ width: 118 }}
+              options={[
+                { value: 'all', label: '全部面积' },
+                { value: 'near', label: '125–144㎡' },
+                { value: 'exact', label: '133–134㎡' },
+              ]}
+              onChange={(val) => setSizeRange(val)}
+            />
+            <Select<string>
               aria-label="成交小区"
               value={estate}
-              onChange={(e) => setEstate(e.target.value)}
-            >
-              <option value="">全部小区</option>
-              {estates.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-            <select
-              className="re-select"
+              style={{ width: 184 }}
+              popupMatchSelectWidth={false}
+              options={[
+                { value: '', label: '全部小区' },
+                ...estates.map((name) => ({ value: name, label: name })),
+              ]}
+              onChange={(val) => setEstate(val)}
+            />
+            <Select<string>
               aria-label="成交月份"
               value={month}
-              onChange={(e) => setMonth(e.target.value)}
-            >
-              <option value="">全部月份</option>
-              {months.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
+              style={{ width: 118 }}
+              options={[
+                { value: '', label: '全部月份' },
+                ...months.map((m) => ({ value: m, label: m })),
+              ]}
+              onChange={(val) => setMonth(val)}
+            />
           </>
         ) : undefined
       }

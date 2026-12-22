@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { Select } from 'antd';
 import {
   Bar,
   CartesianGrid,
@@ -50,19 +51,16 @@ export function LandSection({ landDeals }: LandSectionProps) {
       asOfDate={latestDealDate}
       controls={
         <>
-          <select
-            className="re-select"
+          <Select<string>
             aria-label="土地出让区域"
             value={district}
-            onChange={(e) => setDistrict(e.target.value)}
-          >
-            <option value="">全市</option>
-            {districts.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </select>
+            style={{ width: 132 }}
+            options={[
+              { value: '', label: '全市' },
+              ...districts.map((d) => ({ value: d, label: d })),
+            ]}
+            onChange={(val) => setDistrict(val)}
+          />
           <div className="re-segmented" role="group" aria-label="土拍时间分组">
             <button
               type="button"

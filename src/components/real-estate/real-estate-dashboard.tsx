@@ -16,10 +16,16 @@ import {
 import { CitySection } from './city-section';
 import { CommunitySection } from './community-section';
 import { LandSection } from './land-section';
+import { FISCAL_DATA_SOURCE } from '@/lib/real-estate/national-fiscal-data';
+import {
+  NATIONAL_FISCAL_SANKEY_ANCHOR,
+  NATIONAL_FISCAL_SANKEY_TITLE,
+} from './national-fiscal-sankey-chart';
 import { NationalSection } from './national-section';
 import './real-estate.css';
 
 const SHORTCUT_ITEMS: Array<{ id: string; label: string }> = [
+  { id: NATIONAL_FISCAL_SANKEY_ANCHOR, label: NATIONAL_FISCAL_SANKEY_TITLE },
   { id: 'compareHeading', label: '西安与 70 城同比' },
   { id: 'cityTitle', label: '16 城房价走势' },
   { id: 'rankHeading', label: '16 城同比排名' },
@@ -31,6 +37,7 @@ const SHORTCUT_ITEMS: Array<{ id: string; label: string }> = [
 ];
 
 const SOURCE_LINKS: Array<{ href: string; label: string }> = [
+  { href: FISCAL_DATA_SOURCE, label: '财政部 · 财政收支统计' },
   { href: 'https://www.stats.gov.cn/sj/zxfb/index.html', label: '国家统计局 · 70 城历期数据' },
   { href: 'https://zjj.xa.gov.cn/zw/zfxxgkml/zwxx/gsgg/fcscjy/1.html', label: '西安住建局 · 房产市场交易月报' },
   { href: 'https://www.chinamoney.com.cn/chinese/bklpr/', label: '中国货币网 · LPR 报价' },
@@ -202,7 +209,7 @@ export function RealEstateDashboard() {
         <div>
           <h1 className="re-title">西安二手房行情与小区成交记录</h1>
           <p className="re-subtitle">
-            按全国 → 城市 → 板块土拍 → 小区逐层展开，官方数据每周日定时同步。
+            按全国 → 城市 → 板块土拍 → 小区逐层展开。
           </p>
         </div>
         <nav className="re-shortcuts" aria-label="本页图表快捷入口">
