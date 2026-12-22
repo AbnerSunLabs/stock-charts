@@ -1,0 +1,38 @@
+docs/architecture/architecture-map.md
+  s_305db4e5ed28a6::t_937b3d350e46b2 14
+src/components/grid/grid-portfolio-card.tsx
+  s_305db4e5ed28a6::t_937b3d350e46b2 5,76,83-84,98-106
+e2e/grid-strategy.spec.ts
+  s_305db4e5ed28a6::t_ed23bb9cb2cb23 56
+  s_305db4e5ed28a6::t_e4c25a3645afb8 13-23,30-35,38-48,50,54-55,57,60-62,64-66
+  s_305db4e5ed28a6::t_c89c49e61e2a54 36,58-59
+  s_305db4e5ed28a6::t_d9542fe5b4dcb6 63
+  s_305db4e5ed28a6::t_54ea27b35323a5 4-7,24-29,37,49,51-53
+__tests__/grid/use-grid-etf-indexes.test.ts
+  s_305db4e5ed28a6::t_e4c25a3645afb8 1-20,22-23,28-36,42-45
+  s_305db4e5ed28a6::t_c89c49e61e2a54 21,24-27,37-41
+src/components/grid/grid-portfolio-board.tsx
+  s_305db4e5ed28a6::t_c89c49e61e2a54 249,423
+  s_305db4e5ed28a6::t_937b3d350e46b2 5
+src/hooks/use-grid-etf-indexes.ts
+  s_305db4e5ed28a6::t_c89c49e61e2a54 9-13,17,47
+  s_305db4e5ed28a6::t_937b3d350e46b2 1-8,14-16,18-46,48
+src/lib/supabase/etf-pool-repository.ts
+  s_305db4e5ed28a6::t_937b3d350e46b2 31-50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "34590e7dd6b24da6cd7829bdc765b5e0fd70c7b7",
+  "prompts": {},
+  "sessions": {
+    "s_305db4e5ed28a6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cf1-8d95-7f01-883a-efc5ffc78f21",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
