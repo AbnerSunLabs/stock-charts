@@ -19,6 +19,7 @@ import {
 } from '@/lib/real-estate/analytics';
 import type { LandPeriodOption, XianLandDealRow } from '@/lib/real-estate/types';
 
+import { RealEstateChartCard } from './real-estate-chart-card';
 import { RealEstateTooltipCard } from './tooltip-card';
 
 export interface LandSectionProps {
@@ -39,19 +40,16 @@ export function LandSection({ landDeals }: LandSectionProps) {
     () => buildLandBuckets(landDeals, district, period),
     [landDeals, district, period]
   );
+  const latestDealDate = landDeals[0]?.deal_date ?? '暂无';
 
   return (
-    <section className="re-surface" aria-label="西安住宅用地出让">
-      <div className="re-head">
-        <div>
-          <h2 id="landHeading" className="re-section-title re-jump">
-            西安住宅用地出让
-          </h2>
-          <p className="re-meta" style={{ margin: '4px 0 0' }}>
-            来自西安市公共资源交易中心已成交的住宅及商住用地公示，不含流拍及纯商办、工业用地。
-          </p>
-        </div>
-        <div className="re-controls">
+    <RealEstateChartCard
+      anchorId="landHeading"
+      title="西安住宅用地出让"
+      subtitle="全市及各区已成交住宅与商住用地面积、加权平均楼面价及逐宗成交明细"
+      asOfDate={latestDealDate}
+      controls={
+        <>
           <select
             className="re-select"
             aria-label="土地出让区域"
@@ -83,8 +81,19 @@ export function LandSection({ landDeals }: LandSectionProps) {
               按月
             </button>
           </div>
-        </div>
-      </div>
+        </>
+      }
+      notes={
+        <>
+          <p>
+            数据来自西安市公共资源交易中心已成交的住宅及商住用地公示，不含流拍及纯商办、工业用地。
+          </p>
+          <p>
+            楼面价 = 成交总价 ÷ 规划最大地上建筑面积；个别建面指标异常的地块计入面积和宗数，不参与楼面价加权平均。点击宗地编号可查看官方公示原文。
+          </p>
+        </>
+      }
+    >
 
       <div className="re-legend-row">
         <span className="re-legend-dot" style={{ ['--dot' as string]: '#92b3ff' }}>
@@ -246,10 +255,7 @@ export function LandSection({ landDeals }: LandSectionProps) {
             </tbody>
           </table>
         </div>
-        <div className="re-note">
-          楼面价 = 成交总价 ÷ 规划最大地上建筑面积；个别建面指标异常的地块计入面积和宗数，不参与楼面价加权平均。点击宗地编号可查看官方公示原文。
-        </div>
       </div>
-    </section>
+    </RealEstateChartCard>
   );
 }

@@ -108,6 +108,17 @@ test.describe('西安楼市数据看板', () => {
     await expect(page.getByRole('heading', { name: '西安二手住宅网签' })).toBeVisible();
     await expect(page.getByRole('heading', { name: '西安住宅用地出让' })).toBeVisible();
 
+    // 校验卡片统一头部：数据截止日期、分享/下载按钮及可收缩看板说明
+    const firstCard = page.locator('section[aria-label="西安与 70 城同比"]');
+    await expect(firstCard.getByText('数据截至 2026-11')).toBeVisible();
+    await expect(firstCard.getByRole('button', { name: '分享西安与 70 城同比链接' })).toBeVisible();
+    await expect(firstCard.getByRole('button', { name: '下载西安与 70 城同比图片' })).toBeVisible();
+    const notesBtn = firstCard.getByRole('button', { name: /看板说明/ });
+    await expect(notesBtn).toHaveAttribute('aria-expanded', 'false');
+    await notesBtn.click();
+    await expect(notesBtn).toHaveAttribute('aria-expanded', 'true');
+    await expect(firstCard.getByText(/70 城均值取各市二手住宅总指数的简单平均/)).toBeVisible();
+
     // 仅小区成交价展示蒙层并可弹出登录框
     const overlay = page.getByTestId('community-login-overlay');
     await expect(overlay).toBeVisible();

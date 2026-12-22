@@ -22,6 +22,7 @@ import type {
   CommunitySizeOption,
 } from '@/lib/real-estate/types';
 
+import { RealEstateChartCard } from './real-estate-chart-card';
 import { RealEstateTooltipCard } from './tooltip-card';
 
 export interface CommunitySectionProps {
@@ -69,57 +70,70 @@ export function CommunitySection({
   );
 
   const tickIndices = useMemo(() => ticks.map((_, i) => i), [ticks]);
+  const latestCommunityDate = isAuthenticated
+    ? (communityDeals[0]?.deal_date ?? '暂无')
+    : '登录后查看';
 
   return (
-    <section className="re-surface" aria-label="小区成交价">
-      <div className="re-head">
-        <div>
-          <h2 id="archiveHeading" className="re-section-title re-jump">
-            小区成交价
-          </h2>
-          <p className="re-meta" style={{ margin: '4px 0 0' }}>
-            成交记录严格按个人提供的西安房小团截图录入。
+    <RealEstateChartCard
+      anchorId="archiveHeading"
+      title="小区成交价"
+      subtitle="重点关注小区二手房成交单价散点分布与逐笔成交明细"
+      asOfDate={latestCommunityDate}
+      disableDownload={!isAuthenticated || communityDeals.length === 0}
+      controls={
+        isAuthenticated ? (
+          <>
+            <select
+              className="re-select"
+              aria-label="成交面积"
+              value={sizeRange}
+              onChange={(e) => setSizeRange(e.target.value as CommunitySizeOption)}
+            >
+              <option value="all">全部面积</option>
+              <option value="near">125–144㎡</option>
+              <option value="exact">133–134㎡</option>
+            </select>
+            <select
+              className="re-select"
+              aria-label="成交小区"
+              value={estate}
+              onChange={(e) => setEstate(e.target.value)}
+            >
+              <option value="">全部小区</option>
+              {estates.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <select
+              className="re-select"
+              aria-label="成交月份"
+              value={month}
+              onChange={(e) => setMonth(e.target.value)}
+            >
+              <option value="">全部月份</option>
+              {months.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </>
+        ) : undefined
+      }
+      notes={
+        <>
+          <p>
+            所有记录均严格按个人提供的「西安房小团」微信小程序截图录入，仅对已登录账号开放查看。
           </p>
-        </div>
-        <div className="re-controls">
-          <select
-            className="re-select"
-            aria-label="成交面积"
-            value={sizeRange}
-            onChange={(e) => setSizeRange(e.target.value as CommunitySizeOption)}
-          >
-            <option value="all">全部面积</option>
-            <option value="near">125–144㎡</option>
-            <option value="exact">133–134㎡</option>
-          </select>
-          <select
-            className="re-select"
-            aria-label="成交小区"
-            value={estate}
-            onChange={(e) => setEstate(e.target.value)}
-          >
-            <option value="">全部小区</option>
-            {estates.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-          <select
-            className="re-select"
-            aria-label="成交月份"
-            value={month}
-            onChange={(e) => setMonth(e.target.value)}
-          >
-            <option value="">全部月份</option>
-            {months.map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+          <p>
+            单价按截图从万元/㎡换算为元/㎡，“≈”表示约数，“—”表示原图未提供；比较单价时建议结合楼层、装修与户型综合判断。
+          </p>
+        </>
+      }
+    >
 
       {!isAuthenticated ? (
         <div className="re-gated-wrap" data-testid="community-login-overlay">
@@ -311,12 +325,9 @@ export function CommunitySection({
                 </tbody>
               </table>
             </div>
-            <div className="re-note">
-              所有记录均来自个人提供的西安房小团截图，单价按截图从万元/㎡换算为元/㎡，“≈”表示约数，“—”表示原图未提供。
-            </div>
           </div>
         </>
       )}
-    </section>
+    </RealEstateChartCard>
   );
 }

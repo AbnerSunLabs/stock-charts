@@ -21,6 +21,7 @@ import {
 } from '@/lib/real-estate/analytics';
 import type { Nbs70CityRow, NbsScopeOption, TimeSpanOption } from '@/lib/real-estate/types';
 
+import { RealEstateChartCard } from './real-estate-chart-card';
 import { RealEstateTooltipCard, formatSignedPct, signedTone } from './tooltip-card';
 
 const SPAN_OPTIONS: Array<{ value: TimeSpanOption; label: string }> = [
@@ -58,39 +59,41 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
   );
 
   const latestVs70 = xianVs70[xianVs70.length - 1];
-  const dateRangeText =
-    xianVs70.length >= 2
-      ? `${xianVs70[0].ym} 至 ${xianVs70[xianVs70.length - 1].ym}`
-      : '暂无数据';
+  const latestAsOf = availableMonths[0] ?? '暂无';
 
   return (
     <>
-      <section className="re-surface" aria-label="西安与 70 城同比">
-        <div className="re-head">
-          <div>
-            <h2 id="compareHeading" className="re-section-title re-jump">
-              西安与 70 城同比
-            </h2>
-            <p className="re-meta" style={{ margin: '4px 0 0' }}>
-              {dateRangeText} · 国家统计局二手住宅销售价格同比涨跌幅（上年同月 = 0%）
+      <RealEstateChartCard
+        anchorId="compareHeading"
+        title="西安与 70 城同比"
+        subtitle="西安二手住宅销售价格同比涨跌幅与 70 城简单均值对比（上年同月 = 0%）"
+        asOfDate={latestAsOf}
+        controls={
+          <div className="re-segmented" role="group" aria-label="时间范围">
+            {SPAN_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                className="re-seg-btn"
+                aria-pressed={span === opt.value}
+                onClick={() => setSpan(opt.value)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        }
+        notes={
+          <>
+            <p>
+              二手住宅价格同比以去年同月为基准，70 城均值取各市二手住宅总指数的简单平均，每座城市权重相同。
             </p>
-          </div>
-          <div className="re-controls">
-            <div className="re-segmented" role="group" aria-label="时间范围">
-              {SPAN_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  className="re-seg-btn"
-                  aria-pressed={span === opt.value}
-                  onClick={() => setSpan(opt.value)}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
+            <p>
+              国家统计局调查范围仅覆盖市辖区不含县，二手住宅采用重点调查与典型调查；2016、2021、2026 年起分别更换过基期与权重。
+            </p>
+          </>
+        }
+      >
 
         {latestVs70 ? (
           <div className="re-kpi-grid">
@@ -198,22 +201,15 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
           </ResponsiveContainer>
         </div>
 
-        <div className="re-note">
-          二手住宅价格同比以去年同月为基准，70 城均值取各市二手住宅总指数的简单平均。国家统计局调查市辖区不含县，二手住宅采用重点调查与典型调查。
-        </div>
-      </section>
+      </RealEstateChartCard>
 
-      <section className="re-surface" aria-label="16 城房价走势与排名">
-        <div className="re-head">
-          <div>
-            <h2 id="cityTitle" className="re-section-title re-jump">
-              16 城房价走势
-            </h2>
-            <p className="re-meta" style={{ margin: '4px 0 0' }}>
-              对比北上广深和 12 座新一线城市的二手住宅同比涨跌幅（苏州、东莞、佛山不在 70 城样本内）。
-            </p>
-          </div>
-          <div className="re-controls">
+      <RealEstateChartCard
+        anchorId="cityTitle"
+        title="16 城房价走势"
+        subtitle="北上广深与 12 座新一线城市二手住宅同比涨跌幅对比及当月排名"
+        asOfDate={activeYm || latestAsOf}
+        controls={
+          <>
             <select
               className="re-select"
               aria-label="对比城市"
@@ -256,8 +252,19 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
                 90–144㎡
               </button>
             </div>
-          </div>
-        </div>
+          </>
+        }
+        notes={
+          <>
+            <p>
+              超一线为北上广深，新一线参照第一财经 2025 年榜单；苏州、东莞、佛山不在国家统计局 70 城样本内，暂不纳入。
+            </p>
+            <p>
+              点击下方任意城市可切换为上方对比线，涨跌幅相同的城市并列排名；90–144㎡ 分类指数自 2021-12 起提供。
+            </p>
+          </>
+        }
+      >
 
         <div className="re-legend-row">
           <span className="re-legend-dot" style={{ ['--dot' as string]: '#3b73f0' }}>
@@ -410,7 +417,7 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
             })}
           </div>
         </div>
-      </section>
+      </RealEstateChartCard>
     </>
   );
 }

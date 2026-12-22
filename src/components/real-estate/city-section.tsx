@@ -20,6 +20,7 @@ import type {
   XianZjjMonthlyRow,
 } from '@/lib/real-estate/types';
 
+import { RealEstateChartCard } from './real-estate-chart-card';
 import { RealEstateTooltipCard, formatSignedPct } from './tooltip-card';
 
 export interface CitySectionProps {
@@ -40,19 +41,16 @@ export function CitySection({ zjjMonthly, lprMonthly }: CitySectionProps) {
   const latestZjj = zjjMonthly[zjjMonthly.length - 1];
   const latestLpr = lprMonthly[lprMonthly.length - 1];
   const latestBucket = buckets[buckets.length - 1];
+  const asOfDate = latestZjj?.ym ?? latestLpr?.published_date ?? '暂无';
 
   return (
-    <section className="re-surface" aria-label="西安二手住宅网签与利率">
-      <div className="re-head">
-        <div>
-          <h2 id="volHeading" className="re-section-title re-jump">
-            西安二手住宅网签
-          </h2>
-          <p className="re-meta" style={{ margin: '4px 0 0' }}>
-            柱子为月度住宅网签套数，折线为近 3 个月网签总量同比；可合并 1 月与 2 月消除春节错位。
-          </p>
-        </div>
-        <div className="re-controls">
+    <RealEstateChartCard
+      anchorId="volHeading"
+      title="西安二手住宅网签"
+      subtitle="柱子为月度二手住宅网签套数，折线为近 3 个月网签总量同比，附 5 年期以上 LPR"
+      asOfDate={asOfDate}
+      controls={
+        <>
           <div className="re-segmented" role="group" aria-label="网签时间范围">
             {(['1y', '3y', 'all'] as const).map((opt) => (
               <button
@@ -84,8 +82,19 @@ export function CitySection({ zjjMonthly, lprMonthly }: CitySectionProps) {
               合并 1–2 月
             </button>
           </div>
-        </div>
-      </div>
+        </>
+      }
+      notes={
+        <>
+          <p>
+            西安住建局官网自 2022 年 8 月起按月常态化公布二手房网签月报；全市存量房面积包含商铺等非住宅，计算住宅套均面积时严格使用住宅网签面积除以住宅网签套数。
+          </p>
+          <p>
+            春节有时在 1 月、有时在 2 月，切换「合并 1–2 月」可消除春节错位；近 3 个月同比严格按连续 3 个自然月求和与上年同期对比。
+          </p>
+        </>
+      }
+    >
 
       <div className="re-kpi-grid">
         {latestZjj ? (
@@ -219,10 +228,6 @@ export function CitySection({ zjjMonthly, lprMonthly }: CitySectionProps) {
             : '暂无 LPR 记录。'}
         </span>
       </div>
-
-      <div className="re-note">
-        住建局公布的全市存量房面积包含商铺等非住宅；计算住宅套均面积时严格使用住宅网签面积除以住宅网签套数。
-      </div>
-    </section>
+    </RealEstateChartCard>
   );
 }
