@@ -1,3 +1,5 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+
 import {
   build16CityRanking,
   buildCommunityScatter,
@@ -14,6 +16,7 @@ import type {
   XianLandDealRow,
   XianZjjMonthlyRow,
 } from '@/lib/real-estate/types';
+import { fetchCommunityDeals } from '@/lib/supabase/real-estate-repository';
 
 describe('real-estate analytics pure functions', () => {
   it('buildXianVs70Series computes simple average and diff correctly', () => {
@@ -73,12 +76,21 @@ describe('real-estate analytics pure functions', () => {
     expect(res.overallFloorPrice).toBe(12761);
   });
 
-  it('buildCommunityScatter filters by sizeRange and estate', () => {
+  it('filters stored community deals using the full display name', async () => {
     const deals: CommunityDealRow[] = [
       { id: 1, deal_date: '2026-10-25', ym: '2026-10', community_name: '天谷时代', area_sqm: 133, total_price_wan: 233, unit_price_yuan: 17500, unit_price_approx: true, layout: '3室2厅', source: '西安房小团' },
-      { id: 2, deal_date: '2026-10-20', ym: '2026-10', community_name: '天谷时代', area_sqm: 118, total_price_wan: 201, unit_price_yuan: 17100, unit_price_approx: true, layout: '3室2厅', source: '西安房小团' },
+      { id: 2, deal_date: '2026-10-20', ym: '2026-10', community_name: '中海天谷时代', area_sqm: 118, total_price_wan: 201, unit_price_yuan: 17100, unit_price_approx: true, layout: '3室2厅', source: '西安房小团' },
     ];
-    const exact = buildCommunityScatter(deals, 'exact', '天谷时代', '');
+    const query = {
+      select: jest.fn().mockReturnThis(),
+      order: jest.fn().mockReturnThis(),
+      range: jest.fn().mockResolvedValue({ data: deals, error: null }),
+    };
+    const client = { from: jest.fn().mockReturnValue(query) } as unknown as SupabaseClient;
+    const displayDeals = await fetchCommunityDeals(client);
+    expect(displayDeals.map(row => row.community_name)).toEqual(['中海天谷时代', '中海天谷时代']);
+    expect(deals[0].community_name).toBe('天谷时代');
+    const exact = buildCommunityScatter(displayDeals, 'exact', '中海天谷时代', '');
     expect(exact.rows).toHaveLength(1);
     expect(exact.rows[0].area_sqm).toBe(133);
     expect(sliceByTimeSpan([{ ym: '2024-01' }, { ym: '2025-01' }, { ym: '2026-01' }], 'all')).toHaveLength(3);

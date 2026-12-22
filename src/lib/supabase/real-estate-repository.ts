@@ -111,6 +111,11 @@ export async function fetchCommunityDeals(
         fallback: '读取小区成交数据失败，请稍后重试。',
       });
     }
-    return (data ?? []) as CommunityDealRow[];
+    // 旧成交记录仍保留录入时的简称，展示和筛选统一使用全名。
+    return ((data ?? []) as CommunityDealRow[]).map(row =>
+      row.community_name === '天谷时代'
+        ? { ...row, community_name: '中海天谷时代' }
+        : row
+    );
   });
 }

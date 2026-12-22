@@ -75,7 +75,7 @@
 - **列**：
   - `deal_date date not null`
   - `ym text not null`（`YYYY-MM`）
-  - `community_name text not null`（小区名，如 `中海学仕里`、`天谷时代`）
+  - `community_name text not null`（小区录入名。页面将历史记录中的「天谷时代」统一显示为「中海天谷时代」）
   - `area_sqm numeric(6,1) not null`（建筑面积，㎡）
   - `total_price_wan numeric(8,1) not null`（成交总额，万元）
   - `unit_price_yuan integer not null`（单价，元/㎡）

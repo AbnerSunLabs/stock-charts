@@ -19,7 +19,7 @@ export const FOCUS_16_CITIES: readonly string[] = [
 
 /** 重点小区展示色 */
 export const COMMUNITY_COLORS: Record<string, string> = {
-  天谷时代: '#171a24',
+  中海天谷时代: '#171a24',
   保利云谷天汇: '#3b73f0',
   中海学仕里: '#0f8c6c',
   保利天汇: '#d96b27',

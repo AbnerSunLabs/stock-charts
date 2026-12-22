@@ -257,7 +257,7 @@ export function CommunitySection({
                         <circle
                           cx={p.cx}
                           cy={p.cy}
-                          r={p.payload.community_name === '天谷时代' ? 5.5 : 4.2}
+                          r={p.payload.community_name === '中海天谷时代' ? 5.5 : 4.2}
                           fill="var(--bg-card)"
                           stroke={color}
                           strokeWidth={2}
@@ -300,7 +300,7 @@ export function CommunitySection({
                         <td>{row.deal_date}</td>
                         <td
                           style={
-                            row.community_name === '天谷时代'
+                            row.community_name === '中海天谷时代'
                               ? { color: 'var(--text-accent)', fontWeight: 600 }
                               : undefined
                           }
