@@ -207,9 +207,9 @@ export function RealEstateDashboard() {
     <div className="re-shell">
       <header className="re-header">
         <div>
-          <h1 className="re-title">西安二手房行情与小区成交记录</h1>
+          <h1 className="re-title">楼市观察</h1>
           <p className="re-subtitle">
-            按全国 → 城市 → 板块土拍 → 小区逐层展开。
+            按「全国宏观 → 70 城走势 → 西安网签与土拍 → 小区成交」逐层展开，看清楼市冷暖。
           </p>
         </div>
         <nav className="re-shortcuts" aria-label="本页图表快捷入口">
