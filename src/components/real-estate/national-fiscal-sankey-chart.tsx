@@ -15,7 +15,7 @@ import {
   type FiscalSankeyNode,
 } from '@/lib/real-estate/national-fiscal-data';
 
-import { FiscalDrilldownDrawer } from './fiscal-drilldown-drawer';
+import { FiscalDrilldownPanel } from './fiscal-drilldown-panel';
 import { RealEstateChartCard } from './real-estate-chart-card';
 import { RealEstateTooltipCard, formatSignedPct, signedTone } from './tooltip-card';
 
@@ -382,12 +382,24 @@ export function NationalFiscalSankeyChart() {
           <Select<number>
             aria-label="财政收支年份"
             value={selectedYear}
-            options={YEAR_OPTIONS}
+            options={
+              drilldownDetail
+                ? YEAR_OPTIONS.map((opt) => ({
+                    ...opt,
+                    disabled: !drilldownDetail.history.some(
+                      (h) => h.year === opt.value && h.amount != null
+                    ),
+                  }))
+                : YEAR_OPTIONS
+            }
             virtual={false}
             style={{ width: 108 }}
             onChange={(val) => {
               setSelectedYear(val);
               setHover(null);
+              if (selectedNodeKey && !buildFiscalNodeDrilldown(val, mode, selectedNodeKey)) {
+                setSelectedNodeKey(null);
+              }
             }}
           />
           <div className="re-segmented" role="group" aria-label="桑基图流向视角">
@@ -441,169 +453,171 @@ export function NationalFiscalSankeyChart() {
         </>
       }
     >
-      <div className="re-kpi-grid">
-        <div className="re-kpi-card">
-          <span className="re-meta">{record.year} 年财政总收入（{summary.budgetCount} 本预算）</span>
-          <span className="re-kpi-val">{formatWanYi(summary.totalRevenue)}</span>
-          <span className="re-meta">
-            地方本级占 {summary.localRevenueSharePct.toFixed(1)}% · 中央占 {summary.centralRevenueSharePct.toFixed(1)}%
-          </span>
-        </div>
-        <div className="re-kpi-card">
-          <span className="re-meta">{record.year} 年财政总支出（{summary.budgetCount} 本预算）</span>
-          <span className="re-kpi-val">{formatWanYi(summary.totalExpenditure)}</span>
-          <span className="re-meta">
-            地方占 {summary.localExpenditureSharePct.toFixed(1)}% · 中央本级占 {summary.centralExpenditureSharePct.toFixed(1)}%
-          </span>
-        </div>
-        <div className="re-kpi-card">
-          <span className="re-meta">国有土地出让收入</span>
-          <span className="re-kpi-val">{formatYi(summary.landRevenue)}</span>
-          <span className="re-meta">
-            同比 {formatSignedPct(summary.landRevenueYoy)} · 占总收入 {summary.landRevenueShareOfTotalPct.toFixed(1)}%
-          </span>
-        </div>
-        <div className="re-kpi-card">
-          <span className="re-meta">广义收支差额</span>
-          <span className="re-kpi-val">{formatWanYi(summary.netBalance, true)}</span>
-          <span className="re-meta">通过国债、专项债、特别国债与结转资金平衡</span>
-        </div>
-      </div>
-
-      <div className="re-sankey-axis-head" aria-hidden="true">
-        <span>资金来源（收入与举债补口）</span>
-        <span>预算资金池</span>
-        <span>资金去向（财政支出）</span>
-      </div>
-      <p className="re-sankey-hint" data-export-ignore="true">
-        点击任意类目或流向条可下钻查看当年细项构成与 2012–2025 历年走势
-      </p>
-
-      <div
-        className="re-sankey-stage"
-        onMouseMove={handleMouseMove}
-        onMouseLeave={() => setHover(null)}
-      >
-        <div className="re-sankey-scroll">
-          <div className="re-sankey-canvas" style={{ height: layout.height }}>
-            <svg
-              className="re-sankey-svg"
-              viewBox={`0 0 ${layout.width} ${layout.height}`}
-              preserveAspectRatio="xMidYMid meet"
-              role="group"
-              aria-label={`${record.year} 年全国财政收支结构桑基图`}
-            >
-              <defs>
-                {layout.links.map((item) => (
-                  <linearGradient key={item.gradientId} id={item.gradientId} x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stopColor={item.sourceColor} />
-                    <stop offset="100%" stopColor={item.targetColor} />
-                  </linearGradient>
-                ))}
-              </defs>
-              <g>
-                {layout.links.map((item) => {
-                  const active = isLinkHighlighted(hover, item);
-                  const opacity = hover ? (active ? 0.62 : 0.07) : 0.30;
-                  return (
-                    <path
-                      key={`${item.link.source}-${item.link.target}`}
-                      className="re-sankey-link"
-                      d={item.path}
-                      fill={`url(#${item.gradientId})`}
-                      fillOpacity={opacity}
-                      onMouseEnter={(e) => {
-                        setStageRect(e.currentTarget.closest('.re-sankey-stage')?.getBoundingClientRect() ?? null);
-                        setHover({
-                          kind: 'link',
-                          index: item.index,
-                          source: item.link.source,
-                          target: item.link.target,
-                          clientX: e.clientX,
-                          clientY: e.clientY,
-                        });
-                      }}
-                      onMouseLeave={() => setHover(null)}
-                      onClick={() => {
-                        const srcNode = graph.nodes[item.link.source];
-                        const tgtNode = graph.nodes[item.link.target];
-                        const outerNode = srcNode?.depth === 1 ? tgtNode : srcNode;
-                        if (outerNode) openNodeDrilldown(outerNode);
-                      }}
-                    />
-                  );
-                })}
-              </g>
-              <g>
-                {layout.nodes.map((item) => {
-                  const { node, x, y, width, height, labelY } = item;
-                  const dimmed = isNodeDimmed(hover, item.index, graph.links);
-                  const isLeft = node.depth === 0;
-                  const isMiddle = node.depth === 1;
-                  const nodeKey = isMiddle ? 'pool' : node.name;
-                  const isSelected = drilldownDetail?.stableKey === nodeKey;
-                  return (
-                    <g
-                      key={node.name}
-                      role="button"
-                      tabIndex={0}
-                      aria-label={`查看${node.name}下钻详情`}
-                      className={`re-sankey-node${isSelected ? ' is-selected' : ''}`}
-                      opacity={dimmed ? 0.25 : 1}
-                      onMouseEnter={(e) => {
-                        setStageRect(e.currentTarget.closest('.re-sankey-stage')?.getBoundingClientRect() ?? null);
-                        setHover({ kind: 'node', index: item.index, clientX: e.clientX, clientY: e.clientY });
-                      }}
-                      onMouseLeave={() => setHover(null)}
-                      onClick={() => openNodeDrilldown(node)}
-                      onKeyDown={(e) => handleNodeKeyDown(e, node)}
-                    >
-                      <rect x={x} y={y} width={width} height={height} rx={3} fill={node.color} />
-                      {isMiddle ? (
-                        <text x={x + width / 2} y={labelY} textAnchor="middle" className="re-sankey-label">
-                          <tspan x={x + width / 2} dy="-0.32em" className="re-sankey-label-name">
-                            {node.name}
-                          </tspan>
-                          <tspan x={x + width / 2} dy="1.4em" className="re-sankey-label-val">
-                            {formatCompactAmount(node.amount)}
-                          </tspan>
-                        </text>
-                      ) : (
-                        <text
-                          x={isLeft ? x - 10 : x + width + 10}
-                          y={labelY}
-                          dy="0.35em"
-                          textAnchor={isLeft ? 'end' : 'start'}
-                          className="re-sankey-label"
-                        >
-                          <tspan className="re-sankey-label-name">{node.name}</tspan>
-                          <tspan className="re-sankey-label-val">
-                            {`  ${formatCompactAmount(node.amount)} (${node.shareOfFlow.toFixed(1)}%)`}
-                          </tspan>
-                        </text>
-                      )}
-                    </g>
-                  );
-                })}
-              </g>
-            </svg>
+      {drilldownDetail ? (
+        <FiscalDrilldownPanel
+          detail={drilldownDetail}
+          onBack={() => setSelectedNodeKey(null)}
+          onSelectYear={(yr) => setSelectedYear(yr)}
+        />
+      ) : (
+        <>
+          <div className="re-kpi-grid">
+            <div className="re-kpi-card">
+              <span className="re-meta">{record.year} 年财政总收入（{summary.budgetCount} 本预算）</span>
+              <span className="re-kpi-val">{formatWanYi(summary.totalRevenue)}</span>
+              <span className="re-meta">
+                地方本级占 {summary.localRevenueSharePct.toFixed(1)}% · 中央占 {summary.centralRevenueSharePct.toFixed(1)}%
+              </span>
+            </div>
+            <div className="re-kpi-card">
+              <span className="re-meta">{record.year} 年财政总支出（{summary.budgetCount} 本预算）</span>
+              <span className="re-kpi-val">{formatWanYi(summary.totalExpenditure)}</span>
+              <span className="re-meta">
+                地方占 {summary.localExpenditureSharePct.toFixed(1)}% · 中央本级占 {summary.centralExpenditureSharePct.toFixed(1)}%
+              </span>
+            </div>
+            <div className="re-kpi-card">
+              <span className="re-meta">国有土地出让收入</span>
+              <span className="re-kpi-val">{formatYi(summary.landRevenue)}</span>
+              <span className="re-meta">
+                同比 {formatSignedPct(summary.landRevenueYoy)} · 占总收入 {summary.landRevenueShareOfTotalPct.toFixed(1)}%
+              </span>
+            </div>
+            <div className="re-kpi-card">
+              <span className="re-meta">广义收支差额</span>
+              <span className="re-kpi-val">{formatWanYi(summary.netBalance, true)}</span>
+              <span className="re-meta">通过国债、专项债、特别国债与结转资金平衡</span>
+            </div>
           </div>
-        </div>
-        {hover && tooltipPos ? (
+
+          <div className="re-sankey-axis-head" aria-hidden="true">
+            <span>资金来源（收入与举债补口）</span>
+            <span>预算资金池</span>
+            <span>资金去向（财政支出）</span>
+          </div>
+          <p className="re-sankey-hint" data-export-ignore="true">
+            点击任意类目或流向条，可在本区域直接下钻查看细项拆解与 2012–2025 历年走势
+          </p>
+
           <div
-            className="re-sankey-tooltip-layer"
-            style={{ left: tooltipPos.left, top: tooltipPos.top }}
+            className="re-sankey-stage"
+            onMouseMove={handleMouseMove}
+            onMouseLeave={() => setHover(null)}
           >
-            {renderHoverTooltip(record.year, hover, graph)}
+            <div className="re-sankey-scroll">
+              <div className="re-sankey-canvas" style={{ height: layout.height }}>
+                <svg
+                  className="re-sankey-svg"
+                  viewBox={`0 0 ${layout.width} ${layout.height}`}
+                  preserveAspectRatio="xMidYMid meet"
+                  role="group"
+                  aria-label={`${record.year} 年全国财政收支结构桑基图`}
+                >
+                  <defs>
+                    {layout.links.map((item) => (
+                      <linearGradient key={item.gradientId} id={item.gradientId} x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stopColor={item.sourceColor} />
+                        <stop offset="100%" stopColor={item.targetColor} />
+                      </linearGradient>
+                    ))}
+                  </defs>
+                  <g>
+                    {layout.links.map((item) => {
+                      const active = isLinkHighlighted(hover, item);
+                      const opacity = hover ? (active ? 0.62 : 0.07) : 0.30;
+                      return (
+                        <path
+                          key={`${item.link.source}-${item.link.target}`}
+                          className="re-sankey-link"
+                          d={item.path}
+                          fill={`url(#${item.gradientId})`}
+                          fillOpacity={opacity}
+                          onMouseEnter={(e) => {
+                            setStageRect(e.currentTarget.closest('.re-sankey-stage')?.getBoundingClientRect() ?? null);
+                            setHover({
+                              kind: 'link',
+                              index: item.index,
+                              source: item.link.source,
+                              target: item.link.target,
+                              clientX: e.clientX,
+                              clientY: e.clientY,
+                            });
+                          }}
+                          onMouseLeave={() => setHover(null)}
+                          onClick={() => {
+                            const srcNode = graph.nodes[item.link.source];
+                            const tgtNode = graph.nodes[item.link.target];
+                            const outerNode = srcNode?.depth === 1 ? tgtNode : srcNode;
+                            if (outerNode) openNodeDrilldown(outerNode);
+                          }}
+                        />
+                      );
+                    })}
+                  </g>
+                  <g>
+                    {layout.nodes.map((item) => {
+                      const { node, x, y, width, height, labelY } = item;
+                      const dimmed = isNodeDimmed(hover, item.index, graph.links);
+                      const isLeft = node.depth === 0;
+                      const isMiddle = node.depth === 1;
+                      return (
+                        <g
+                          key={node.name}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`查看${node.name}下钻详情`}
+                          className="re-sankey-node"
+                          opacity={dimmed ? 0.25 : 1}
+                          onMouseEnter={(e) => {
+                            setStageRect(e.currentTarget.closest('.re-sankey-stage')?.getBoundingClientRect() ?? null);
+                            setHover({ kind: 'node', index: item.index, clientX: e.clientX, clientY: e.clientY });
+                          }}
+                          onMouseLeave={() => setHover(null)}
+                          onClick={() => openNodeDrilldown(node)}
+                          onKeyDown={(e) => handleNodeKeyDown(e, node)}
+                        >
+                          <rect x={x} y={y} width={width} height={height} rx={3} fill={node.color} />
+                          {isMiddle ? (
+                            <text x={x + width / 2} y={labelY} textAnchor="middle" className="re-sankey-label">
+                              <tspan x={x + width / 2} dy="-0.32em" className="re-sankey-label-name">
+                                {node.name}
+                              </tspan>
+                              <tspan x={x + width / 2} dy="1.4em" className="re-sankey-label-val">
+                                {formatCompactAmount(node.amount)}
+                              </tspan>
+                            </text>
+                          ) : (
+                            <text
+                              x={isLeft ? x - 10 : x + width + 10}
+                              y={labelY}
+                              dy="0.35em"
+                              textAnchor={isLeft ? 'end' : 'start'}
+                              className="re-sankey-label"
+                            >
+                              <tspan className="re-sankey-label-name">{node.name}</tspan>
+                              <tspan className="re-sankey-label-val">
+                                {`  ${formatCompactAmount(node.amount)} (${node.shareOfFlow.toFixed(1)}%)`}
+                              </tspan>
+                            </text>
+                          )}
+                        </g>
+                      );
+                    })}
+                  </g>
+                </svg>
+              </div>
+            </div>
+            {hover && tooltipPos ? (
+              <div
+                className="re-sankey-tooltip-layer"
+                style={{ left: tooltipPos.left, top: tooltipPos.top }}
+              >
+                {renderHoverTooltip(record.year, hover, graph)}
+              </div>
+            ) : null}
           </div>
-        ) : null}
-      </div>
-
-      <FiscalDrilldownDrawer
-        detail={drilldownDetail}
-        onClose={() => setSelectedNodeKey(null)}
-        onSelectYear={(yr) => setSelectedYear(yr)}
-      />
+        </>
+      )}
     </RealEstateChartCard>
   );
 }

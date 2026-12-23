@@ -87,5 +87,14 @@ describe('national fiscal sankey drilldown pure functions', () => {
     const landSpend = buildFiscalNodeDrilldown(2025, 'category', '土地出让相关支出')!;
     const y2019 = landSpend.history.find((h) => h.year === 2019);
     expect(y2019?.amount).toBeNull();
+
+    // 2012 年两本预算口径与基金结余备注准确；营业税附营改增历史说明
+    const deficit2012 = buildFiscalNodeDrilldown(2012, 'category', '赤字/举债及结转补口')!;
+    expect(deficit2012.breakdownTitle).toMatch(/^两本预算/);
+    expect(deficit2012.breakdownItems.find((i) => i.name.includes('政府性基金'))?.note).toMatch(
+      /当期结余冲减总缺口/
+    );
+    const biz2014 = buildFiscalNodeDrilldown(2014, 'category', '营业税')!;
+    expect(biz2014.historyNote).toMatch(/营改增/);
   });
 });

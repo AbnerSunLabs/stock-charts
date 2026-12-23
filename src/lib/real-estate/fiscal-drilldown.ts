@@ -100,7 +100,9 @@ function buildBudgetBalanceBreakdown(record: AnnualFiscalRecord): {
     {
       name: '政府性基金预算收支差额',
       amount: fundGap,
-      note: `支出 ${record.expenditure.fund.total.toLocaleString('zh-CN')} 亿 − 收入 ${record.revenue.fund.total.toLocaleString('zh-CN')} 亿（专项债等弥补）`,
+      note: `支出 ${record.expenditure.fund.total.toLocaleString('zh-CN')} 亿 − 收入 ${record.revenue.fund.total.toLocaleString('zh-CN')} 亿${
+        fundGap >= 0 ? '（专项债等弥补）' : '（负值代表当期结余冲减总缺口）'
+      }`,
     },
   ];
   if (soeGap != null && record.revenue.soe && record.expenditure.soe) {
@@ -112,8 +114,9 @@ function buildBudgetBalanceBreakdown(record: AnnualFiscalRecord): {
   }
   const absDenom = raw.reduce((acc, item) => acc + Math.abs(item.amount), 0);
   const hasNeg = raw.some((item) => item.amount < 0);
+  const budgetWord = raw.length === 3 ? '三本预算' : '两本预算';
   return {
-    title: '三本预算收支缺口构成（支出 − 收入）',
+    title: `${budgetWord}收支缺口构成（支出 − 收入）`,
     note: hasNeg
       ? '占比按各项绝对值之和计算，负项表示该本预算有结余/调入冲减总缺口。'
       : undefined,
@@ -161,8 +164,9 @@ function buildPoolBreakdown(record: AnnualFiscalRecord): {
       note: `中央 ${side.soe.central.toLocaleString('zh-CN')} 亿 · 地方 ${side.soe.local.toLocaleString('zh-CN')} 亿`,
     });
   }
+  const budgetWord = items.length === 3 ? '三本预算' : '两本预算';
   return {
-    title: isSurplus ? '三本预算收入构成' : '三本预算支出构成',
+    title: isSurplus ? `${budgetWord}收入构成` : `${budgetWord}支出构成`,
     items,
   };
 }
@@ -206,7 +210,8 @@ function buildTierSideBreakdown(
       yoy: isLocal ? pickSide.soe.localYoy : pickSide.soe.centralYoy,
     });
   }
-  return { title: `按三本预算拆解（${nodeName}）`, items };
+  const budgetWord = items.length === 3 ? '三本预算' : '两本预算';
+  return { title: `按${budgetWord}拆解（${nodeName}）`, items };
 }
 
 function buildCategoryBreakdown(
@@ -309,6 +314,15 @@ function resolveHistoryNote(nodeName: string): string | undefined {
   }
   if (nodeName === '土地出让相关支出') {
     return '口径提示：2019 年快报未单列土地出让支出绝对数，该年如实留空断线。';
+  }
+  if (nodeName === '地方其他政府性基金') {
+    return '口径提示：2019 年快报未单列土地出让支出，当年合并展示为「地方政府性基金支出」，该年留空。';
+  }
+  if (nodeName === '地方政府性基金支出') {
+    return '口径提示：仅 2019 年快报未单列土地出让支出时合并展示。';
+  }
+  if (nodeName === '营业税') {
+    return '口径提示：2016 年 5 月全面营改增后逐步退出历史舞台，2017 年起不再单列。';
   }
   if (nodeName === '国有资本经营收入' || nodeName === '国有资本经营支出') {
     return '口径提示：国有资本经营预算自 2015 年起单列，2012–2014 年如实留空。';
