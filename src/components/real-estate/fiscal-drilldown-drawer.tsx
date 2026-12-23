@@ -1,6 +1,6 @@
 'use client';
 
-import { Drawer } from 'antd';
+import { Drawer, Select } from 'antd';
 import {
   Bar,
   CartesianGrid,
@@ -61,6 +61,13 @@ export function FiscalDrilldownDrawer({
     detail.peakYear != null &&
     detail.peakAmount != null &&
     Math.abs(detail.amount - detail.peakAmount) < 0.5;
+
+  const yearOptions = detail
+    ? [...detail.history]
+        .filter((h) => h.amount != null)
+        .reverse()
+        .map((h) => ({ value: h.year, label: `${h.year} 年` }))
+    : [];
 
   return (
     <Drawer
@@ -137,6 +144,9 @@ export function FiscalDrilldownDrawer({
                 </h4>
                 <span className="re-meta">{detail.selectedYear} 年</span>
               </div>
+              {detail.breakdownNote ? (
+                <p className="re-drill-caliber-note">{detail.breakdownNote}</p>
+              ) : null}
               <ul className="re-drill-list">
                 {detail.breakdownItems.map((item) => {
                   const isNeg = item.amount < 0;
@@ -168,8 +178,8 @@ export function FiscalDrilldownDrawer({
                             }}
                           />
                         </div>
-                        <span className="re-drill-bar-pct">
-                          {item.sharePct.toFixed(1)}%
+                        <span className={`re-drill-bar-pct${isNeg ? ' re-fall' : ''}`}>
+                          {isNeg ? `-${item.sharePct.toFixed(1)}%` : `${item.sharePct.toFixed(1)}%`}
                         </span>
                       </div>
                       {item.note ? <p className="re-drill-item-note">{item.note}</p> : null}
@@ -183,8 +193,21 @@ export function FiscalDrilldownDrawer({
           <section className="re-drill-section" aria-label="2012–2025 历年走势">
             <div className="re-drill-section-head">
               <h4 className="re-drill-section-title">2012–2025 历年规模与占比</h4>
-              <span className="re-meta">点击柱子可切换对应年份</span>
+              {yearOptions.length > 1 ? (
+                <Select<number>
+                  aria-label="切换下钻年份"
+                  size="small"
+                  virtual={false}
+                  value={detail.selectedYear}
+                  options={yearOptions}
+                  style={{ width: 98 }}
+                  onChange={(yr) => onSelectYear(yr)}
+                />
+              ) : null}
             </div>
+            {detail.historyNote ? (
+              <p className="re-drill-caliber-note">{detail.historyNote}</p>
+            ) : null}
             <div className="re-drill-legend">
               <span className="re-legend-dot" style={{ ['--dot' as string]: detail.color }}>
                 年度规模（左轴）

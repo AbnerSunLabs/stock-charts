@@ -601,9 +601,17 @@
 
 .re-drill-section-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-wrap: wrap;
+}
+
+.re-drill-caliber-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
 }
 
 .re-drill-section-title {
@@ -733,6 +741,16 @@
   .re-drill-drawer .ant-drawer-close {
     min-width: 44px;
     min-height: 44px;
+  }
+
+  .re-drill-drawer .ant-select,
+  .re-drill-drawer .ant-select-selector {
+    min-height: 44px !important;
+  }
+
+  .re-drill-drawer .ant-select-single .ant-select-selector {
+    display: flex;
+    align-items: center;
   }
 }
 

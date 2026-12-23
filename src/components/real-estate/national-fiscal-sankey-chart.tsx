@@ -490,7 +490,7 @@ export function NationalFiscalSankeyChart() {
               className="re-sankey-svg"
               viewBox={`0 0 ${layout.width} ${layout.height}`}
               preserveAspectRatio="xMidYMid meet"
-              role="img"
+              role="group"
               aria-label={`${record.year} 年全国财政收支结构桑基图`}
             >
               <defs>

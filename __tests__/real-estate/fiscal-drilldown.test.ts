@@ -26,18 +26,27 @@ describe('national fiscal sankey drilldown pure functions', () => {
   });
 
   it('聚合类目的当年细项拆解严格代数守恒', () => {
-    // 1. 土地与房产相关税（5 税合计严格等于节点总额）
+    // 1. 土地与房产相关税（2025 为 5 税，2014 为 4 税且显式标注未单列房产税）
     const prop = buildFiscalNodeDrilldown(2025, 'category', '土地与房产相关税')!;
+    expect(prop.breakdownTitle).toBe('房地产相关 5 税明细');
     expect(prop.breakdownItems).toHaveLength(5);
     const propSum = prop.breakdownItems.reduce((s, x) => s + x.amount, 0);
     expect(propSum).toBe(prop.amount);
+    expect(prop.historyNote).toMatch(/2012–2015/);
 
-    // 2. 增值税及进口净额（国内增值税 + 进口增消税 - 出口退税 === 净额）
+    const prop2014 = buildFiscalNodeDrilldown(2014, 'category', '土地与房产相关税')!;
+    expect(prop2014.breakdownTitle).toBe('房地产相关 4 税明细');
+    expect(prop2014.breakdownItems).toHaveLength(4);
+    expect(prop2014.breakdownNote).toMatch(/未单列房产税/);
+    expect(prop2014.breakdownItems.reduce((s, x) => s + x.amount, 0)).toBe(prop2014.amount);
+
+    // 2. 增值税及进口净额（国内增值税 + 进口增消税 - 出口退税 === 净额，含冲减占比说明）
     const vat = buildFiscalNodeDrilldown(2025, 'category', '增值税及进口净额')!;
     expect(vat.breakdownItems).toHaveLength(3);
     const vatSum = vat.breakdownItems.reduce((s, x) => s + x.amount, 0);
     expect(vatSum).toBe(vat.amount);
     expect(vat.breakdownItems.some((x) => x.amount < 0)).toBe(true);
+    expect(vat.breakdownNote).toMatch(/绝对值之和/);
 
     // 3. 其他税收（含未单列小税种残差后严格等于总额）
     const other = buildFiscalNodeDrilldown(2025, 'category', '其他税收')!;

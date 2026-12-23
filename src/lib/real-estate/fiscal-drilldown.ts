@@ -50,7 +50,9 @@ export interface FiscalDrilldownDetail {
   note?: string;
   sourceUrl: string;
   breakdownTitle: string | null;
+  breakdownNote?: string;
   breakdownItems: FiscalDrilldownSubItem[];
+  historyNote?: string;
   history: FiscalDrilldownHistoryPoint[];
   peakYear: number | null;
   peakAmount: number | null;
@@ -79,6 +81,7 @@ function toSubItemsFromTaxes(
 
 function buildBudgetBalanceBreakdown(record: AnnualFiscalRecord): {
   title: string;
+  note?: string;
   items: FiscalDrilldownSubItem[];
 } {
   const genGap = record.expenditure.general.total - record.revenue.general.total;
@@ -108,8 +111,12 @@ function buildBudgetBalanceBreakdown(record: AnnualFiscalRecord): {
     });
   }
   const absDenom = raw.reduce((acc, item) => acc + Math.abs(item.amount), 0);
+  const hasNeg = raw.some((item) => item.amount < 0);
   return {
     title: '三本预算收支缺口构成（支出 − 收入）',
+    note: hasNeg
+      ? '占比按各项绝对值之和计算，负项表示该本预算有结余/调入冲减总缺口。'
+      : undefined,
     items: raw.map((item) => ({
       name: item.name,
       amount: item.amount,
@@ -205,7 +212,7 @@ function buildTierSideBreakdown(
 function buildCategoryBreakdown(
   record: AnnualFiscalRecord,
   node: FiscalSankeyNode
-): { title: string | null; items: FiscalDrilldownSubItem[] } {
+): { title: string | null; note?: string; items: FiscalDrilldownSubItem[] } {
   const { name, amount } = node;
   const taxes = record.revenue.general.taxItems;
 
@@ -214,13 +221,18 @@ function buildCategoryBreakdown(
     const grossSum = vatItems.reduce((acc, t) => acc + Math.abs(t.amount), 0);
     return {
       title: '增值税与进出口环节构成（出口退税作冲减）',
+      note: '占比按三项绝对值之和计算，出口退税为负值冲减项（三项代数和等于净额）。',
       items: toSubItemsFromTaxes(vatItems, grossSum),
     };
   }
   if (name === '土地与房产相关税') {
     const propItems = taxes.filter((t) => t.group === 'property');
+    const missingPropertyTax = !propItems.some((t) => t.name === '房产税');
     return {
-      title: '房地产相关五税明细',
+      title: `房地产相关 ${propItems.length} 税明细`,
+      note: missingPropertyTax
+        ? `${record.year} 年财政部快报未单列房产税，该项合计含契税等 ${propItems.length} 个税种。`
+        : undefined,
       items: toSubItemsFromTaxes(propItems, amount),
     };
   }
@@ -270,7 +282,7 @@ function buildBreakdownForNode(
   record: AnnualFiscalRecord,
   mode: FiscalSankeyMode,
   node: FiscalSankeyNode
-): { title: string | null; items: FiscalDrilldownSubItem[] } {
+): { title: string | null; note?: string; items: FiscalDrilldownSubItem[] } {
   if (node.depth === 1) {
     return buildPoolBreakdown(record);
   }
@@ -289,6 +301,19 @@ function buildBreakdownForNode(
     return { title: null, items: [] };
   }
   return buildCategoryBreakdown(record, node);
+}
+
+function resolveHistoryNote(nodeName: string): string | undefined {
+  if (nodeName === '土地与房产相关税') {
+    return '口径提示：2012–2015 年财政部快报未单列房产税（仅统计 4 税），2016 年起纳入房产税（5 税），2015→2016 年抬升含口径扩围因素。';
+  }
+  if (nodeName === '土地出让相关支出') {
+    return '口径提示：2019 年快报未单列土地出让支出绝对数，该年如实留空断线。';
+  }
+  if (nodeName === '国有资本经营收入' || nodeName === '国有资本经营支出') {
+    return '口径提示：国有资本经营预算自 2015 年起单列，2012–2014 年如实留空。';
+  }
+  return undefined;
 }
 
 /** 根据年份、视角与节点标识构造财政桑基图下钻详情（含当年拆解与 2012–2025 历年走势）。 */
@@ -356,7 +381,9 @@ export function buildFiscalNodeDrilldown(
     note: target.note,
     sourceUrl: record.sourceUrl,
     breakdownTitle: breakdown.title,
+    breakdownNote: breakdown.note,
     breakdownItems: breakdown.items,
+    historyNote: resolveHistoryNote(target.name),
     history,
     peakYear,
     peakAmount,
