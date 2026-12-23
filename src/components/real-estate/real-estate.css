@@ -774,8 +774,8 @@
 }
 
 .re-drill-chart-wrap .recharts-wrapper:focus,
-.re-drill-chart-wrap .recharts-surface:focus,
-.re-drill-chart-wrap .recharts-layer:focus {
+.re-drill-chart-wrap svg:focus,
+.re-drill-chart-wrap svg *:focus {
   outline: none;
 }
 
