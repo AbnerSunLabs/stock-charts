@@ -182,6 +182,41 @@ test.describe('西安楼市数据看板', () => {
     await expect(fiscalSankey.locator('.re-sankey-node')).toHaveCount(28);
     await expect(fiscalSankey.locator('table')).toHaveCount(0);
 
+    // 校验桑基图点击下钻右侧抽屉：聚合类目展示细项拆解、口径提示与抽屉内跨年切换，Esc 可关闭
+    await fiscalSankey
+      .locator('.re-sankey-node', { hasText: '土地与房产相关税' })
+      .click({ force: true });
+    const drillDrawer = page.locator('.ant-drawer-content');
+    await expect(drillDrawer).toBeVisible();
+    await expect(drillDrawer.getByText('房地产相关 5 税明细')).toBeVisible();
+    await expect(drillDrawer.getByText('契税', { exact: true })).toBeVisible();
+    await expect(drillDrawer.getByText('土地增值税', { exact: true })).toBeVisible();
+    await expect(drillDrawer.getByText('2012–2025 历年规模与占比')).toBeVisible();
+    await expect(drillDrawer.getByText(/2012–2015 年财政部快报未单列房产税/)).toBeVisible();
+
+    // 抽屉内切换年份至 2014 年，校验自动切换为 4 税明细与口径提示
+    await drillDrawer.locator('.ant-select').first().click();
+    await page.locator('.ant-select-item-option', { hasText: '2014 年' }).click();
+    await expect(drillDrawer.getByText('房地产相关 4 税明细')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(drillDrawer).toBeHidden();
+
+    // 切回 2025 年并验证点击流向条也能打开对应类目下钻
+    await fiscalSankey.locator('.ant-select').first().click();
+    await page.locator('.ant-select-item-option', { hasText: '2025 年' }).click();
+    await fiscalSankey.locator('.re-sankey-link').first().click({ force: true });
+    await expect(drillDrawer).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(drillDrawer).toBeHidden();
+
+    await fiscalSankey
+      .locator('.re-sankey-node', { hasText: '国有土地出让收入' })
+      .click({ force: true });
+    await expect(drillDrawer).toBeVisible();
+    await expect(drillDrawer.getByText(/2021 年 · 较峰 -52\.3%/)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(drillDrawer).toBeHidden();
+
     await fiscalSankey.locator('.ant-select').first().click();
     await page.locator('.ant-select-item-option', { hasText: '2012 年' }).click();
     await expect(fiscalSankey.getByText('16.18 万亿元')).toBeVisible();
@@ -216,15 +251,19 @@ test.describe('西安楼市数据看板', () => {
     await page.goto('/view/real-estate');
     await expect(page.getByRole('heading', { name: '西安与 70 城同比' })).toBeVisible();
     await expect(page.getByTestId('community-login-overlay')).toBeVisible();
-    // 移动端点击含长备注的桑基图节点（赤字/举债及结转补口）后仍无页面横向溢出
+    // 移动端点击桑基图节点（赤字/举债及结转补口）打开下钻抽屉后，页面与抽屉内部均无横向溢出
     const deficitBar = page
       .locator('section[aria-label="国家财政收支结构"] .re-sankey-node')
       .filter({ hasText: '赤字/举债及结转补口' })
       .locator('rect');
     await deficitBar.click({ force: true });
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth
-    );
+    await expect(page.locator('.ant-drawer-content')).toBeVisible();
+    const overflow = await page.evaluate(() => {
+      const bodyEl = document.querySelector('.ant-drawer-body');
+      const pageOverflow = document.documentElement.scrollWidth > window.innerWidth;
+      const drawerOverflow = bodyEl ? bodyEl.scrollWidth > bodyEl.clientWidth + 1 : false;
+      return pageOverflow || drawerOverflow;
+    });
     expect(overflow).toBe(false);
   });
 });
