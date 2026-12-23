@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Select } from 'antd';
 
 import { buildFiscalNodeDrilldown } from '@/lib/real-estate/fiscal-drilldown';
@@ -335,6 +335,8 @@ export function NationalFiscalSankeyChart() {
   const [hover, setHover] = useState<HoverTarget>(null);
   const [selectedNodeKey, setSelectedNodeKey] = useState<string | null>(null);
   const [stageRect, setStageRect] = useState<DOMRect | null>(null);
+  const nodeRefs = useRef<Map<string, SVGGElement>>(new Map());
+  const restoreFocusKeyRef = useRef<string | null>(null);
 
   const record = useMemo(() => findFiscalRecord(selectedYear), [selectedYear]);
   const summary = useMemo(() => getFiscalYearSummary(record), [record]);
@@ -351,11 +353,24 @@ export function NationalFiscalSankeyChart() {
     [record.year, mode, selectedNodeKey]
   );
 
+  useEffect(() => {
+    if (!drilldownDetail && restoreFocusKeyRef.current) {
+      const targetKey = restoreFocusKeyRef.current;
+      restoreFocusKeyRef.current = null;
+      nodeRefs.current.get(targetKey)?.focus({ preventScroll: true });
+    }
+  }, [drilldownDetail]);
+
   const tooltipPos = computeTooltipPosition(hover, stageRect);
 
   const openNodeDrilldown = (node: FiscalSankeyNode) => {
     setHover(null);
     setSelectedNodeKey(node.depth === 1 ? 'pool' : node.name);
+  };
+
+  const closeNodeDrilldown = () => {
+    restoreFocusKeyRef.current = drilldownDetail?.stableKey ?? selectedNodeKey;
+    setSelectedNodeKey(null);
   };
 
   const handleNodeKeyDown = (e: KeyboardEvent<SVGGElement>, node: FiscalSankeyNode) => {
@@ -456,7 +471,7 @@ export function NationalFiscalSankeyChart() {
       {drilldownDetail ? (
         <FiscalDrilldownPanel
           detail={drilldownDetail}
-          onBack={() => setSelectedNodeKey(null)}
+          onBack={closeNodeDrilldown}
           onSelectYear={(yr) => setSelectedYear(yr)}
         />
       ) : (
@@ -560,9 +575,14 @@ export function NationalFiscalSankeyChart() {
                       const dimmed = isNodeDimmed(hover, item.index, graph.links);
                       const isLeft = node.depth === 0;
                       const isMiddle = node.depth === 1;
+                      const nodeKey = isMiddle ? 'pool' : node.name;
                       return (
                         <g
                           key={node.name}
+                          ref={(el) => {
+                            if (el) nodeRefs.current.set(nodeKey, el);
+                            else nodeRefs.current.delete(nodeKey);
+                          }}
                           role="button"
                           tabIndex={0}
                           aria-label={`查看${node.name}下钻详情`}

@@ -219,6 +219,15 @@ test.describe('西安楼市数据看板', () => {
     await drillPanel.getByRole('button', { name: '返回收支全景' }).click();
     await expect(drillPanel).toHaveCount(0);
 
+    // 键盘焦点管理回归：聚焦节点按 Enter 进入后聚焦返回按钮，按 Esc 退出后焦点回到原节点
+    const landNode = fiscalSankey.locator('.re-sankey-node', { hasText: '国有土地出让收入' });
+    await landNode.focus();
+    await page.keyboard.press('Enter');
+    await expect(drillPanel.getByRole('button', { name: '返回收支全景' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(drillPanel).toHaveCount(0);
+    await expect(landNode).toBeFocused();
+
     await fiscalSankey.locator('.ant-select').first().click();
     await page.locator('.ant-select-item-option', { hasText: '2012 年' }).click();
     await expect(fiscalSankey.getByText('16.18 万亿元')).toBeVisible();

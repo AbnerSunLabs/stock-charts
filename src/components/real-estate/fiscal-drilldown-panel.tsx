@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import {
   Bar,
   CartesianGrid,
@@ -53,6 +53,12 @@ export function FiscalDrilldownPanel({
   onBack,
   onSelectYear,
 }: FiscalDrilldownPanelProps) {
+  const backBtnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    backBtnRef.current?.focus({ preventScroll: true });
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (
@@ -84,6 +90,7 @@ export function FiscalDrilldownPanel({
       <div className="re-drill-topbar">
         <div className="re-drill-topbar-left">
           <button
+            ref={backBtnRef}
             type="button"
             className="re-drill-back-btn"
             data-export-ignore="true"
