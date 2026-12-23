@@ -566,21 +566,23 @@
   height: 34px;
   padding: 0;
   border-radius: 8px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-card);
-  color: var(--text-secondary);
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
   cursor: pointer;
   flex: none;
   transition:
-    background-color var(--motion-duration-micro) var(--motion-ease-out),
-    border-color var(--motion-duration-micro) var(--motion-ease-out),
-    color var(--motion-duration-micro) var(--motion-ease-out);
+    color var(--motion-duration-micro) var(--motion-ease-out),
+    transform var(--motion-duration-micro) var(--motion-ease-out);
 }
 
 .re-drill-close-btn:hover {
-  background: var(--accent-soft);
-  border-color: var(--border-selected);
-  color: var(--text-accent);
+  background: transparent;
+  color: var(--text-primary);
+}
+
+.re-drill-close-btn:active {
+  transform: scale(0.94);
 }
 
 .re-drill-close-btn:focus-visible {

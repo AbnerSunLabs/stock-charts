@@ -44,6 +44,7 @@ function fmtYoy(yoy: number | null, yoyLabel?: string): string {
 
 export interface FiscalDrilldownPanelProps {
   detail: FiscalDrilldownDetail;
+  autoFocusClose?: boolean;
   onBack: () => void;
   onSelectYear: (year: number) => void;
 }
@@ -51,14 +52,17 @@ export interface FiscalDrilldownPanelProps {
 /** 国家财政收支桑基图原地宽屏下钻视图：直接替换桑基图区块，支持一键返回全景与 PNG 导出。 */
 export function FiscalDrilldownPanel({
   detail,
+  autoFocusClose = false,
   onBack,
   onSelectYear,
 }: FiscalDrilldownPanelProps) {
   const backBtnRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    backBtnRef.current?.focus({ preventScroll: true });
-  }, []);
+    if (autoFocusClose) {
+      backBtnRef.current?.focus({ preventScroll: true });
+    }
+  }, [autoFocusClose]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

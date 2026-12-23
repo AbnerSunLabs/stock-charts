@@ -334,6 +334,7 @@ export function NationalFiscalSankeyChart() {
   const [mode, setMode] = useState<FiscalSankeyMode>('category');
   const [hover, setHover] = useState<HoverTarget>(null);
   const [selectedNodeKey, setSelectedNodeKey] = useState<string | null>(null);
+  const [openedByKeyboard, setOpenedByKeyboard] = useState<boolean>(false);
   const [stageRect, setStageRect] = useState<DOMRect | null>(null);
   const nodeRefs = useRef<Map<string, SVGGElement>>(new Map());
   const restoreFocusKeyRef = useRef<string | null>(null);
@@ -363,20 +364,22 @@ export function NationalFiscalSankeyChart() {
 
   const tooltipPos = computeTooltipPosition(hover, stageRect);
 
-  const openNodeDrilldown = (node: FiscalSankeyNode) => {
+  const openNodeDrilldown = (node: FiscalSankeyNode, byKeyboard = false) => {
     setHover(null);
+    setOpenedByKeyboard(byKeyboard);
     setSelectedNodeKey(node.depth === 1 ? 'pool' : node.name);
   };
 
   const closeNodeDrilldown = () => {
     restoreFocusKeyRef.current = drilldownDetail?.stableKey ?? selectedNodeKey;
+    setOpenedByKeyboard(false);
     setSelectedNodeKey(null);
   };
 
   const handleNodeKeyDown = (e: KeyboardEvent<SVGGElement>, node: FiscalSankeyNode) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      openNodeDrilldown(node);
+      openNodeDrilldown(node, true);
     }
   };
 
@@ -471,6 +474,7 @@ export function NationalFiscalSankeyChart() {
       {drilldownDetail ? (
         <FiscalDrilldownPanel
           detail={drilldownDetail}
+          autoFocusClose={openedByKeyboard}
           onBack={closeNodeDrilldown}
           onSelectYear={(yr) => setSelectedYear(yr)}
         />
