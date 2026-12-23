@@ -80,22 +80,15 @@ export function FiscalDrilldownDrawer({
       className="re-drill-drawer"
       title={
         detail ? (
-          <div className="re-drill-title-wrap">
-            <span
-              className="re-drill-dot"
-              style={{ backgroundColor: detail.color }}
-              aria-hidden="true"
-            />
-            <div className="re-drill-title-text">
-              <span className="re-drill-name">{detail.name}</span>
-              <span className="re-drill-badges">
-                <span>{detail.selectedYear} 年</span>
-                <span>·</span>
-                <span>{detail.directionLabel}</span>
-                <span>·</span>
-                <span>{detail.budgetLabel}</span>
-              </span>
-            </div>
+          <div className="re-drill-title-text">
+            <span className="re-drill-name">{detail.name}</span>
+            <span className="re-drill-badges">
+              <span>{detail.selectedYear} 年</span>
+              <span>·</span>
+              <span>{detail.directionLabel}</span>
+              <span>·</span>
+              <span>{detail.budgetLabel}</span>
+            </span>
           </div>
         ) : null
       }

@@ -526,20 +526,6 @@
   color: var(--text-muted);
 }
 
-.re-drill-title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.re-drill-dot {
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  flex: none;
-}
-
 .re-drill-title-text {
   display: flex;
   flex-direction: column;
