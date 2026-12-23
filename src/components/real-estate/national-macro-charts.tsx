@@ -163,7 +163,7 @@ function RealEstateDevInvestCard() {
               : '—'}
           </span>
           <span className="re-meta">
-            区间峰值 {formatSignedPct(summary.peak.yoy)}（{summary.peak.ym}）
+            历史峰值 {formatSignedPct(summary.peak.yoy)}（{summary.peak.ym}）
           </span>
         </div>
       </div>
@@ -292,13 +292,21 @@ function HouseholdLeverageCard() {
             数据源自国际清算银行（BIS）Total Credit 数据库，口径为「居民及为居民服务的非营利机构总信贷占名义 GDP 比重（%）」。
           </p>
           <p>
-            2006 年以来中国居民杠杆率随城镇化与按揭扩张快速抬升，
+            2006 年以来中国居民杠杆率随城镇化与按揭扩张快速抬升
             {summary.cnPeakQuarter && summary.cnPeakVal != null
-              ? `于 ${summary.cnPeakQuarter} 触及 ${summary.cnPeakVal.toFixed(1)}% 峰值后逐步回落；`
+              ? `，于 ${summary.cnPeakQuarter} 触及 ${summary.cnPeakVal.toFixed(1)}% 峰值后逐步回落`
               : ''}
-            截至 {summary.latestQuarter} 录得 {fmtPctOrDash(summary.cn)}，低于发达经济体均值（
-            {fmtPctOrDash(summary.developed)}），但高于欧元区（{fmtPctOrDash(summary.euro)}）与新兴市场均值（
-            {fmtPctOrDash(summary.emerging)}）。
+            。
+            {summary.cn != null &&
+            summary.developed != null &&
+            summary.euro != null &&
+            summary.emerging != null
+              ? `截至 ${summary.latestQuarter} 录得 ${summary.cn.toFixed(1)}%，${
+                  summary.cn < summary.developed ? '低于' : '高于或持平于'
+                }发达经济体均值（${summary.developed.toFixed(1)}%），${
+                  summary.cn > summary.euro ? '高于' : '低于或持平于'
+                }欧元区（${summary.euro.toFixed(1)}%）与新兴市场均值（${summary.emerging.toFixed(1)}%）。`
+              : `截至 ${summary.latestQuarter} 部分经济体最新季度数据尚未发布。`}
           </p>
         </>
       }

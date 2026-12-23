@@ -151,6 +151,7 @@ test.describe('西安楼市数据看板', () => {
 
     await city70Card.getByRole('button', { name: '1 年' }).click();
     await expect(city70Card.locator('.recharts-cartesian-axis-tick-value', { hasText: '25-10' })).toHaveCount(0);
+    await expect(city70Card.locator('.recharts-cartesian-axis-tick-value', { hasText: '25-12' }).first()).toBeVisible();
 
     await city70Card.getByRole('button', { name: '90–144㎡' }).click();
     await expect(city70Card.getByText('数据截至 2026-11 · 90–144㎡（共 70 城同图）')).toBeVisible();
@@ -162,6 +163,12 @@ test.describe('西安楼市数据看板', () => {
     await page.locator('.ant-select-item-option', { hasText: '成都' }).first().click();
     await expect(city70Card.locator('.re-legend-pill', { hasText: '成都' })).toBeVisible();
     await expect(city70Card.locator('.re-legend-pill', { hasText: '其余 63 城' })).toBeVisible();
+
+    // 验证 70 城走势导出 PNG 正常触发
+    const city70DownloadPromise = page.waitForEvent('download');
+    await city70Card.getByRole('button', { name: '下载70 城二手住宅房价走势图片' }).click();
+    const city70Download = await city70DownloadPromise;
+    expect(city70Download.suggestedFilename()).toMatch(/\.png$/);
 
     await city70Card.getByRole('button', { name: '同比涨跌' }).click();
     await expect(city70Card.getByRole('button', { name: '同比涨跌' })).toHaveAttribute('aria-pressed', 'true');

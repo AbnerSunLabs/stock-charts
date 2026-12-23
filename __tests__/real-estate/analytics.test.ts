@@ -158,6 +158,32 @@ describe('real-estate analytics pure functions', () => {
     expect(midRes.series[2]['北京']).toBeNull();
   });
 
+  it('sliceByTimeSpan and buildAll70CityTrendSeries keep strict 12-calendar-month window when a month is missing', () => {
+    const months = [
+      '2025-10', '2025-11', '2025-12',
+      // 故意缺失 2026-01
+      '2026-02', '2026-03', '2026-04', '2026-05', '2026-06',
+      '2026-07', '2026-08', '2026-09', '2026-10', '2026-11',
+    ];
+    const rows: Nbs70CityRow[] = months.map((ym) => ({
+      ym,
+      city: '北京',
+      all_mom: 100.0,
+      all_yoy: 99.0,
+      mid_mom: 100.0,
+      mid_yoy: 99.0,
+      base_year: 2025,
+      published_date: null,
+      source_url: '',
+    }));
+
+    const res = buildAll70CityTrendSeries(rows, 'all', 'yoy', '1y');
+    expect(res.series).toHaveLength(12);
+    expect(res.series[0].ym).toBe('2025-12');
+    expect(res.series[res.series.length - 1].ym).toBe('2026-11');
+    expect(res.series.find((r) => r.ym === '2026-01')?.['北京']).toBeNull();
+  });
+
   it('toSafeExternalUrl allows only http/https protocols', () => {
     expect(toSafeExternalUrl('https://www.stats.gov.cn/a.html')).toBe('https://www.stats.gov.cn/a.html');
     expect(toSafeExternalUrl('javascript:alert(1)')).toBeNull();

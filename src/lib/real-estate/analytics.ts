@@ -123,16 +123,29 @@ export function toSafeExternalUrl(raw: string | null | undefined): string | null
   }
 }
 
-/** 按时间跨度截取按 ym 升序排列的记录列表。 */
+/** 将 YYYY-MM 按自然月偏移 deltaMonths 个月。 */
+function shiftCalendarYm(ym: string, deltaMonths: number): string {
+  const total =
+    Number.parseInt(ym.slice(0, 4), 10) * 12 +
+    (Number.parseInt(ym.slice(5, 7), 10) - 1) +
+    deltaMonths;
+  const y = Math.floor(total / 12);
+  const m = (total % 12) + 1;
+  return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}`;
+}
+
+/** 按真实自然月时间跨度截取按 ym 升序排列的记录列表（缺月时不向更早月份顺延）。 */
 export function sliceByTimeSpan<T extends { ym: string }>(
   rows: readonly T[],
   span: TimeSpanOption
 ): T[] {
   if (span === 'all' || rows.length === 0) return [...rows];
   const months = span === '1y' ? 12 : span === '3y' ? 36 : 60;
-  const uniqueYms = Array.from(new Set(rows.map((r) => r.ym))).sort();
-  if (uniqueYms.length <= months) return [...rows];
-  const cutoff = uniqueYms[uniqueYms.length - months];
+  let latestYm = rows[0].ym;
+  for (let i = 1; i < rows.length; i += 1) {
+    if (rows[i].ym > latestYm) latestYm = rows[i].ym;
+  }
+  const cutoff = shiftCalendarYm(latestYm, -(months - 1));
   return rows.filter((r) => r.ym >= cutoff);
 }
 
