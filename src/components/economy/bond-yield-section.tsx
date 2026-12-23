@@ -15,6 +15,17 @@ import {
 } from 'recharts';
 
 import {
+  SHARP_CROSSHAIR_CURSOR,
+  SHARP_GRID_PROPS,
+  SHARP_PALETTE,
+  SHARP_STROKE,
+  SHARP_X_AXIS_PROPS,
+  SHARP_Y_AXIS_PROPS,
+  SHARP_ZERO_LINE_PROPS,
+  computeZeroGradientOffset,
+  sharpActiveDot,
+} from '@/lib/charts/sharp-chart-theme';
+import {
   buildBondYieldSummary,
   buildSpreadSeries,
   buildSpreadSummary,
@@ -43,15 +54,15 @@ const BOND_SPAN_OPTIONS: readonly { value: EconomySpanOption; label: string }[] 
 type BondSeriesKey = 'us' | 'cn' | 'jp';
 
 const BOND_SERIES_META: readonly { key: BondSeriesKey; label: string; color: string }[] = [
-  { key: 'us', label: '美国 10Y', color: '#2563eb' },
-  { key: 'cn', label: '中国 10Y', color: '#dc2626' },
-  { key: 'jp', label: '日本 10Y', color: '#0f9d7a' },
+  { key: 'us', label: '美国 10Y', color: SHARP_PALETTE.cobalt },
+  { key: 'cn', label: '中国 10Y', color: SHARP_PALETTE.crimson },
+  { key: 'jp', label: '日本 10Y', color: SHARP_PALETTE.teal },
 ];
 
-const COLOR_SPREAD_AREA = 'rgba(59, 115, 240, 0.24)';
-const COLOR_SPREAD_LINE = '#3b73f0';
-const COLOR_US_SPREAD = '#dc2626';
-const COLOR_CN_SPREAD = '#6366f1';
+const COLOR_SPREAD_LINE = SHARP_PALETTE.slate;
+const COLOR_US_SPREAD = SHARP_PALETTE.cobalt;
+const COLOR_CN_SPREAD = SHARP_PALETTE.crimson;
+const SPREAD_GRADIENT_ID = 'eco-us-cn-spread-grad';
 
 function formatRate(val: number | null): string {
   return val == null ? '休市' : `${val.toFixed(2)}%`;
@@ -173,22 +184,23 @@ function ThreeCountryYieldCard() {
       <div className="eco-chart-wrap">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={chartData} margin={{ left: 0, right: 16, top: 14, bottom: 4 }}>
-            <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
+            <CartesianGrid {...SHARP_GRID_PROPS} />
             <XAxis
               dataKey="date"
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+              {...SHARP_X_AXIS_PROPS}
               tickFormatter={(v: string) => v.slice(0, 7)}
               minTickGap={32}
             />
             <YAxis
-              width={46}
+              width={44}
               domain={[-1, 6]}
               ticks={[-1, 0, 1, 2, 3, 4, 5, 6]}
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+              {...SHARP_Y_AXIS_PROPS}
               tickFormatter={(v: number) => `${v}%`}
             />
-            <ReferenceLine y={0} stroke="var(--border-muted)" strokeDasharray="4 4" />
+            <ReferenceLine y={0} {...SHARP_ZERO_LINE_PROPS} />
             <Tooltip
+              cursor={SHARP_CROSSHAIR_CURSOR}
               content={({ active, payload }) => {
                 const row = payload?.[0]?.payload as BondYieldPoint | undefined;
                 if (!active || !row) return null;
@@ -196,9 +208,9 @@ function ThreeCountryYieldCard() {
                   <EconomyTooltipCard
                     title={row.date}
                     rows={[
-                      { label: '美国 10Y', value: formatRate(row.us), color: '#2563eb' },
-                      { label: '中国 10Y', value: formatRate(row.cn), color: '#dc2626' },
-                      { label: '日本 10Y', value: formatRate(row.jp), color: '#0f9d7a' },
+                      { label: '美国 10Y', value: formatRate(row.us), color: SHARP_PALETTE.cobalt },
+                      { label: '中国 10Y', value: formatRate(row.cn), color: SHARP_PALETTE.crimson },
+                      { label: '日本 10Y', value: formatRate(row.jp), color: SHARP_PALETTE.teal },
                     ]}
                   />
                 );
@@ -206,36 +218,39 @@ function ThreeCountryYieldCard() {
             />
             {!hidden.us ? (
               <Line
-                type="monotone"
+                type="linear"
                 dataKey="us"
                 name="美国 10Y"
-                stroke="#2563eb"
-                strokeWidth={2}
+                stroke={SHARP_PALETTE.cobalt}
+                strokeWidth={SHARP_STROKE.secondary}
                 dot={false}
+                activeDot={sharpActiveDot(SHARP_PALETTE.cobalt)}
                 connectNulls
                 isAnimationActive={false}
               />
             ) : null}
             {!hidden.cn ? (
               <Line
-                type="monotone"
+                type="linear"
                 dataKey="cn"
                 name="中国 10Y"
-                stroke="#dc2626"
-                strokeWidth={2.2}
+                stroke={SHARP_PALETTE.crimson}
+                strokeWidth={SHARP_STROKE.primary}
                 dot={false}
+                activeDot={sharpActiveDot(SHARP_PALETTE.crimson)}
                 connectNulls
                 isAnimationActive={false}
               />
             ) : null}
             {!hidden.jp ? (
               <Line
-                type="monotone"
+                type="linear"
                 dataKey="jp"
                 name="日本 10Y"
-                stroke="#0f9d7a"
-                strokeWidth={2}
+                stroke={SHARP_PALETTE.teal}
+                strokeWidth={SHARP_STROKE.secondary}
                 dot={false}
+                activeDot={sharpActiveDot(SHARP_PALETTE.teal)}
                 connectNulls
                 isAnimationActive={false}
               />
@@ -252,6 +267,10 @@ function UsChinaSpreadCard() {
   const [span, setSpan] = useState<EconomySpanOption>('all');
   const summary = useMemo(() => buildSpreadSummary(BOND_YIELD_DATA), []);
   const chartData = useMemo(() => buildSpreadSeries(BOND_YIELD_DATA, span), [span]);
+  const zeroOffset = useMemo(
+    () => computeZeroGradientOffset(chartData.map((d) => d.spread)),
+    [chartData]
+  );
 
   if (!summary) return null;
 
@@ -267,7 +286,7 @@ function UsChinaSpreadCard() {
           <span className="eco-legend-tag">
             <span
               className="eco-legend-area"
-              style={{ backgroundColor: 'rgba(59, 115, 240, 0.42)' }}
+              style={{ backgroundColor: 'rgba(71, 85, 105, 0.35)' }}
               aria-hidden="true"
             />
             中美利差（右轴）
@@ -335,35 +354,38 @@ function UsChinaSpreadCard() {
       <div className="eco-chart-wrap">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={chartData} margin={{ left: 0, right: 8, top: 14, bottom: 4 }}>
-            <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
+            <defs>
+              <linearGradient id={SPREAD_GRADIENT_ID} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={COLOR_SPREAD_LINE} stopOpacity={0.24} />
+                <stop offset={`${(zeroOffset * 100).toFixed(1)}%`} stopColor={COLOR_SPREAD_LINE} stopOpacity={0.03} />
+                <stop offset="100%" stopColor={COLOR_SPREAD_LINE} stopOpacity={0.2} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid {...SHARP_GRID_PROPS} />
             <XAxis
               dataKey="date"
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+              {...SHARP_X_AXIS_PROPS}
               tickFormatter={(v: string) => v.slice(0, 7)}
               minTickGap={32}
             />
             <YAxis
               yAxisId="left"
-              width={46}
+              width={44}
               domain={[0, 6]}
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+              {...SHARP_Y_AXIS_PROPS}
               tickFormatter={(v: number) => `${v}%`}
             />
             <YAxis
               yAxisId="right"
               orientation="right"
-              width={50}
+              width={48}
               domain={[-3, 4]}
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+              {...SHARP_Y_AXIS_PROPS}
               tickFormatter={(v: number) => `${v > 0 ? '+' : ''}${v}%`}
             />
-            <ReferenceLine
-              yAxisId="right"
-              y={0}
-              stroke="var(--border-muted)"
-              strokeDasharray="4 4"
-            />
+            <ReferenceLine yAxisId="right" y={0} {...SHARP_ZERO_LINE_PROPS} />
             <Tooltip
+              cursor={SHARP_CROSSHAIR_CURSOR}
               content={({ active, payload }) => {
                 const row = payload?.[0]?.payload as UsChinaSpreadPoint | undefined;
                 if (!active || !row) return null;
@@ -385,32 +407,37 @@ function UsChinaSpreadCard() {
             />
             <Area
               yAxisId="right"
-              type="monotone"
+              type="linear"
               dataKey="spread"
               name="中美利差"
-              fill={COLOR_SPREAD_AREA}
-              stroke="none"
+              fill={`url(#${SPREAD_GRADIENT_ID})`}
+              stroke={COLOR_SPREAD_LINE}
+              strokeWidth={1}
+              strokeOpacity={0.45}
+              activeDot={sharpActiveDot(COLOR_SPREAD_LINE, 3)}
               baseValue={0}
               isAnimationActive={false}
             />
             <Line
               yAxisId="left"
-              type="monotone"
+              type="linear"
               dataKey="us"
               name="美国 10Y"
               stroke={COLOR_US_SPREAD}
-              strokeWidth={2}
+              strokeWidth={SHARP_STROKE.primary}
               dot={false}
+              activeDot={sharpActiveDot(COLOR_US_SPREAD)}
               isAnimationActive={false}
             />
             <Line
               yAxisId="left"
-              type="monotone"
+              type="linear"
               dataKey="cn"
               name="中国 10Y"
               stroke={COLOR_CN_SPREAD}
-              strokeWidth={2}
+              strokeWidth={SHARP_STROKE.primary}
               dot={false}
+              activeDot={sharpActiveDot(COLOR_CN_SPREAD)}
               isAnimationActive={false}
             />
           </ComposedChart>

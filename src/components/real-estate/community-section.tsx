@@ -13,6 +13,13 @@ import {
 } from 'recharts';
 
 import {
+  SHARP_GRID_PROPS,
+  SHARP_PALETTE,
+  SHARP_SCATTER_CURSOR,
+  SHARP_X_AXIS_PROPS,
+  SHARP_Y_AXIS_PROPS,
+} from '@/lib/charts/sharp-chart-theme';
+import {
   COMMUNITY_COLORS,
   buildCommunityScatter,
   type CommunityScatterPoint,
@@ -197,26 +204,26 @@ export function CommunitySection({
             {points.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <ScatterChart margin={{ left: 0, right: 14, top: 14, bottom: 4 }}>
-                  <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
+                  <CartesianGrid {...SHARP_GRID_PROPS} />
                   <XAxis
                     type="number"
                     dataKey="x"
                     domain={[-0.48, Math.max(0, ticks.length - 1) + 0.48]}
                     ticks={tickIndices}
-                    tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+                    {...SHARP_X_AXIS_PROPS}
                     tickFormatter={(idx: number) => ticks[idx]?.slice(2) ?? ''}
                     minTickGap={14}
                   />
                   <YAxis
                     type="number"
                     dataKey="unit_price_yuan"
-                    width={56}
+                    width={54}
                     domain={['auto', 'auto']}
-                    tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+                    {...SHARP_Y_AXIS_PROPS}
                     tickFormatter={(v: number) => v.toLocaleString('zh-CN')}
                   />
                   <Tooltip
-                    cursor={{ strokeDasharray: '3 3' }}
+                    cursor={SHARP_SCATTER_CURSOR}
                     content={({ active, payload }) => {
                       const row = payload?.[0]?.payload as CommunityScatterPoint | undefined;
                       if (!active || !row) return null;
@@ -228,7 +235,7 @@ export function CommunitySection({
                             {
                               label: '成交单价',
                               value: `${formatUnit(row)} 元/㎡`,
-                              color: COMMUNITY_COLORS[row.community_name] ?? '#3b73f0',
+                              color: COMMUNITY_COLORS[row.community_name] ?? SHARP_PALETTE.cobalt,
                             },
                             { label: '成交总额', value: `${row.total_price_wan} 万元` },
                             { label: '建筑面积', value: `${row.area_sqm} ㎡` },
@@ -248,15 +255,15 @@ export function CommunitySection({
                         payload?: CommunityScatterPoint;
                       };
                       if (p.cx == null || p.cy == null || !p.payload) return <g />;
-                      const color = COMMUNITY_COLORS[p.payload.community_name] ?? '#64748b';
+                      const color = COMMUNITY_COLORS[p.payload.community_name] ?? SHARP_PALETTE.slate;
                       return (
                         <circle
                           cx={p.cx}
                           cy={p.cy}
-                          r={p.payload.community_name === '中海天谷时代' ? 5.5 : 4.2}
+                          r={p.payload.community_name === '中海天谷时代' ? 4.8 : 3.8}
                           fill="var(--bg-card)"
                           stroke={color}
-                          strokeWidth={2}
+                          strokeWidth={1.75}
                         />
                       );
                     }}

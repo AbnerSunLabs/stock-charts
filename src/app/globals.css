@@ -57,6 +57,7 @@
   --motion-press-scale: 0.98;
   /* 骨架底色（修复历史未定义的 --bg-muted 引用） */
   --bg-skeleton: #e9edf2;
+  --chart-bar-muted: #7d8ea3;
   --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.06);
   --shadow-elevated: 0 4px 12px rgba(0, 0, 0, 0.08);
   /* 自适应页面宽度体系：

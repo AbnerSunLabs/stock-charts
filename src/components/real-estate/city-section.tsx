@@ -6,12 +6,24 @@ import {
   CartesianGrid,
   ComposedChart,
   Line,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
 
+import {
+  SHARP_BAR_RADIUS,
+  SHARP_BENCHMARK_LINE_PROPS,
+  SHARP_CROSSHAIR_CURSOR,
+  SHARP_GRID_PROPS,
+  SHARP_PALETTE,
+  SHARP_STROKE,
+  SHARP_X_AXIS_PROPS,
+  SHARP_Y_AXIS_PROPS,
+  sharpActiveDot,
+} from '@/lib/charts/sharp-chart-theme';
 import { buildZjjVolumeBuckets, countMissingCalendarMonths } from '@/lib/real-estate/analytics';
 import type {
   LprMonthlyRow,
@@ -130,10 +142,10 @@ export function CitySection({ zjjMonthly, lprMonthly }: CitySectionProps) {
       </div>
 
       <div className="re-legend-row">
-        <span className="re-legend-dot" style={{ ['--dot' as string]: '#7fa8ff' }}>
+        <span className="re-legend-dot" style={{ ['--dot' as string]: SHARP_PALETTE.steelBlue }}>
           二手住宅网签套数（左轴）
         </span>
-        <span className="re-legend-dot" style={{ ['--dot' as string]: '#171a24' }}>
+        <span className="re-legend-dot" style={{ ['--dot' as string]: SHARP_PALETTE.ink }}>
           近 3 个月总量同比（右轴）
         </span>
       </div>
@@ -141,28 +153,30 @@ export function CitySection({ zjjMonthly, lprMonthly }: CitySectionProps) {
       <div className="re-chart-wrap">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={buckets} margin={{ left: 0, right: 8, top: 14, bottom: 4 }}>
-            <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
+            <CartesianGrid {...SHARP_GRID_PROPS} />
             <XAxis
               dataKey="label"
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+              {...SHARP_X_AXIS_PROPS}
               tickFormatter={(v: string) =>
                 v.includes('~') ? `${v.slice(2, 4)}年1-2月` : v.slice(2)
               }
               minTickGap={20}
             />
             <YAxis
-              width={50}
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+              width={48}
+              {...SHARP_Y_AXIS_PROPS}
               tickFormatter={(v: number) => v.toLocaleString('zh-CN')}
             />
             <YAxis
               yAxisId="rate"
               orientation="right"
-              width={46}
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+              width={44}
+              {...SHARP_Y_AXIS_PROPS}
               tickFormatter={(v: number) => `${v}%`}
             />
+            <ReferenceLine yAxisId="rate" y={0} {...SHARP_BENCHMARK_LINE_PROPS} />
             <Tooltip
+              cursor={SHARP_CROSSHAIR_CURSOR}
               content={({ active, payload }) => {
                 const row = payload?.[0]?.payload as (typeof buckets)[number] | undefined;
                 if (!active || !row) return null;
@@ -175,7 +189,7 @@ export function CitySection({ zjjMonthly, lprMonthly }: CitySectionProps) {
                       {
                         label: isMerged ? '月均套数' : '网签套数',
                         value: `${row.resUnits.toLocaleString('zh-CN')} 套`,
-                        color: '#3b73f0',
+                        color: SHARP_PALETTE.steelBlue,
                       },
                       ...(row.sumUnits != null
                         ? [{ label: '1–2 月合计套数', value: `${row.sumUnits.toLocaleString('zh-CN')} 套` }]
@@ -183,6 +197,7 @@ export function CitySection({ zjjMonthly, lprMonthly }: CitySectionProps) {
                       {
                         label: '近 3 月同比',
                         value: formatSignedPct(row.roll3Yoy),
+                        color: SHARP_PALETTE.ink,
                         tone:
                           (row.roll3Yoy ?? 0) > 0
                             ? 'rise'
@@ -216,18 +231,20 @@ export function CitySection({ zjjMonthly, lprMonthly }: CitySectionProps) {
             />
             <Bar
               dataKey="resUnits"
-              fill="#92b3ff"
-              radius={[2, 2, 0, 0]}
-              maxBarSize={32}
+              fill={SHARP_PALETTE.steelBlue}
+              fillOpacity={0.65}
+              radius={SHARP_BAR_RADIUS}
+              maxBarSize={28}
               isAnimationActive={false}
             />
             <Line
               yAxisId="rate"
               type="linear"
               dataKey="roll3Yoy"
-              stroke="var(--text-primary)"
-              strokeWidth={1.8}
+              stroke={SHARP_PALETTE.ink}
+              strokeWidth={SHARP_STROKE.primary}
               dot={false}
+              activeDot={sharpActiveDot(SHARP_PALETTE.ink)}
               isAnimationActive={false}
             />
           </ComposedChart>
