@@ -212,7 +212,7 @@ function RealEstateDevInvestCard() {
             />
             <ReferenceLine y={0} {...SHARP_ZERO_LINE_PROPS} />
             <Tooltip
-              cursor={SHARP_BAR_CURSOR}
+              cursor={SHARP_CROSSHAIR_CURSOR}
               content={({ active, payload }) => {
                 const row = payload?.[0]?.payload as DevInvestChartDatum | undefined;
                 if (!active || !row) return null;
@@ -388,7 +388,7 @@ function HouseholdLeverageCard() {
               tickFormatter={(v: number) => `${v}%`}
             />
             <Tooltip
-              cursor={SHARP_BAR_CURSOR}
+              cursor={SHARP_CROSSHAIR_CURSOR}
               content={({ active, payload }) => {
                 const row = payload?.[0]?.payload as HouseholdLeveragePoint | undefined;
                 if (!active || !row) return null;
@@ -516,7 +516,7 @@ function PrivateDsrCompareCard() {
             />
             <ReferenceLine x={0} {...SHARP_BENCHMARK_LINE_PROPS} />
             <Tooltip
-              cursor={SHARP_BAR_CURSOR}
+              cursor={SHARP_CROSSHAIR_CURSOR}
               content={({ active, payload }) => {
                 const row = payload?.[0]?.payload as PrivateDsrAlignedPoint | undefined;
                 if (!active || !row) return null;

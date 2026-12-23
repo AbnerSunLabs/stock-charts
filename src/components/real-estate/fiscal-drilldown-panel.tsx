@@ -230,7 +230,7 @@ export function FiscalDrilldownPanel({
             <span className="re-legend-dot" style={{ ['--dot' as string]: detail.color }}>
               年度规模（左轴）
             </span>
-            <span className="re-legend-dot" style={{ ['--dot' as string]: SHARP_PALETTE.slate }}>
+            <span className="re-legend-dot" style={{ ['--dot' as string]: SHARP_PALETTE.ink }}>
               占财政总盘（右轴）
             </span>
           </div>
@@ -280,7 +280,7 @@ export function FiscalDrilldownPanel({
                             label: '占财政总盘',
                             value:
                               row.shareOfFlow != null ? `${row.shareOfFlow.toFixed(1)}%` : '—',
-                            color: SHARP_PALETTE.slate,
+                            color: SHARP_PALETTE.ink,
                           },
                           ...(row.yoy != null || row.yoyLabel
                             ? [
@@ -316,7 +316,7 @@ export function FiscalDrilldownPanel({
                       <Cell
                         key={entry.year}
                         fill={isSelected ? detail.color : SHARP_PALETTE.barMuted}
-                        fillOpacity={isSelected ? 1 : 0.88}
+                        fillOpacity={1}
                       />
                     );
                   })}
@@ -325,10 +325,10 @@ export function FiscalDrilldownPanel({
                   yAxisId="share"
                   type="linear"
                   dataKey="shareOfFlow"
-                  stroke={SHARP_PALETTE.slate}
+                  stroke={SHARP_PALETTE.ink}
                   strokeWidth={1.75}
-                  dot={sharpHollowDot(SHARP_PALETTE.slate, 2.4)}
-                  activeDot={sharpActiveDot(SHARP_PALETTE.slate, 3.8)}
+                  dot={sharpHollowDot(SHARP_PALETTE.ink, 2.4)}
+                  activeDot={sharpActiveDot(SHARP_PALETTE.ink, 3.8)}
                   connectNulls={false}
                   isAnimationActive={false}
                 />

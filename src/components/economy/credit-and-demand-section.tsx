@@ -320,7 +320,7 @@ function RetailSalesCard() {
     <EconomyChartCard
       anchorId="retailHeading"
       title="中国社会消费品零售总额当月同比"
-      subtitle="反映居民终端消费景气度的月度名义同比增速（%），0% 虚线为荣枯分界"
+      subtitle="反映居民终端消费景气度的月度名义同比增速（%），0% 基线为荣枯分界"
       asOfDate={`${summary.latest.ym}（月频）`}
       controls={
         <SpanToggle options={MONTHLY_SPAN_OPTIONS} value={span} onChange={setSpan} />

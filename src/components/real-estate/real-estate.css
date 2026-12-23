@@ -470,10 +470,17 @@
   min-width: 0;
 }
 
-.re-chart-wrap .recharts-wrapper:focus,
-.re-chart-wrap svg:focus,
-.re-chart-wrap svg *:focus {
+.re-chart-wrap .recharts-wrapper:focus:not(:focus-visible),
+.re-chart-wrap svg:focus:not(:focus-visible),
+.re-chart-wrap svg *:focus:not(:focus-visible) {
   outline: none;
+}
+
+.re-chart-wrap .recharts-wrapper:focus-visible,
+.re-chart-wrap svg:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
 .re-chart-wrap .recharts-cartesian-axis-tick-value,
@@ -789,10 +796,17 @@
   min-width: 0;
 }
 
-.re-drill-chart-wrap .recharts-wrapper:focus,
-.re-drill-chart-wrap svg:focus,
-.re-drill-chart-wrap svg *:focus {
+.re-drill-chart-wrap .recharts-wrapper:focus:not(:focus-visible),
+.re-drill-chart-wrap svg:focus:not(:focus-visible),
+.re-drill-chart-wrap svg *:focus:not(:focus-visible) {
   outline: none;
+}
+
+.re-drill-chart-wrap .recharts-wrapper:focus-visible,
+.re-drill-chart-wrap svg:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
 .re-drill-foot {
