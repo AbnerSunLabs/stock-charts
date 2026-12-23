@@ -64,6 +64,34 @@ export interface FixedAssetInvestPoint {
   amount: number | null;
 }
 
+/** 中国货币供应量 M1 / M2 同比及剪刀差月度记录。 */
+export interface MoneySupplyPoint {
+  /** 月份（YYYY-MM） */
+  ym: string;
+  /** M1 同比增速（%） */
+  m1Yoy: number;
+  /** M2 同比增速（%） */
+  m2Yoy: number;
+  /** M1 − M2 剪刀差（百分点） */
+  scissors: number;
+  /** M1 余额（万亿元） */
+  m1Balance: number | null;
+  /** M2 余额（万亿元） */
+  m2Balance: number | null;
+}
+
+/** M1 / M2 剪刀差核心摘要。 */
+export interface MoneySupplySummary {
+  latest: MoneySupplyPoint;
+  previous: MoneySupplyPoint | null;
+  /** 剪刀差较上月变化（百分点） */
+  scissorsDeltaPp: number | null;
+  /** 样本内剪刀差最高点 */
+  peak: MoneySupplyPoint;
+  /** 样本内剪刀差最低点 */
+  trough: MoneySupplyPoint;
+}
+
 /** 外部官方数据来源链接。 */
 export interface EconomySourceLink {
   href: string;

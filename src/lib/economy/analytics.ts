@@ -6,6 +6,8 @@ import type {
   EconomySpanOption,
   FixedAssetInvestPoint,
   LatestRateSnapshot,
+  MoneySupplyPoint,
+  MoneySupplySummary,
   MonthlyGrowthSummary,
   RetailSalesPoint,
   SectorPeakInfo,
@@ -174,6 +176,30 @@ export function buildFaiSummary(
   rows: readonly FixedAssetInvestPoint[]
 ): MonthlyGrowthSummary<FixedAssetInvestPoint> | null {
   return buildMonthlyGrowthSummary(rows);
+}
+
+/** 计算 M1 / M2 同比及剪刀差核心摘要（最新值、环比变化与极值）。 */
+export function buildMoneySupplySummary(
+  rows: readonly MoneySupplyPoint[]
+): MoneySupplySummary | null {
+  if (rows.length === 0) return null;
+  const latest = rows[rows.length - 1];
+  const previous = rows.length >= 2 ? rows[rows.length - 2] : null;
+  let peak = rows[0];
+  let trough = rows[0];
+  for (const row of rows) {
+    if (row.scissors > peak.scissors) peak = row;
+    if (row.scissors < trough.scissors) trough = row;
+  }
+  return {
+    latest,
+    previous,
+    scissorsDeltaPp: previous
+      ? Number((latest.scissors - previous.scissors).toFixed(2))
+      : null,
+    peak,
+    trough,
+  };
 }
 
 /** 格式化带正负号的数值文案，消除 -0.0 显示。 */

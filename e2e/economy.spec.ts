@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('宏观经济观察看板', () => {
-  test('从侧栏进入经济观察，展示 5 张核心图表且交互正常', async ({ page }) => {
+  test('从侧栏进入经济观察，展示 6 张核心图表且交互正常', async ({ page }) => {
     await page.goto('/view/sunburst');
 
     const economyNav = page.getByRole('link', {
@@ -14,11 +14,12 @@ test.describe('宏观经济观察看板', () => {
     await expect(page).toHaveURL(/\/view\/economy$/);
     await expect(economyNav).toHaveAttribute('aria-current', 'page');
 
-    // 校验 5 张核心图表按顺序渲染
+    // 校验 6 张核心图表按顺序渲染
     const expectedTitles = [
       '中 / 美 / 日 10 年期国债收益率',
       '中美 10 年期国债收益率差',
       '政府、非金融企业与居民部门社融增量',
+      'M1 与 M2 同比及剪刀差',
       '中国社会消费品零售总额当月同比',
       '中国固定资产投资累计同比',
     ];
@@ -28,9 +29,15 @@ test.describe('宏观经济观察看板', () => {
       await expect(cards.nth(i)).toHaveAttribute('aria-label', expectedTitles[i]);
     }
 
-    // 校验顶部快捷锚点跳转
-    await page.getByRole('link', { name: '社融分部门增量', exact: true }).click();
-    await expect(page).toHaveURL(/#tsfHeading$/);
+    // 校验顶部快捷锚点跳转（M1/M2 剪刀差）
+    await page.getByRole('link', { name: 'M1 与 M2 剪刀差', exact: true }).click();
+    await expect(page).toHaveURL(/#m1m2Heading$/);
+    const m1m2Card = page.getByRole('region', { name: 'M1 与 M2 同比及剪刀差' });
+    await expect(m1m2Card.getByText('-2.9%')).toBeVisible();
+    await expect(m1m2Card.locator('.recharts-line')).toHaveCount(2);
+    await expect(m1m2Card.locator('.recharts-area')).toHaveCount(1);
+    await m1m2Card.getByRole('button', { name: 'M1 − M2 剪刀差' }).click();
+    await expect(m1m2Card.locator('.recharts-area')).toHaveCount(0);
 
     // 校验时间范围切换与图例开关对图表渲染的真实生效
     const bondCard = page.getByRole('region', { name: '中 / 美 / 日 10 年期国债收益率' });

@@ -51,10 +51,10 @@ export const RESEARCH_TOOLS: readonly ResearchTool[] = [
     href: '/view/economy',
     label: '经济观察',
     category: '看宏观',
-    description: '从国债收益率与中美利差，到社融分部门、消费与固定资产投资，一层层看清宏观冷暖。',
-    detail: '国债利率 · 社融结构 · 消费投资',
+    description: '从国债收益率与中美利差，到社融分部门、M1/M2 剪刀差与消费投资，一层层看清宏观冷暖。',
+    detail: '国债利率 · 社融 M1/M2 · 消费投资',
     chart: 'economy',
-    alt: '三国 10 年期国债收益率、中美利差、社融分部门、社零与固定资产投资走势',
+    alt: '三国 10 年期国债收益率、中美利差、社融分部门、M1/M2 剪刀差、社零与固定资产投资走势',
   },
   {
     href: '/view/glossary',

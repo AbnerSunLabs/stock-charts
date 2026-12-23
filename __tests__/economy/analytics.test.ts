@@ -1,6 +1,7 @@
 import {
   buildBondYieldSummary,
   buildFaiSummary,
+  buildMoneySupplySummary,
   buildRetailSummary,
   buildSpreadSeries,
   buildSpreadSummary,
@@ -13,14 +14,16 @@ import {
   BOND_YIELD_DATA,
   ECONOMY_SOURCE_LINKS,
   FIXED_ASSET_INVEST_DATA,
+  MONEY_SUPPLY_DATA,
   RETAIL_SALES_DATA,
   TSF_SECTOR_DATA,
 } from '@/lib/economy/macro-dataset';
 
 describe('economy macro dataset integrity', () => {
-  it('包含完整且时间递增的 5 组官方指标序列', () => {
+  it('包含完整且时间递增的 6 组官方指标序列', () => {
     expect(BOND_YIELD_DATA.length).toBeGreaterThan(2000);
     expect(TSF_SECTOR_DATA.length).toBeGreaterThanOrEqual(100);
+    expect(MONEY_SUPPLY_DATA.length).toBeGreaterThanOrEqual(140);
     expect(RETAIL_SALES_DATA.length).toBeGreaterThanOrEqual(60);
     expect(FIXED_ASSET_INVEST_DATA.length).toBeGreaterThanOrEqual(60);
     expect(ECONOMY_SOURCE_LINKS.length).toBeGreaterThanOrEqual(4);
@@ -31,6 +34,13 @@ describe('economy macro dataset integrity', () => {
     }
     for (let i = 1; i < TSF_SECTOR_DATA.length; i += 1) {
       expect(TSF_SECTOR_DATA[i].ym > TSF_SECTOR_DATA[i - 1].ym).toBe(true);
+    }
+    for (let i = 1; i < MONEY_SUPPLY_DATA.length; i += 1) {
+      expect(MONEY_SUPPLY_DATA[i].ym > MONEY_SUPPLY_DATA[i - 1].ym).toBe(true);
+      expect(MONEY_SUPPLY_DATA[i].scissors).toBeCloseTo(
+        MONEY_SUPPLY_DATA[i].m1Yoy - MONEY_SUPPLY_DATA[i].m2Yoy,
+        2
+      );
     }
     for (let i = 1; i < RETAIL_SALES_DATA.length; i += 1) {
       expect(RETAIL_SALES_DATA[i].ym > RETAIL_SALES_DATA[i - 1].ym).toBe(true);
@@ -53,6 +63,11 @@ describe('economy macro dataset integrity', () => {
 
     const faiNov = FIXED_ASSET_INVEST_DATA.find((r) => r.ym === '2026-11');
     expect(faiNov?.yoy).toBeCloseTo(-8.9, 1);
+
+    const msNov = MONEY_SUPPLY_DATA.find((r) => r.ym === '2026-11');
+    expect(msNov?.m1Yoy).toBeCloseTo(4.2, 1);
+    expect(msNov?.m2Yoy).toBeCloseTo(7.1, 1);
+    expect(msNov?.scissors).toBeCloseTo(-2.9, 1);
   });
 });
 
@@ -108,6 +123,15 @@ describe('economy analytics pure functions', () => {
     expect(fai!.latest.yoy).toBeCloseTo(-8.9, 1);
     expect(fai!.previous?.yoy).toBeCloseTo(-8.1, 1);
     expect(fai!.deltaPp).toBeCloseTo(-0.8, 2);
+
+    const money = buildMoneySupplySummary(MONEY_SUPPLY_DATA);
+    expect(money).not.toBeNull();
+    expect(money!.latest.ym).toBe('2026-11');
+    expect(money!.latest.scissors).toBeCloseTo(-2.9, 1);
+    expect(money!.scissorsDeltaPp).toBeCloseTo(-0.2, 2);
+    expect(money!.peak.ym).toBe('2016-07');
+    expect(money!.trough.ym).toBe('2024-09');
+    expect(buildMoneySupplySummary([])).toBeNull();
   });
 
   it('formatSignedNumber 与 formatBp 正确处理正负号、零值与空值', () => {
