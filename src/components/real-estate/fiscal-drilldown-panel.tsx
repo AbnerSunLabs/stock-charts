@@ -15,6 +15,16 @@ import {
 } from 'recharts';
 
 import { CloseIcon } from '@/components/icons/line-icon';
+import {
+  SHARP_BAR_RADIUS,
+  SHARP_CROSSHAIR_CURSOR,
+  SHARP_GRID_PROPS,
+  SHARP_PALETTE,
+  SHARP_X_AXIS_PROPS,
+  SHARP_Y_AXIS_PROPS,
+  sharpActiveDot,
+  sharpHollowDot,
+} from '@/lib/charts/sharp-chart-theme';
 import { toSafeExternalUrl } from '@/lib/real-estate/analytics';
 import type {
   FiscalDrilldownDetail,
@@ -220,7 +230,7 @@ export function FiscalDrilldownPanel({
             <span className="re-legend-dot" style={{ ['--dot' as string]: detail.color }}>
               年度规模（左轴）
             </span>
-            <span className="re-legend-dot" style={{ ['--dot' as string]: '#64748b' }}>
+            <span className="re-legend-dot" style={{ ['--dot' as string]: SHARP_PALETTE.slate }}>
               占财政总盘（右轴）
             </span>
           </div>
@@ -231,25 +241,26 @@ export function FiscalDrilldownPanel({
                 accessibilityLayer={false}
                 margin={{ left: 0, right: 6, top: 10, bottom: 2 }}
               >
-                <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
+                <CartesianGrid {...SHARP_GRID_PROPS} />
                 <XAxis
                   dataKey="year"
-                  tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+                  {...SHARP_X_AXIS_PROPS}
                   tickFormatter={(v: number) => String(v).slice(2)}
                 />
                 <YAxis
-                  width={56}
-                  tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+                  width={54}
+                  {...SHARP_Y_AXIS_PROPS}
                   tickFormatter={fmtAxisAmount}
                 />
                 <YAxis
                   yAxisId="share"
                   orientation="right"
-                  width={42}
-                  tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+                  width={40}
+                  {...SHARP_Y_AXIS_PROPS}
                   tickFormatter={(v: number) => `${v}%`}
                 />
                 <Tooltip
+                  cursor={SHARP_CROSSHAIR_CURSOR}
                   content={({ active, payload }) => {
                     const row = payload?.[0]?.payload as
                       | FiscalDrilldownHistoryPoint
@@ -269,6 +280,7 @@ export function FiscalDrilldownPanel({
                             label: '占财政总盘',
                             value:
                               row.shareOfFlow != null ? `${row.shareOfFlow.toFixed(1)}%` : '—',
+                            color: SHARP_PALETTE.slate,
                           },
                           ...(row.yoy != null || row.yoyLabel
                             ? [
@@ -287,8 +299,8 @@ export function FiscalDrilldownPanel({
                 />
                 <Bar
                   dataKey="amount"
-                  radius={[3, 3, 0, 0]}
-                  maxBarSize={28}
+                  radius={SHARP_BAR_RADIUS}
+                  maxBarSize={26}
                   isAnimationActive={false}
                   cursor="pointer"
                   onClick={(barItem: { payload?: FiscalDrilldownHistoryPoint }) => {
@@ -298,21 +310,25 @@ export function FiscalDrilldownPanel({
                     }
                   }}
                 >
-                  {detail.history.map((entry) => (
-                    <Cell
-                      key={entry.year}
-                      fill={detail.color}
-                      fillOpacity={entry.year === detail.selectedYear ? 0.95 : 0.34}
-                    />
-                  ))}
+                  {detail.history.map((entry) => {
+                    const isSelected = entry.year === detail.selectedYear;
+                    return (
+                      <Cell
+                        key={entry.year}
+                        fill={isSelected ? detail.color : SHARP_PALETTE.barMuted}
+                        fillOpacity={isSelected ? 1 : 0.88}
+                      />
+                    );
+                  })}
                 </Bar>
                 <Line
                   yAxisId="share"
-                  type="monotone"
+                  type="linear"
                   dataKey="shareOfFlow"
-                  stroke="#64748b"
-                  strokeWidth={1.8}
-                  dot={{ r: 2.5, fill: '#64748b' }}
+                  stroke={SHARP_PALETTE.slate}
+                  strokeWidth={1.75}
+                  dot={sharpHollowDot(SHARP_PALETTE.slate, 2.4)}
+                  activeDot={sharpActiveDot(SHARP_PALETTE.slate, 3.8)}
                   connectNulls={false}
                   isAnimationActive={false}
                 />

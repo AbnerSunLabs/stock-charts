@@ -19,6 +19,19 @@ import {
 } from 'recharts';
 
 import {
+  SHARP_BAR_CURSOR,
+  SHARP_BAR_RADIUS,
+  SHARP_BENCHMARK_LINE_PROPS,
+  SHARP_CROSSHAIR_CURSOR,
+  SHARP_GRID_PROPS,
+  SHARP_PALETTE,
+  SHARP_STROKE,
+  SHARP_X_AXIS_PROPS,
+  SHARP_Y_AXIS_PROPS,
+  SHARP_ZERO_LINE_PROPS,
+  sharpActiveDot,
+} from '@/lib/charts/sharp-chart-theme';
+import {
   buildDevInvestSummary,
   buildDsrSummary,
   buildLeverageSummary,
@@ -39,7 +52,12 @@ import {
 } from '@/lib/real-estate/macro-real-estate-dataset';
 
 import { RealEstateChartCard } from './real-estate-chart-card';
-import { RealEstateTooltipCard, formatSignedPct, signedTone } from './tooltip-card';
+import {
+  RealEstateTooltipCard,
+  type TooltipRowItem,
+  formatSignedPct,
+  signedTone,
+} from './tooltip-card';
 
 type LeverageKey = 'cn' | 'developed' | 'euro' | 'emerging';
 
@@ -56,11 +74,13 @@ const LEV_SPAN_OPTIONS: readonly { value: MacroSpanOption; label: string }[] = [
 ];
 
 const LEV_SERIES_META: readonly { key: LeverageKey; label: string; color: string }[] = [
-  { key: 'developed', label: '发达经济体', color: '#dc2626' },
-  { key: 'cn', label: '中国', color: '#2563eb' },
-  { key: 'euro', label: '欧元区', color: '#7c3aed' },
-  { key: 'emerging', label: '新兴市场', color: '#d97706' },
+  { key: 'developed', label: '发达经济体', color: SHARP_PALETTE.crimson },
+  { key: 'cn', label: '中国', color: SHARP_PALETTE.cobalt },
+  { key: 'euro', label: '欧元区', color: SHARP_PALETTE.violet },
+  { key: 'emerging', label: '新兴市场', color: SHARP_PALETTE.amber },
 ];
+
+const DEV_INVEST_NEG_GRADIENT_ID = 're-dev-invest-neg-grad';
 
 const MONTH_OPTIONS = Array.from({ length: 12 }, (_, idx) => ({
   value: idx + 1,
@@ -177,28 +197,31 @@ function RealEstateDevInvestCard() {
       <div className="re-chart-wrap">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={chartData} margin={{ left: 0, right: 16, top: 14, bottom: 4 }}>
-            <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
-            <XAxis
-              dataKey="ym"
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
-              minTickGap={26}
-            />
+            <defs>
+              <linearGradient id={DEV_INVEST_NEG_GRADIENT_ID} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={SHARP_PALETTE.crimson} stopOpacity={0.03} />
+                <stop offset="100%" stopColor={SHARP_PALETTE.crimson} stopOpacity={0.22} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid {...SHARP_GRID_PROPS} />
+            <XAxis dataKey="ym" {...SHARP_X_AXIS_PROPS} minTickGap={26} />
             <YAxis
-              width={46}
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+              width={44}
+              {...SHARP_Y_AXIS_PROPS}
               tickFormatter={(v: number) => `${v}%`}
             />
-            <ReferenceLine y={0} stroke="var(--border-muted)" strokeDasharray="4 4" />
+            <ReferenceLine y={0} {...SHARP_ZERO_LINE_PROPS} />
             <Tooltip
+              cursor={SHARP_BAR_CURSOR}
               content={({ active, payload }) => {
                 const row = payload?.[0]?.payload as DevInvestChartDatum | undefined;
                 if (!active || !row) return null;
                 const monthNum = Number.parseInt(row.ym.slice(5), 10);
-                const rows = [
+                const rows: TooltipRowItem[] = [
                   {
                     label: '开发投资累计同比',
                     value: formatSignedPct(row.yoy),
-                    color: '#dc2626',
+                    color: SHARP_PALETTE.crimson,
                     tone: signedTone(row.yoy),
                   },
                 ];
@@ -206,7 +229,7 @@ function RealEstateDevInvestCard() {
                   rows.push({
                     label: '累计开发投资额',
                     value: `${Math.round(row.amountYi).toLocaleString('zh-CN')} 亿`,
-                    color: '#64748b',
+                    color: SHARP_PALETTE.slate,
                     tone: '',
                   });
                 }
@@ -220,20 +243,22 @@ function RealEstateDevInvestCard() {
               }}
             />
             <Area
-              type="monotone"
+              type="linear"
               dataKey="negYoy"
-              fill="rgba(220, 38, 38, 0.12)"
+              fill={`url(#${DEV_INVEST_NEG_GRADIENT_ID})`}
               stroke="none"
               baseValue={0}
+              activeDot={false}
               isAnimationActive={false}
             />
             <Line
-              type="monotone"
+              type="linear"
               dataKey="yoy"
               name="开发投资累计同比"
-              stroke="#dc2626"
-              strokeWidth={2.4}
+              stroke={SHARP_PALETTE.crimson}
+              strokeWidth={SHARP_STROKE.primary}
               dot={false}
+              activeDot={sharpActiveDot(SHARP_PALETTE.crimson)}
               isAnimationActive={false}
             />
           </ComposedChart>
@@ -354,19 +379,16 @@ function HouseholdLeverageCard() {
       <div className="re-chart-wrap">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={chartData} margin={{ left: 0, right: 16, top: 14, bottom: 4 }}>
-            <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
-            <XAxis
-              dataKey="quarter"
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
-              minTickGap={28}
-            />
+            <CartesianGrid {...SHARP_GRID_PROPS} />
+            <XAxis dataKey="quarter" {...SHARP_X_AXIS_PROPS} minTickGap={28} />
             <YAxis
-              width={46}
+              width={44}
               domain={[10, 90]}
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+              {...SHARP_Y_AXIS_PROPS}
               tickFormatter={(v: number) => `${v}%`}
             />
             <Tooltip
+              cursor={SHARP_BAR_CURSOR}
               content={({ active, payload }) => {
                 const row = payload?.[0]?.payload as HouseholdLeveragePoint | undefined;
                 if (!active || !row) return null;
@@ -388,12 +410,13 @@ function HouseholdLeverageCard() {
               hidden[item.key] ? null : (
                 <Line
                   key={item.key}
-                  type="monotone"
+                  type="linear"
                   dataKey={item.key}
                   name={item.label}
                   stroke={item.color}
-                  strokeWidth={item.key === 'cn' ? 2.5 : 2}
+                  strokeWidth={item.key === 'cn' ? SHARP_STROKE.primary : SHARP_STROKE.secondary}
                   dot={false}
+                  activeDot={sharpActiveDot(item.color)}
                   connectNulls
                   isAnimationActive={false}
                 />
@@ -420,11 +443,19 @@ function PrivateDsrCompareCard() {
       legend={
         <div className="re-legend-toggle-row">
           <span className="re-legend-pill">
-            <span className="re-legend-swatch" style={{ backgroundColor: '#2563eb' }} aria-hidden="true" />
+            <span
+              className="re-legend-swatch"
+              style={{ backgroundColor: SHARP_PALETTE.cobalt }}
+              aria-hidden="true"
+            />
             中国（2020Q3 = 0）
           </span>
           <span className="re-legend-pill">
-            <span className="re-legend-swatch" style={{ backgroundColor: '#db2777' }} aria-hidden="true" />
+            <span
+              className="re-legend-swatch"
+              style={{ backgroundColor: SHARP_PALETTE.magenta }}
+              aria-hidden="true"
+            />
             美国（2007Q4 = 0）
           </span>
         </div>
@@ -470,21 +501,22 @@ function PrivateDsrCompareCard() {
             data={[...BIS_PRIVATE_DSR_ALIGNED_DATA]}
             margin={{ left: 0, right: 16, top: 14, bottom: 4 }}
           >
-            <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
+            <CartesianGrid {...SHARP_GRID_PROPS} />
             <XAxis
               dataKey="offset"
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+              {...SHARP_X_AXIS_PROPS}
               tickFormatter={(v: number) => (v === 0 ? '0(起点)' : v > 0 ? `+${v}Q` : `${v}Q`)}
               minTickGap={22}
             />
             <YAxis
-              width={46}
+              width={44}
               domain={[14, 20]}
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+              {...SHARP_Y_AXIS_PROPS}
               tickFormatter={(v: number) => `${v}%`}
             />
-            <ReferenceLine x={0} stroke="var(--text-muted)" strokeDasharray="4 4" />
+            <ReferenceLine x={0} {...SHARP_BENCHMARK_LINE_PROPS} />
             <Tooltip
+              cursor={SHARP_BAR_CURSOR}
               content={({ active, payload }) => {
                 const row = payload?.[0]?.payload as PrivateDsrAlignedPoint | undefined;
                 if (!active || !row) return null;
@@ -497,12 +529,12 @@ function PrivateDsrCompareCard() {
                       {
                         label: `中国（${row.cnQuarter}）`,
                         value: row.cn != null ? `${row.cn.toFixed(1)}%` : '待发布',
-                        color: '#2563eb',
+                        color: SHARP_PALETTE.cobalt,
                       },
                       {
                         label: `美国（${row.usQuarter}）`,
                         value: row.us != null ? `${row.us.toFixed(1)}%` : '—',
-                        color: '#db2777',
+                        color: SHARP_PALETTE.magenta,
                       },
                     ]}
                   />
@@ -510,21 +542,23 @@ function PrivateDsrCompareCard() {
               }}
             />
             <Line
-              type="monotone"
+              type="linear"
               dataKey="us"
               name="美国"
-              stroke="#db2777"
-              strokeWidth={2.2}
+              stroke={SHARP_PALETTE.magenta}
+              strokeWidth={SHARP_STROKE.secondary}
               dot={false}
+              activeDot={sharpActiveDot(SHARP_PALETTE.magenta)}
               isAnimationActive={false}
             />
             <Line
-              type="monotone"
+              type="linear"
               dataKey="cn"
               name="中国"
-              stroke="#2563eb"
-              strokeWidth={2.6}
+              stroke={SHARP_PALETTE.cobalt}
+              strokeWidth={SHARP_STROKE.primary}
               dot={false}
+              activeDot={sharpActiveDot(SHARP_PALETTE.cobalt)}
               isAnimationActive={false}
             />
           </LineChart>
@@ -594,18 +628,16 @@ function HouseholdSameMonthLoanCard() {
       <div className="re-chart-wrap">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={summary.rows} margin={{ left: 4, right: 16, top: 14, bottom: 4 }}>
-            <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
-            <XAxis
-              dataKey="ym"
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
-            />
+            <CartesianGrid {...SHARP_GRID_PROPS} />
+            <XAxis dataKey="ym" {...SHARP_X_AXIS_PROPS} />
             <YAxis
-              width={56}
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+              width={54}
+              {...SHARP_Y_AXIS_PROPS}
               tickFormatter={(v: number) => `${v}`}
             />
-            <ReferenceLine y={0} stroke="var(--border-muted)" />
+            <ReferenceLine y={0} {...SHARP_ZERO_LINE_PROPS} />
             <Tooltip
+              cursor={SHARP_BAR_CURSOR}
               content={({ active, payload }) => {
                 const row = payload?.[0]?.payload as HouseholdMonthlyLoanPoint | undefined;
                 if (!active || !row) return null;
@@ -617,18 +649,23 @@ function HouseholdSameMonthLoanCard() {
                       {
                         label: '当月净增量',
                         value: fmtSignedYi(row.incYi),
-                        color: row.incYi < 0 ? '#dc2626' : '#2563eb',
+                        color: row.incYi < 0 ? SHARP_PALETTE.crimson : SHARP_PALETTE.cobalt,
                       },
                     ]}
                   />
                 );
               }}
             />
-            <Bar dataKey="incYi" radius={[4, 4, 0, 0]} maxBarSize={36} isAnimationActive={false}>
+            <Bar
+              dataKey="incYi"
+              radius={SHARP_BAR_RADIUS}
+              maxBarSize={32}
+              isAnimationActive={false}
+            >
               {summary.rows.map((entry) => (
                 <Cell
                   key={entry.ym}
-                  fill={entry.incYi < 0 ? '#dc2626' : '#2563eb'}
+                  fill={entry.incYi < 0 ? SHARP_PALETTE.crimson : SHARP_PALETTE.cobalt}
                 />
               ))}
             </Bar>

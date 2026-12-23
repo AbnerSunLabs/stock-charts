@@ -14,6 +14,18 @@ import {
 } from 'recharts';
 
 import {
+  SHARP_BENCHMARK_LINE_PROPS,
+  SHARP_CITY_PALETTE,
+  SHARP_CROSSHAIR_CURSOR,
+  SHARP_GRID_PROPS,
+  SHARP_PALETTE,
+  SHARP_STROKE,
+  SHARP_X_AXIS_PROPS,
+  SHARP_Y_AXIS_PROPS,
+  SHARP_ZERO_LINE_PROPS,
+  sharpActiveDot,
+} from '@/lib/charts/sharp-chart-theme';
+import {
   DEFAULT_HIGHLIGHT_CITIES,
   buildAll70CityTrendSeries,
   buildXianVs70Series,
@@ -33,16 +45,7 @@ const SPAN_OPTIONS: readonly { value: TimeSpanOption; label: string }[] = [
   { value: 'all', label: '全部' },
 ];
 
-const HIGHLIGHT_PALETTE: readonly string[] = [
-  '#2563eb',
-  '#dc2626',
-  '#0f9d7a',
-  '#d97706',
-  '#7c3aed',
-  '#db2777',
-  '#0284c7',
-  '#475569',
-];
+const HIGHLIGHT_PALETTE = SHARP_CITY_PALETTE;
 
 export interface NationalSectionProps {
   nbs70: Nbs70CityRow[];
@@ -146,10 +149,10 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
         ) : null}
 
         <div className="re-legend-row">
-          <span className="re-legend-dot" style={{ ['--dot' as string]: '#3b73f0' }}>
+          <span className="re-legend-dot" style={{ ['--dot' as string]: SHARP_PALETTE.cobalt }}>
             西安二手住宅同比
           </span>
-          <span className="re-legend-dot" style={{ ['--dot' as string]: '#64748b' }}>
+          <span className="re-legend-dot" style={{ ['--dot' as string]: SHARP_PALETTE.slate }}>
             70 城均值同比
           </span>
         </div>
@@ -157,20 +160,21 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
         <div className="re-chart-wrap">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={xianVs70} margin={{ left: 0, right: 16, top: 14, bottom: 4 }}>
-              <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
+              <CartesianGrid {...SHARP_GRID_PROPS} />
               <XAxis
                 dataKey="ym"
-                tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+                {...SHARP_X_AXIS_PROPS}
                 tickFormatter={(v: string) => v.slice(2)}
                 minTickGap={20}
               />
               <YAxis
-                width={46}
-                tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+                width={44}
+                {...SHARP_Y_AXIS_PROPS}
                 tickFormatter={(v: number) => `${v}%`}
               />
-              <ReferenceLine y={0} stroke="var(--border-muted)" strokeDasharray="3 3" />
+              <ReferenceLine y={0} {...SHARP_ZERO_LINE_PROPS} />
               <Tooltip
+                cursor={SHARP_CROSSHAIR_CURSOR}
                 content={({ active, payload }) => {
                   const row = payload?.[0]?.payload as (typeof xianVs70)[number] | undefined;
                   if (!active || !row) return null;
@@ -182,12 +186,13 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
                         {
                           label: '西安二手同比',
                           value: formatSignedPct(row.xianYoy),
-                          color: '#3b73f0',
+                          color: SHARP_PALETTE.cobalt,
                           tone: signedTone(row.xianYoy),
                         },
                         {
                           label: '70 城均值同比',
                           value: formatSignedPct(row.avg70Yoy),
+                          color: SHARP_PALETTE.slate,
                           tone: signedTone(row.avg70Yoy),
                         },
                         {
@@ -204,18 +209,20 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
               <Line
                 type="linear"
                 dataKey="avg70Yoy"
-                stroke="#64748b"
-                strokeWidth={1.6}
+                stroke={SHARP_PALETTE.slate}
+                strokeWidth={SHARP_STROKE.reference}
                 strokeDasharray="4 3"
                 dot={false}
+                activeDot={sharpActiveDot(SHARP_PALETTE.slate, 3)}
                 isAnimationActive={false}
               />
               <Line
                 type="linear"
                 dataKey="xianYoy"
-                stroke="#3b73f0"
-                strokeWidth={2.4}
+                stroke={SHARP_PALETTE.cobalt}
+                strokeWidth={SHARP_STROKE.primary}
                 dot={false}
+                activeDot={sharpActiveDot(SHARP_PALETTE.cobalt)}
                 isAnimationActive={false}
               />
             </LineChart>
@@ -324,24 +331,24 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
         <div className="re-chart-wrap re-chart-wrap--tall">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={all70.series} margin={{ left: 0, right: 16, top: 14, bottom: 4 }}>
-              <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
+              <CartesianGrid {...SHARP_GRID_PROPS} />
               <XAxis
                 dataKey="ym"
-                tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+                {...SHARP_X_AXIS_PROPS}
                 tickFormatter={(v: string) => v.slice(2)}
                 minTickGap={22}
               />
               <YAxis
-                width={50}
-                tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+                width={48}
+                {...SHARP_Y_AXIS_PROPS}
                 tickFormatter={(v: number) => (chartMode === 'index' ? `${v}` : `${v}%`)}
               />
               <ReferenceLine
                 y={chartMode === 'index' ? 100 : 0}
-                stroke="var(--border-muted)"
-                strokeDasharray="3 3"
+                {...(chartMode === 'index' ? SHARP_BENCHMARK_LINE_PROPS : SHARP_ZERO_LINE_PROPS)}
               />
               <Tooltip
+                cursor={SHARP_CROSSHAIR_CURSOR}
                 content={({ active, payload }) => {
                   const row = payload?.[0]?.payload as
                     | Record<string, string | number | null>
@@ -392,25 +399,30 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
                   type="linear"
                   dataKey={city}
                   stroke="var(--border-muted)"
-                  strokeOpacity={0.62}
-                  strokeWidth={1}
+                  strokeOpacity={0.5}
+                  strokeWidth={SHARP_STROKE.background}
                   dot={false}
+                  activeDot={false}
                   connectNulls={false}
                   isAnimationActive={false}
                 />
               ))}
-              {activeHighlights.map((city, idx) => (
-                <Line
-                  key={city}
-                  type="linear"
-                  dataKey={city}
-                  stroke={HIGHLIGHT_PALETTE[idx % HIGHLIGHT_PALETTE.length]}
-                  strokeWidth={city === '西安' ? 2.6 : 2}
-                  dot={false}
-                  connectNulls={false}
-                  isAnimationActive={false}
-                />
-              ))}
+              {activeHighlights.map((city, idx) => {
+                const color = HIGHLIGHT_PALETTE[idx % HIGHLIGHT_PALETTE.length];
+                return (
+                  <Line
+                    key={city}
+                    type="linear"
+                    dataKey={city}
+                    stroke={color}
+                    strokeWidth={city === '西安' ? 2.2 : SHARP_STROKE.secondary}
+                    dot={false}
+                    activeDot={sharpActiveDot(color, 3.2)}
+                    connectNulls={false}
+                    isAnimationActive={false}
+                  />
+                );
+              })}
             </LineChart>
           </ResponsiveContainer>
         </div>

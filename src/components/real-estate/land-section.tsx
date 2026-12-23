@@ -14,6 +14,16 @@ import {
 } from 'recharts';
 
 import {
+  SHARP_BAR_RADIUS,
+  SHARP_CROSSHAIR_CURSOR,
+  SHARP_GRID_PROPS,
+  SHARP_PALETTE,
+  SHARP_X_AXIS_PROPS,
+  SHARP_Y_AXIS_PROPS,
+  sharpActiveDot,
+  sharpHollowDot,
+} from '@/lib/charts/sharp-chart-theme';
+import {
   LAND_DISTRICT_ORDER,
   buildLandBuckets,
   toSafeExternalUrl,
@@ -98,10 +108,10 @@ export function LandSection({ landDeals }: LandSectionProps) {
     >
 
       <div className="re-legend-row">
-        <span className="re-legend-dot" style={{ ['--dot' as string]: '#92b3ff' }}>
+        <span className="re-legend-dot" style={{ ['--dot' as string]: SHARP_PALETTE.steelBlue }}>
           成交面积（亩，左轴）
         </span>
-        <span className="re-legend-dot" style={{ ['--dot' as string]: '#171a24' }}>
+        <span className="re-legend-dot" style={{ ['--dot' as string]: SHARP_PALETTE.ink }}>
           加权平均楼面价（元/㎡，右轴）
         </span>
         <span className="re-meta" style={{ marginLeft: 'auto' }}>
@@ -116,27 +126,28 @@ export function LandSection({ landDeals }: LandSectionProps) {
       <div className="re-chart-wrap">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={buckets} margin={{ left: 0, right: 8, top: 14, bottom: 4 }}>
-            <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
+            <CartesianGrid {...SHARP_GRID_PROPS} />
             <XAxis
               dataKey="label"
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+              {...SHARP_X_AXIS_PROPS}
               tickFormatter={(v: string) => v.slice(2)}
               minTickGap={18}
             />
             <YAxis
-              width={48}
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+              width={46}
+              {...SHARP_Y_AXIS_PROPS}
               tickFormatter={(v: number) => v.toLocaleString('zh-CN')}
             />
             <YAxis
               yAxisId="fp"
               orientation="right"
-              width={54}
+              width={52}
               domain={['auto', 'auto']}
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+              {...SHARP_Y_AXIS_PROPS}
               tickFormatter={(v: number) => v.toLocaleString('zh-CN')}
             />
             <Tooltip
+              cursor={SHARP_CROSSHAIR_CURSOR}
               content={({ active, payload }) => {
                 const row = payload?.[0]?.payload as (typeof buckets)[number] | undefined;
                 if (!active || !row) return null;
@@ -149,7 +160,7 @@ export function LandSection({ landDeals }: LandSectionProps) {
                       {
                         label: '成交面积',
                         value: `${row.areaMu.toLocaleString('zh-CN')} 亩`,
-                        color: '#3b73f0',
+                        color: SHARP_PALETTE.steelBlue,
                       },
                       { label: '成交总价', value: `${row.dealPriceYi.toFixed(2)} 亿元` },
                       {
@@ -158,6 +169,7 @@ export function LandSection({ landDeals }: LandSectionProps) {
                           row.weightedFloorPrice != null
                             ? `${row.weightedFloorPrice.toLocaleString('zh-CN')} 元/㎡`
                             : '—',
+                        color: SHARP_PALETTE.ink,
                       },
                     ]}
                     note="西安市公共资源交易中心成交公示"
@@ -167,18 +179,20 @@ export function LandSection({ landDeals }: LandSectionProps) {
             />
             <Bar
               dataKey="areaMu"
-              fill="#92b3ff"
-              radius={[2, 2, 0, 0]}
-              maxBarSize={34}
+              fill={SHARP_PALETTE.steelBlue}
+              fillOpacity={0.65}
+              radius={SHARP_BAR_RADIUS}
+              maxBarSize={30}
               isAnimationActive={false}
             />
             <Line
               yAxisId="fp"
               type="linear"
               dataKey="weightedFloorPrice"
-              stroke="var(--text-primary)"
-              strokeWidth={1.8}
-              dot={{ r: 2.5 }}
+              stroke={SHARP_PALETTE.ink}
+              strokeWidth={1.75}
+              dot={sharpHollowDot(SHARP_PALETTE.ink, 2.4)}
+              activeDot={sharpActiveDot(SHARP_PALETTE.ink, 3.8)}
               connectNulls={false}
               isAnimationActive={false}
             />

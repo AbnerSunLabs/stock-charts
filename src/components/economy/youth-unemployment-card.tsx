@@ -13,6 +13,15 @@ import {
 } from 'recharts';
 
 import {
+  SHARP_CROSSHAIR_CURSOR,
+  SHARP_GRID_PROPS,
+  SHARP_PALETTE,
+  SHARP_STROKE,
+  SHARP_X_AXIS_PROPS,
+  SHARP_Y_AXIS_PROPS,
+  sharpActiveDot,
+} from '@/lib/charts/sharp-chart-theme';
+import {
   buildYouthUnemploymentSummary,
   filterByDateSpan,
 } from '@/lib/economy/analytics';
@@ -35,12 +44,12 @@ const YOUTH_SPAN_OPTIONS: readonly { value: EconomySpanOption; label: string }[]
 ];
 
 const YOUTH_SERIES_META: readonly { key: YouthKey; label: string; color: string }[] = [
-  { key: 'cn', label: '中国', color: '#dc2626' },
-  { key: 'eu', label: '欧盟', color: '#7c3aed' },
-  { key: 'uk', label: '英国', color: '#db2777' },
-  { key: 'us', label: '美国', color: '#2563eb' },
-  { key: 'kr', label: '韩国', color: '#d97706' },
-  { key: 'jp', label: '日本', color: '#0f9d7a' },
+  { key: 'cn', label: '中国', color: SHARP_PALETTE.crimson },
+  { key: 'eu', label: '欧盟', color: SHARP_PALETTE.violet },
+  { key: 'uk', label: '英国', color: SHARP_PALETTE.magenta },
+  { key: 'us', label: '美国', color: SHARP_PALETTE.cobalt },
+  { key: 'kr', label: '韩国', color: SHARP_PALETTE.amber },
+  { key: 'jp', label: '日本', color: SHARP_PALETTE.teal },
 ];
 
 function fmtRate(val: number | null): string {
@@ -236,27 +245,27 @@ export function YouthUnemploymentCard() {
       <div className="eco-chart-wrap">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={chartData} margin={{ left: 0, right: 16, top: 14, bottom: 4 }}>
-            <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
-            <XAxis
-              dataKey="ym"
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
-              minTickGap={24}
-            />
+            <CartesianGrid {...SHARP_GRID_PROPS} />
+            <XAxis dataKey="ym" {...SHARP_X_AXIS_PROPS} minTickGap={24} />
             <YAxis
-              width={46}
+              width={44}
               domain={[0, 30]}
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+              {...SHARP_Y_AXIS_PROPS}
               tickFormatter={(v: number) => `${v}%`}
             />
             {hasSuspendWindow ? (
               <ReferenceArea
                 x1="2023-07"
                 x2="2023-11"
-                fill="rgba(148, 163, 184, 0.18)"
-                strokeOpacity={0}
+                fill="var(--border-subtle)"
+                fillOpacity={0.65}
+                stroke="var(--border-muted)"
+                strokeOpacity={0.5}
+                strokeDasharray="2 2"
               />
             ) : null}
             <Tooltip
+              cursor={SHARP_CROSSHAIR_CURSOR}
               content={({ active, payload }) => {
                 const row = payload?.[0]?.payload as YouthUnemploymentPoint | undefined;
                 return active && row ? <YouthTooltipContent row={row} hidden={hidden} /> : null;
@@ -266,12 +275,13 @@ export function YouthUnemploymentCard() {
               hidden[item.key] ? null : (
                 <Line
                   key={item.key}
-                  type="monotone"
+                  type="linear"
                   dataKey={item.key}
                   name={item.label}
                   stroke={item.color}
-                  strokeWidth={item.key === 'cn' ? 2.4 : 1.9}
+                  strokeWidth={item.key === 'cn' ? SHARP_STROKE.primary : SHARP_STROKE.secondary}
                   dot={false}
+                  activeDot={sharpActiveDot(item.color)}
                   connectNulls={false}
                   isAnimationActive={false}
                 />

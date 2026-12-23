@@ -29,8 +29,15 @@ export function RealEstateTooltipCard({
       </div>
       {rows.map((row) => (
         <div key={row.label} className="re-tooltip-row">
-          <span className="re-meta" style={row.color ? { color: row.color } : undefined}>
-            {row.label}
+          <span className="re-tooltip-label">
+            {row.color ? (
+              <span
+                className="re-tooltip-chip"
+                style={{ backgroundColor: row.color }}
+                aria-hidden="true"
+              />
+            ) : null}
+            <span>{row.label}</span>
           </span>
           <span
             className={`re-tooltip-val ${

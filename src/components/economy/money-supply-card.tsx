@@ -14,6 +14,17 @@ import {
 } from 'recharts';
 
 import {
+  SHARP_CROSSHAIR_CURSOR,
+  SHARP_GRID_PROPS,
+  SHARP_PALETTE,
+  SHARP_STROKE,
+  SHARP_X_AXIS_PROPS,
+  SHARP_Y_AXIS_PROPS,
+  SHARP_ZERO_LINE_PROPS,
+  computeZeroGradientOffset,
+  sharpActiveDot,
+} from '@/lib/charts/sharp-chart-theme';
+import {
   buildMoneySupplySummary,
   filterByDateSpan,
   formatSignedNumber,
@@ -37,15 +48,17 @@ const MONEY_SPAN_OPTIONS: readonly { value: EconomySpanOption; label: string }[]
   { value: 'all', label: '全部' },
 ];
 
+const SCISSORS_GRADIENT_ID = 'eco-m1m2-scissors-grad';
+
 const MONEY_SERIES_META: readonly {
   key: MoneySeriesKey;
   label: string;
   color: string;
   isArea?: boolean;
 }[] = [
-  { key: 'scissors', label: 'M1 − M2 剪刀差', color: 'rgba(15, 157, 122, 0.45)', isArea: true },
-  { key: 'm1', label: 'M1 同比', color: '#dc2626' },
-  { key: 'm2', label: 'M2 同比', color: '#2563eb' },
+  { key: 'scissors', label: 'M1 − M2 剪刀差', color: 'rgba(15, 118, 110, 0.42)', isArea: true },
+  { key: 'm1', label: 'M1 同比', color: SHARP_PALETTE.crimson },
+  { key: 'm2', label: 'M2 同比', color: SHARP_PALETTE.cobalt },
 ];
 
 function MoneySpanSegment({
@@ -158,10 +171,10 @@ function MoneySupplyTooltip({ row }: { row: MoneySupplyPoint }) {
         {
           label: 'M1 − M2 剪刀差',
           value: formatSignedNumber(row.scissors, 1, '%'),
-          color: '#0f9d7a',
+          color: SHARP_PALETTE.teal,
         },
-        { label: 'M1 同比', value: formatSignedNumber(row.m1Yoy, 1, '%'), color: '#dc2626' },
-        { label: 'M2 同比', value: formatSignedNumber(row.m2Yoy, 1, '%'), color: '#2563eb' },
+        { label: 'M1 同比', value: formatSignedNumber(row.m1Yoy, 1, '%'), color: SHARP_PALETTE.crimson },
+        { label: 'M2 同比', value: formatSignedNumber(row.m2Yoy, 1, '%'), color: SHARP_PALETTE.cobalt },
       ]}
       note={note}
     />
@@ -181,6 +194,10 @@ export function MoneySupplyCard() {
   const chartData = useMemo(
     () => filterByDateSpan(MONEY_SUPPLY_DATA, (r) => r.ym, span),
     [span]
+  );
+  const zeroOffset = useMemo(
+    () => computeZeroGradientOffset(chartData.map((r) => r.scissors)),
+    [chartData]
   );
 
   if (!summary) return null;
@@ -212,19 +229,27 @@ export function MoneySupplyCard() {
       <div className="eco-chart-wrap">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={chartData} margin={{ left: 0, right: 16, top: 14, bottom: 4 }}>
-            <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
-            <XAxis
-              dataKey="ym"
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
-              minTickGap={28}
-            />
+            <defs>
+              <linearGradient id={SCISSORS_GRADIENT_ID} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={SHARP_PALETTE.teal} stopOpacity={0.22} />
+                <stop
+                  offset={`${(zeroOffset * 100).toFixed(1)}%`}
+                  stopColor={SHARP_PALETTE.teal}
+                  stopOpacity={0.03}
+                />
+                <stop offset="100%" stopColor={SHARP_PALETTE.teal} stopOpacity={0.22} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid {...SHARP_GRID_PROPS} />
+            <XAxis dataKey="ym" {...SHARP_X_AXIS_PROPS} minTickGap={28} />
             <YAxis
-              width={46}
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+              width={44}
+              {...SHARP_Y_AXIS_PROPS}
               tickFormatter={(v: number) => `${v}%`}
             />
-            <ReferenceLine y={0} stroke="var(--border-muted)" strokeDasharray="4 4" />
+            <ReferenceLine y={0} {...SHARP_ZERO_LINE_PROPS} />
             <Tooltip
+              cursor={SHARP_CROSSHAIR_CURSOR}
               content={({ active, payload }) => {
                 const row = payload?.[0]?.payload as MoneySupplyPoint | undefined;
                 return active && row ? <MoneySupplyTooltip row={row} /> : null;
@@ -232,35 +257,38 @@ export function MoneySupplyCard() {
             />
             {!hidden.scissors ? (
               <Area
-                type="monotone"
+                type="linear"
                 dataKey="scissors"
                 name="M1 − M2 剪刀差"
-                fill="rgba(15, 157, 122, 0.24)"
-                stroke="#0f9d7a"
-                strokeWidth={1.6}
+                fill={`url(#${SCISSORS_GRADIENT_ID})`}
+                stroke={SHARP_PALETTE.teal}
+                strokeWidth={SHARP_STROKE.reference}
+                activeDot={sharpActiveDot(SHARP_PALETTE.teal, 3)}
                 baseValue={0}
                 isAnimationActive={false}
               />
             ) : null}
             {!hidden.m1 ? (
               <Line
-                type="monotone"
+                type="linear"
                 dataKey="m1Yoy"
                 name="M1 同比"
-                stroke="#dc2626"
-                strokeWidth={2.2}
+                stroke={SHARP_PALETTE.crimson}
+                strokeWidth={SHARP_STROKE.primary}
                 dot={false}
+                activeDot={sharpActiveDot(SHARP_PALETTE.crimson)}
                 isAnimationActive={false}
               />
             ) : null}
             {!hidden.m2 ? (
               <Line
-                type="monotone"
+                type="linear"
                 dataKey="m2Yoy"
                 name="M2 同比"
-                stroke="#2563eb"
-                strokeWidth={2}
+                stroke={SHARP_PALETTE.cobalt}
+                strokeWidth={SHARP_STROKE.secondary}
                 dot={false}
+                activeDot={sharpActiveDot(SHARP_PALETTE.cobalt)}
                 isAnimationActive={false}
               />
             ) : null}

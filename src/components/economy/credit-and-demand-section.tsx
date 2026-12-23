@@ -16,6 +16,16 @@ import {
 } from 'recharts';
 
 import {
+  SHARP_CROSSHAIR_CURSOR,
+  SHARP_GRID_PROPS,
+  SHARP_PALETTE,
+  SHARP_STROKE,
+  SHARP_X_AXIS_PROPS,
+  SHARP_Y_AXIS_PROPS,
+  SHARP_ZERO_LINE_PROPS,
+  sharpActiveDot,
+} from '@/lib/charts/sharp-chart-theme';
+import {
   buildFaiSummary,
   buildRetailSummary,
   buildTsfSummary,
@@ -36,7 +46,7 @@ import type {
 
 import { EconomyChartCard } from './economy-chart-card';
 import { EconomyLayerHeader } from './economy-layer-header';
-import { EconomyTooltipCard } from './economy-tooltip';
+import { EconomyTooltipCard, type EconomyTooltipRow } from './economy-tooltip';
 import { MoneySupplyCard } from './money-supply-card';
 import { YouthUnemploymentCard } from './youth-unemployment-card';
 
@@ -55,10 +65,13 @@ const MONTHLY_SPAN_OPTIONS: readonly { value: EconomySpanOption; label: string }
 ];
 
 const TSF_SERIES_META: readonly { key: TsfSeriesKey; label: string; color: string }[] = [
-  { key: 'corp', label: '企业部门', color: '#2563eb' },
-  { key: 'gov', label: '政府部门', color: '#dc2626' },
-  { key: 'household', label: '居民部门', color: '#10b981' },
+  { key: 'corp', label: '企业部门', color: SHARP_PALETTE.cobalt },
+  { key: 'gov', label: '政府部门', color: SHARP_PALETTE.crimson },
+  { key: 'household', label: '居民部门', color: SHARP_PALETTE.teal },
 ];
+
+const RETAIL_NEG_GRADIENT_ID = 'eco-retail-neg-grad';
+const FAI_NEG_GRADIENT_ID = 'eco-fai-neg-grad';
 
 function SpanToggle({
   options,
@@ -181,19 +194,16 @@ function TsfSectorCard() {
       <div className="eco-chart-wrap">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={chartData} margin={{ left: 4, right: 16, top: 18, bottom: 4 }}>
-            <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
-            <XAxis
-              dataKey="ym"
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
-              minTickGap={28}
-            />
+            <CartesianGrid {...SHARP_GRID_PROPS} />
+            <XAxis dataKey="ym" {...SHARP_X_AXIS_PROPS} minTickGap={28} />
             <YAxis
-              width={52}
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+              width={50}
+              {...SHARP_Y_AXIS_PROPS}
               tickFormatter={(v: number) => `${v}万亿`}
             />
-            <ReferenceLine y={0} stroke="var(--border-muted)" strokeDasharray="4 4" />
+            <ReferenceLine y={0} {...SHARP_ZERO_LINE_PROPS} />
             <Tooltip
+              cursor={SHARP_CROSSHAIR_CURSOR}
               content={({ active, payload }) => {
                 const row = payload?.[0]?.payload as TsfSectorPoint | undefined;
                 if (!active || !row) return null;
@@ -216,34 +226,37 @@ function TsfSectorCard() {
             />
             {!hidden.corp ? (
               <Line
-                type="monotone"
+                type="linear"
                 dataKey="corp"
                 name="企业部门"
-                stroke="#2563eb"
-                strokeWidth={2.2}
+                stroke={SHARP_PALETTE.cobalt}
+                strokeWidth={SHARP_STROKE.primary}
                 dot={false}
+                activeDot={sharpActiveDot(SHARP_PALETTE.cobalt)}
                 isAnimationActive={false}
               />
             ) : null}
             {!hidden.gov ? (
               <Line
-                type="monotone"
+                type="linear"
                 dataKey="gov"
                 name="政府部门"
-                stroke="#dc2626"
-                strokeWidth={2.2}
+                stroke={SHARP_PALETTE.crimson}
+                strokeWidth={SHARP_STROKE.primary}
                 dot={false}
+                activeDot={sharpActiveDot(SHARP_PALETTE.crimson)}
                 isAnimationActive={false}
               />
             ) : null}
             {!hidden.household ? (
               <Line
-                type="monotone"
+                type="linear"
                 dataKey="household"
                 name="居民部门"
-                stroke="#10b981"
-                strokeWidth={2.2}
+                stroke={SHARP_PALETTE.teal}
+                strokeWidth={SHARP_STROKE.primary}
                 dot={false}
+                activeDot={sharpActiveDot(SHARP_PALETTE.teal)}
                 isAnimationActive={false}
               />
             ) : null}
@@ -251,9 +264,9 @@ function TsfSectorCard() {
               <ReferenceDot
                 x={summary.corpPeak.ym}
                 y={summary.corpPeak.value}
-                r={4}
-                fill="#2563eb"
-                stroke="#ffffff"
+                r={3.5}
+                fill={SHARP_PALETTE.cobalt}
+                stroke="var(--bg-card)"
                 strokeWidth={1.5}
               />
             ) : null}
@@ -261,9 +274,9 @@ function TsfSectorCard() {
               <ReferenceDot
                 x={summary.govPeak.ym}
                 y={summary.govPeak.value}
-                r={4}
-                fill="#dc2626"
-                stroke="#ffffff"
+                r={3.5}
+                fill={SHARP_PALETTE.crimson}
+                stroke="var(--bg-card)"
                 strokeWidth={1.5}
               />
             ) : null}
@@ -271,9 +284,9 @@ function TsfSectorCard() {
               <ReferenceDot
                 x={summary.householdPeak.ym}
                 y={summary.householdPeak.value}
-                r={4}
-                fill="#10b981"
-                stroke="#ffffff"
+                r={3.5}
+                fill={SHARP_PALETTE.teal}
+                stroke="var(--bg-card)"
                 strokeWidth={1.5}
               />
             ) : null}
@@ -351,34 +364,37 @@ function RetailSalesCard() {
       <div className="eco-chart-wrap">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={chartData} margin={{ left: 0, right: 16, top: 14, bottom: 4 }}>
-            <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
-            <XAxis
-              dataKey="ym"
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
-              minTickGap={24}
-            />
+            <defs>
+              <linearGradient id={RETAIL_NEG_GRADIENT_ID} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={SHARP_PALETTE.crimson} stopOpacity={0.03} />
+                <stop offset="100%" stopColor={SHARP_PALETTE.crimson} stopOpacity={0.22} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid {...SHARP_GRID_PROPS} />
+            <XAxis dataKey="ym" {...SHARP_X_AXIS_PROPS} minTickGap={24} />
             <YAxis
-              width={46}
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+              width={44}
+              {...SHARP_Y_AXIS_PROPS}
               tickFormatter={(v: number) => `${v}%`}
             />
-            <ReferenceLine y={0} stroke="var(--border-muted)" strokeDasharray="4 4" />
+            <ReferenceLine y={0} {...SHARP_ZERO_LINE_PROPS} />
             <Tooltip
+              cursor={SHARP_CROSSHAIR_CURSOR}
               content={({ active, payload }) => {
                 const row = payload?.[0]?.payload as RetailChartDatum | undefined;
                 if (!active || !row) return null;
-                const rows = [
+                const rows: EconomyTooltipRow[] = [
                   {
                     label: '社零当月同比',
                     value: formatSignedNumber(row.yoy, 1, '%'),
-                    color: '#7c3aed',
+                    color: SHARP_PALETTE.violet,
                   },
                 ];
                 if (row.total != null) {
                   rows.push({
                     label: '当月零售额',
                     value: `${row.total.toLocaleString('zh-CN', { maximumFractionDigits: 1 })} 亿`,
-                    color: '#64748b',
+                    color: SHARP_PALETTE.slate,
                   });
                 }
                 if (row.accYoy != null) {
@@ -398,20 +414,22 @@ function RetailSalesCard() {
               }}
             />
             <Area
-              type="monotone"
+              type="linear"
               dataKey="negYoy"
-              fill="rgba(220, 38, 38, 0.12)"
+              fill={`url(#${RETAIL_NEG_GRADIENT_ID})`}
               stroke="none"
               baseValue={0}
+              activeDot={false}
               isAnimationActive={false}
             />
             <Line
-              type="monotone"
+              type="linear"
               dataKey="yoy"
               name="社零当月同比"
-              stroke="#7c3aed"
-              strokeWidth={2.4}
+              stroke={SHARP_PALETTE.violet}
+              strokeWidth={SHARP_STROKE.primary}
               dot={false}
+              activeDot={sharpActiveDot(SHARP_PALETTE.violet)}
               isAnimationActive={false}
             />
           </ComposedChart>
@@ -488,35 +506,38 @@ function FixedAssetInvestCard() {
       <div className="eco-chart-wrap">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={chartData} margin={{ left: 0, right: 16, top: 14, bottom: 4 }}>
-            <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
-            <XAxis
-              dataKey="ym"
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
-              minTickGap={24}
-            />
+            <defs>
+              <linearGradient id={FAI_NEG_GRADIENT_ID} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={SHARP_PALETTE.crimson} stopOpacity={0.03} />
+                <stop offset="100%" stopColor={SHARP_PALETTE.crimson} stopOpacity={0.22} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid {...SHARP_GRID_PROPS} />
+            <XAxis dataKey="ym" {...SHARP_X_AXIS_PROPS} minTickGap={24} />
             <YAxis
-              width={46}
-              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+              width={44}
+              {...SHARP_Y_AXIS_PROPS}
               tickFormatter={(v: number) => `${v}%`}
             />
-            <ReferenceLine y={0} stroke="var(--border-muted)" strokeDasharray="4 4" />
+            <ReferenceLine y={0} {...SHARP_ZERO_LINE_PROPS} />
             <Tooltip
+              cursor={SHARP_CROSSHAIR_CURSOR}
               content={({ active, payload }) => {
                 const row = payload?.[0]?.payload as FaiChartDatum | undefined;
                 if (!active || !row) return null;
                 const monthNum = Number.parseInt(row.ym.slice(5), 10);
-                const rows = [
+                const rows: EconomyTooltipRow[] = [
                   {
                     label: '固定资产投资同比',
                     value: formatSignedNumber(row.yoy, 1, '%'),
-                    color: '#1d4ed8',
+                    color: SHARP_PALETTE.cobalt,
                   },
                 ];
                 if (row.amount != null) {
                   rows.push({
                     label: '累计完成额',
                     value: `${Math.round(row.amount).toLocaleString('zh-CN')} 亿`,
-                    color: '#64748b',
+                    color: SHARP_PALETTE.slate,
                   });
                 }
                 return (
@@ -529,20 +550,22 @@ function FixedAssetInvestCard() {
               }}
             />
             <Area
-              type="monotone"
+              type="linear"
               dataKey="negYoy"
-              fill="rgba(220, 38, 38, 0.12)"
+              fill={`url(#${FAI_NEG_GRADIENT_ID})`}
               stroke="none"
               baseValue={0}
+              activeDot={false}
               isAnimationActive={false}
             />
             <Line
-              type="monotone"
+              type="linear"
               dataKey="yoy"
               name="固定资产投资累计同比"
-              stroke="#1d4ed8"
-              strokeWidth={2.4}
+              stroke={SHARP_PALETTE.cobalt}
+              strokeWidth={SHARP_STROKE.primary}
               dot={false}
+              activeDot={sharpActiveDot(SHARP_PALETTE.cobalt)}
               isAnimationActive={false}
             />
           </ComposedChart>
