@@ -30,6 +30,7 @@ import type {
 } from '@/lib/economy/types';
 
 import { EconomyChartCard } from './economy-chart-card';
+import { EconomyLayerHeader } from './economy-layer-header';
 import { EconomyTooltipCard } from './economy-tooltip';
 
 const BOND_SPAN_OPTIONS: readonly { value: EconomySpanOption; label: string }[] = [
@@ -408,12 +409,18 @@ function UsChinaSpreadCard() {
   );
 }
 
-/** 利率与利差层：三国 10 年期国债收益率 + 中美 10 年期利差。 */
+/** 第一层（资金价格）：三国 10 年期国债收益率 + 中美 10 年期利差。 */
 export function BondYieldSection() {
   return (
-    <>
+    <div className="eco-layer" aria-labelledby="layerRates">
+      <EconomyLayerHeader
+        id="layerRates"
+        step="01"
+        title="资金价格 · 利率与外部约束"
+        description="一切资产定价的锚，先看国内无风险利率中枢与全球利差约束"
+      />
       <ThreeCountryYieldCard />
       <UsChinaSpreadCard />
-    </>
+    </div>
   );
 }

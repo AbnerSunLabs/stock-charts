@@ -14,14 +14,27 @@ test.describe('宏观经济观察看板', () => {
     await expect(page).toHaveURL(/\/view\/economy$/);
     await expect(economyNav).toHaveAttribute('aria-current', 'page');
 
-    // 校验 7 张核心图表按顺序渲染
+    // 校验四层宏观传导链分组标题按方案 A 顺序展示
+    const expectedLayers = [
+      '资金价格 · 利率与外部约束',
+      '货币与信用 · 钱活不活、谁在借钱',
+      '实体需求 · 钱有没有变成支出',
+      '就业与预期 · 周期的落脚点',
+    ];
+    const layerHeadings = page.locator('h2.eco-layer-title');
+    await expect(layerHeadings).toHaveCount(expectedLayers.length);
+    for (let i = 0; i < expectedLayers.length; i += 1) {
+      await expect(layerHeadings.nth(i)).toHaveText(expectedLayers[i]);
+    }
+
+    // 校验 7 张核心图表按方案 A 四层传导链顺序渲染
     const expectedTitles = [
       '中 / 美 / 日 10 年期国债收益率',
       '中美 10 年期国债收益率差',
-      '政府、非金融企业与居民部门社融增量',
       'M1 与 M2 同比及剪刀差',
-      '中国社会消费品零售总额当月同比',
+      '政府、非金融企业与居民部门社融增量',
       '中国固定资产投资累计同比',
+      '中国社会消费品零售总额当月同比',
       '全球主要经济体青年失业率',
     ];
     const cards = page.locator('section.eco-surface');

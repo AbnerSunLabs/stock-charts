@@ -51,10 +51,10 @@ export const RESEARCH_TOOLS: readonly ResearchTool[] = [
     href: '/view/economy',
     label: '经济观察',
     category: '看宏观',
-    description: '从国债收益率与中美利差，到社融分部门、M1/M2 剪刀差、消费投资与青年失业率，一层层看清宏观冷暖。',
-    detail: '国债利率 · 社融 M1/M2 · 就业消费',
+    description: '按资金价格、货币信用、实体需求到居民就业四层传导链，一层层看清宏观冷暖。',
+    detail: '利率 · 货币信用 · 需求就业',
     chart: 'economy',
-    alt: '三国 10 年期国债收益率、中美利差、社融分部门、M1/M2 剪刀差、社零、固定资产投资与全球青年失业率走势',
+    alt: '三国 10 年期国债收益率、中美利差、M1/M2 剪刀差、社融分部门、固定资产投资、社零与全球青年失业率走势',
   },
   {
     href: '/view/glossary',

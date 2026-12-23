@@ -35,6 +35,7 @@ import type {
 } from '@/lib/economy/types';
 
 import { EconomyChartCard } from './economy-chart-card';
+import { EconomyLayerHeader } from './economy-layer-header';
 import { EconomyTooltipCard } from './economy-tooltip';
 import { MoneySupplyCard } from './money-supply-card';
 import { YouthUnemploymentCard } from './youth-unemployment-card';
@@ -193,19 +194,18 @@ function TsfSectorCard() {
               content={({ active, payload }) => {
                 const row = payload?.[0]?.payload as TsfSectorPoint | undefined;
                 if (!active || !row) return null;
+                const visibleRows = TSF_SERIES_META.filter((item) => !hidden[item.key]).map(
+                  (item) => ({
+                    label: item.label,
+                    value: `${row[item.key].toFixed(2)} 万亿`,
+                    color: item.color,
+                  })
+                );
                 return (
                   <EconomyTooltipCard
                     title={row.ym}
                     subtitle="12 个月滚动和"
-                    rows={[
-                      { label: '企业部门', value: `${row.corp.toFixed(2)} 万亿`, color: '#2563eb' },
-                      { label: '政府部门', value: `${row.gov.toFixed(2)} 万亿`, color: '#dc2626' },
-                      {
-                        label: '居民部门',
-                        value: `${row.household.toFixed(2)} 万亿`,
-                        color: '#10b981',
-                      },
-                    ]}
+                    rows={visibleRows}
                     note={`全口径社融 12 个月增量合计：${row.total.toFixed(2)} 万亿`}
                   />
                 );
@@ -547,15 +547,44 @@ function FixedAssetInvestCard() {
   );
 }
 
-/** 信贷与实体需求层：社融分部门增量 + M1/M2 剪刀差 + 社零同比 + 固定资产投资同比 + 全球青年失业率。 */
+/**
+ * 宏观传导链第 2—4 层（方案 A）：
+ * 02 货币与信用（M1/M2 → 社融分部门）→ 03 实体需求（固定资产投资 → 社零消费）→ 04 就业与预期（青年失业率）。
+ */
 export function CreditAndDemandSection() {
   return (
     <>
-      <TsfSectorCard />
-      <MoneySupplyCard />
-      <RetailSalesCard />
-      <FixedAssetInvestCard />
-      <YouthUnemploymentCard />
+      <div className="eco-layer" aria-labelledby="layerMoneyCredit">
+        <EconomyLayerHeader
+          id="layerMoneyCredit"
+          step="02"
+          title="货币与信用 · 钱活不活、谁在借钱"
+          description="看宽货币是否转化为活钱与实体融资，区分政府托底与私营缩表"
+        />
+        <MoneySupplyCard />
+        <TsfSectorCard />
+      </div>
+
+      <div className="eco-layer" aria-labelledby="layerDemand">
+        <EconomyLayerHeader
+          id="layerDemand"
+          step="03"
+          title="实体需求 · 钱有没有变成支出"
+          description="从企业投资扩产到居民终端消费，观察内需引擎真实冷暖"
+        />
+        <FixedAssetInvestCard />
+        <RetailSalesCard />
+      </div>
+
+      <div className="eco-layer" aria-labelledby="layerLabor">
+        <EconomyLayerHeader
+          id="layerLabor"
+          step="04"
+          title="就业与预期 · 周期的落脚点"
+          description="对照全球主要经济体青年就业温度，回看居民借贷与消费意愿根源"
+        />
+        <YouthUnemploymentCard />
+      </div>
     </>
   );
 }

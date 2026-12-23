@@ -114,9 +114,9 @@ export function EconomyChartCard({
     <section ref={cardRef} className="eco-surface" aria-label={title}>
       <div className="eco-card-top">
         <div className="eco-card-heading">
-          <h2 id={anchorId} className="eco-card-title eco-jump">
+          <h3 id={anchorId} className="eco-card-title eco-jump">
             {title}
-          </h2>
+          </h3>
           <p className="eco-card-subtitle">{subtitle}</p>
           <p className="eco-card-asof">数据截至 {asOfDate}</p>
         </div>
