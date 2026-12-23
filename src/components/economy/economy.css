@@ -1,0 +1,516 @@
+/* 宏观经济观察看板样式：复用全站 Design Tokens，兼容浅色/深色主题与窄屏布局 */
+
+.eco-shell {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.eco-header {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.eco-title {
+  margin: 0;
+  font-size: clamp(22px, 2.5vw, 28px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.eco-subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.eco-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.eco-shortcut-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.36);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-duration-micro) var(--motion-ease-out),
+    border-color var(--motion-duration-micro) var(--motion-ease-out),
+    color var(--motion-duration-micro) var(--motion-ease-out);
+}
+
+[data-theme='dark'] .eco-shortcut-btn {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.eco-shortcut-btn:hover,
+.eco-shortcut-btn:focus-visible {
+  background: var(--accent-soft);
+  border-color: var(--border-selected);
+  color: var(--text-accent);
+  outline: none;
+}
+
+.eco-surface {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 22px 24px 18px;
+}
+
+.eco-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.eco-card-heading {
+  min-width: 0;
+  flex: 1;
+}
+
+.eco-card-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+
+.eco-card-subtitle {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.eco-card-asof {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.eco-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.eco-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-duration-micro) var(--motion-ease-out),
+    border-color var(--motion-duration-micro) var(--motion-ease-out),
+    opacity var(--motion-duration-micro) var(--motion-ease-out),
+    transform var(--motion-duration-micro) var(--motion-ease-out);
+}
+
+.eco-icon-btn:hover:not(:disabled) {
+  background: var(--bg-deep);
+  border-color: var(--border-muted);
+}
+
+.eco-icon-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.eco-icon-btn--dark {
+  background: #18181b;
+  border-color: #18181b;
+  color: #ffffff;
+}
+
+.eco-icon-btn--dark:hover:not(:disabled) {
+  background: #27272a;
+  border-color: #27272a;
+}
+
+[data-theme='dark'] .eco-icon-btn--dark {
+  background: #f1f5f9;
+  border-color: #f1f5f9;
+  color: #0f172a;
+}
+
+[data-theme='dark'] .eco-icon-btn--dark:hover:not(:disabled) {
+  background: #e2e8f0;
+  border-color: #e2e8f0;
+}
+
+.eco-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.eco-icon-btn:focus-visible,
+.eco-notes-toggle:focus-visible,
+.eco-seg-btn:focus-visible,
+.eco-legend-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.eco-card-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.eco-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--segment-bg);
+}
+
+[data-theme='dark'] .eco-segmented {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.eco-seg-btn {
+  min-height: 28px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-duration-micro) var(--motion-ease-out),
+    color var(--motion-duration-micro) var(--motion-ease-out),
+    box-shadow var(--motion-duration-micro) var(--motion-ease-out);
+}
+
+.eco-seg-btn[aria-pressed='true'] {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+
+.eco-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.eco-kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-deep);
+}
+
+.eco-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.eco-kpi-val {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.eco-kpi-val--cn {
+  color: #dc2626;
+}
+
+.eco-kpi-val--jp {
+  color: #0f9d7a;
+}
+
+.eco-kpi-val--accent {
+  color: var(--text-accent);
+}
+
+.eco-kpi-val--neg {
+  color: #0f8c6c;
+}
+
+[data-theme='dark'] .eco-kpi-val--cn {
+  color: #f87171;
+}
+
+[data-theme='dark'] .eco-kpi-val--jp,
+[data-theme='dark'] .eco-kpi-val--neg {
+  color: #34d399;
+}
+
+.eco-legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.eco-legend-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    opacity var(--motion-duration-micro) var(--motion-ease-out),
+    border-color var(--motion-duration-micro) var(--motion-ease-out);
+}
+
+.eco-legend-btn:hover {
+  border-color: var(--border-selected);
+}
+
+.eco-legend-btn.is-off {
+  opacity: 0.38;
+  text-decoration: line-through;
+}
+
+.eco-legend-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.eco-legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.eco-legend-area {
+  width: 12px;
+  height: 8px;
+  border-radius: 2px;
+  flex: none;
+}
+
+.eco-chart-wrap {
+  width: 100%;
+  height: 340px;
+  margin-top: 14px;
+}
+
+.eco-tooltip {
+  min-width: 185px;
+  max-width: 265px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-elevated);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.eco-tooltip-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.eco-tooltip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.eco-tooltip-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+}
+
+.eco-tooltip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.eco-tooltip-val {
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.eco-tooltip-note {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.eco-notes-footer {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border-subtle);
+}
+
+.eco-notes-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  margin-left: -6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--motion-duration-micro) var(--motion-ease-out);
+}
+
+.eco-notes-toggle:hover {
+  color: var(--text-primary);
+}
+
+.eco-notes-caret {
+  display: inline-block;
+  font-size: 10px;
+  line-height: 1;
+  transition: transform var(--motion-duration-micro) var(--motion-ease-out);
+}
+
+.eco-notes-caret.is-open {
+  transform: rotate(90deg);
+}
+
+.eco-notes-body {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--bg-deep);
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.65;
+}
+
+.eco-notes-body p {
+  margin: 0;
+}
+
+.eco-notes-body p + p {
+  margin-top: 6px;
+}
+
+.eco-jump {
+  scroll-margin-top: 76px;
+}
+
+.eco-section-title {
+  margin: 0 0 12px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.eco-sources-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.eco-source-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-deep);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    border-color var(--motion-duration-micro) var(--motion-ease-out),
+    color var(--motion-duration-micro) var(--motion-ease-out),
+    background-color var(--motion-duration-micro) var(--motion-ease-out);
+}
+
+.eco-source-link:hover,
+.eco-source-link:focus-visible {
+  border-color: var(--border-selected);
+  background: var(--accent-soft);
+  color: var(--text-accent);
+  outline: none;
+}
+
+@media (max-width: 720px) {
+  .eco-surface {
+    padding: 16px;
+  }
+
+  .eco-chart-wrap {
+    height: 280px;
+  }
+
+  .eco-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}

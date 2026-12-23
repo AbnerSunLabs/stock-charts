@@ -5,6 +5,7 @@ import {
   ChartLineIcon,
   ChartPieIcon,
   ChevronDownIcon,
+  GlobeIcon,
   HomeIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
@@ -44,6 +45,7 @@ const TOOL_ICONS: Record<string, ReactNode> = {
   '/view/index-levels': <ChartLineIcon />,
   '/view/glossary': <BookOpenIcon />,
   '/view/real-estate': <HomeIcon />,
+  '/view/economy': <GlobeIcon />,
 };
 
 interface RailItem {
