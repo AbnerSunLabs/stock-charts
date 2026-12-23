@@ -10,6 +10,7 @@ describe('RESEARCH_TOOLS 菜单文案', () => {
       '网格策略',
       '点位跟踪',
       '楼市观察',
+      '经济观察',
       '术语扫盲',
     ]);
     for (const tool of RESEARCH_TOOLS) {
@@ -25,6 +26,7 @@ describe('resolveResearchMenuKey', () => {
     expect(resolveResearchMenuKey('/view/index-levels')).toBe('/view/index-levels');
     expect(resolveResearchMenuKey('/view/glossary')).toBe('/view/glossary');
     expect(resolveResearchMenuKey('/view/real-estate')).toBe('/view/real-estate');
+    expect(resolveResearchMenuKey('/view/economy')).toBe('/view/economy');
   });
 
   it('工具子路径仍高亮该工具', () => {

@@ -5,11 +5,11 @@ export interface ResearchTool {
   category: string;
   description: string;
   detail: string;
-  chart: 'sunburst' | 'grid' | 'levels' | 'glossary' | 'real-estate';
+  chart: 'sunburst' | 'grid' | 'levels' | 'glossary' | 'real-estate' | 'economy';
   alt: string;
 }
 
-/** 现有五项投研工具，顺序即侧栏顺序。 */
+/** 现有六项投研工具，顺序即侧栏顺序。 */
 export const RESEARCH_TOOLS: readonly ResearchTool[] = [
   {
     href: '/view/sunburst',
@@ -46,6 +46,15 @@ export const RESEARCH_TOOLS: readonly ResearchTool[] = [
     detail: '财政收支 · 16 城对比 · 网签土拍',
     chart: 'real-estate',
     alt: '全国财政收支、二手住宅价格、网签量、土拍与小区成交统计',
+  },
+  {
+    href: '/view/economy',
+    label: '经济观察',
+    category: '看宏观',
+    description: '从国债收益率与中美利差，到社融分部门、M1/M2 剪刀差与消费投资，一层层看清宏观冷暖。',
+    detail: '国债利率 · 社融 M1/M2 · 消费投资',
+    chart: 'economy',
+    alt: '三国 10 年期国债收益率、中美利差、社融分部门、M1/M2 剪刀差、社零与固定资产投资走势',
   },
   {
     href: '/view/glossary',

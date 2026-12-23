@@ -1,0 +1,224 @@
+/** 宏观经济观察纯函数计算层（无 UI 与副作用依赖）。 */
+
+import type {
+  BondYieldPoint,
+  BondYieldSummary,
+  EconomySpanOption,
+  FixedAssetInvestPoint,
+  LatestRateSnapshot,
+  MoneySupplyPoint,
+  MoneySupplySummary,
+  MonthlyGrowthSummary,
+  RetailSalesPoint,
+  SectorPeakInfo,
+  SpreadSummary,
+  TsfSectorPoint,
+  TsfSummary,
+  UsChinaSpreadPoint,
+} from './types';
+
+const SPAN_YEARS: Record<Exclude<EconomySpanOption, 'all'>, number> = {
+  '1y': 1,
+  '3y': 3,
+  '5y': 5,
+};
+
+/** 按指定时间跨度（1 年 / 3 年 / 5 年 / 全部）截取时间序列。 */
+export function filterByDateSpan<T>(
+  rows: readonly T[],
+  getDate: (row: T) => string,
+  span: EconomySpanOption
+): T[] {
+  if (span === 'all' || rows.length === 0) {
+    return [...rows];
+  }
+  const latestDate = getDate(rows[rows.length - 1]);
+  const baseYear = Number.parseInt(latestDate.slice(0, 4), 10);
+  if (!Number.isFinite(baseYear)) {
+    return [...rows];
+  }
+  const cutoff = `${baseYear - SPAN_YEARS[span]}${latestDate.slice(4)}`;
+  return rows.filter((row) => getDate(row) >= cutoff);
+}
+
+/** 提取某列最新有效值及日期。 */
+function findLatestSnapshot(
+  rows: readonly BondYieldPoint[],
+  pick: (row: BondYieldPoint) => number | null
+): LatestRateSnapshot {
+  for (let i = rows.length - 1; i >= 0; i -= 1) {
+    const val = pick(rows[i]);
+    if (val != null && Number.isFinite(val)) {
+      return { date: rows[i].date, value: val };
+    }
+  }
+  return { date: '暂无', value: 0 };
+}
+
+/** 提取中国 10Y 样本内最低值及对应日期。 */
+function findMinCnSnapshot(rows: readonly BondYieldPoint[]): LatestRateSnapshot {
+  let best: LatestRateSnapshot | null = null;
+  for (const row of rows) {
+    if (row.cn == null || !Number.isFinite(row.cn)) continue;
+    if (!best || row.cn < best.value) {
+      best = { date: row.date, value: row.cn };
+    }
+  }
+  return best ?? { date: '暂无', value: 0 };
+}
+
+/** 计算中/美/日 10 年期国债收益率 KPI 摘要。 */
+export function buildBondYieldSummary(rows: readonly BondYieldPoint[]): BondYieldSummary {
+  const cn = findLatestSnapshot(rows, (r) => r.cn);
+  const us = findLatestSnapshot(rows, (r) => r.us);
+  const jp = findLatestSnapshot(rows, (r) => r.jp);
+  return {
+    cn,
+    us,
+    jp,
+    usMinusCnBp: Math.round((us.value - cn.value) * 100),
+    jpMinusCnBp: Math.round((jp.value - cn.value) * 100),
+    cnLow: findMinCnSnapshot(rows),
+  };
+}
+
+/** 构造中美双边共同交易日利差序列（美 10Y − 中 10Y）。 */
+export function buildSpreadSeries(
+  rows: readonly BondYieldPoint[],
+  span: EconomySpanOption
+): UsChinaSpreadPoint[] {
+  const bilateral: UsChinaSpreadPoint[] = [];
+  for (const row of rows) {
+    if (row.cn == null || row.us == null || row.spread == null) continue;
+    bilateral.push({
+      date: row.date,
+      cn: row.cn,
+      us: row.us,
+      spread: row.spread,
+    });
+  }
+  return filterByDateSpan(bilateral, (r) => r.date, span);
+}
+
+/** 计算中美 10 年期利差全量摘要（最新值、历史峰值与低点）。 */
+export function buildSpreadSummary(rows: readonly BondYieldPoint[]): SpreadSummary | null {
+  const bilateral = buildSpreadSeries(rows, 'all');
+  if (bilateral.length === 0) return null;
+  let peak = bilateral[0];
+  let trough = bilateral[0];
+  for (const item of bilateral) {
+    if (item.spread > peak.spread) peak = item;
+    if (item.spread < trough.spread) trough = item;
+  }
+  return {
+    latest: bilateral[bilateral.length - 1],
+    peak,
+    trough,
+  };
+}
+
+/** 查找单个社融分部门的历史峰值。 */
+function findSectorPeak(
+  rows: readonly TsfSectorPoint[],
+  pick: (row: TsfSectorPoint) => number
+): SectorPeakInfo {
+  let best = rows[0];
+  for (const row of rows) {
+    if (pick(row) > pick(best)) {
+      best = row;
+    }
+  }
+  return { ym: best.ym, value: pick(best) };
+}
+
+/** 计算社融分部门核心摘要（最新值与三部门历史峰值）。 */
+export function buildTsfSummary(rows: readonly TsfSectorPoint[]): TsfSummary | null {
+  if (rows.length === 0) return null;
+  return {
+    latest: rows[rows.length - 1],
+    corpPeak: findSectorPeak(rows, (r) => r.corp),
+    govPeak: findSectorPeak(rows, (r) => r.gov),
+    householdPeak: findSectorPeak(rows, (r) => r.household),
+  };
+}
+
+/** 计算月度同比序列的核心摘要（最新值、前值、变化百分点与极值）。 */
+export function buildMonthlyGrowthSummary<T extends { yoy: number }>(
+  rows: readonly T[]
+): MonthlyGrowthSummary<T> | null {
+  if (rows.length === 0) return null;
+  const latest = rows[rows.length - 1];
+  const previous = rows.length >= 2 ? rows[rows.length - 2] : null;
+  let peak = rows[0];
+  let trough = rows[0];
+  for (const row of rows) {
+    if (row.yoy > peak.yoy) peak = row;
+    if (row.yoy < trough.yoy) trough = row;
+  }
+  return {
+    latest,
+    previous,
+    deltaPp: previous ? Number((latest.yoy - previous.yoy).toFixed(2)) : null,
+    peak,
+    trough,
+  };
+}
+
+/** 构造社零月度摘要。 */
+export function buildRetailSummary(
+  rows: readonly RetailSalesPoint[]
+): MonthlyGrowthSummary<RetailSalesPoint> | null {
+  return buildMonthlyGrowthSummary(rows);
+}
+
+/** 构造固定资产投资月度摘要。 */
+export function buildFaiSummary(
+  rows: readonly FixedAssetInvestPoint[]
+): MonthlyGrowthSummary<FixedAssetInvestPoint> | null {
+  return buildMonthlyGrowthSummary(rows);
+}
+
+/** 计算 M1 / M2 同比及剪刀差核心摘要（最新值、环比变化与极值）。 */
+export function buildMoneySupplySummary(
+  rows: readonly MoneySupplyPoint[]
+): MoneySupplySummary | null {
+  if (rows.length === 0) return null;
+  const latest = rows[rows.length - 1];
+  const previous = rows.length >= 2 ? rows[rows.length - 2] : null;
+  let peak = rows[0];
+  let trough = rows[0];
+  for (const row of rows) {
+    if (row.scissors > peak.scissors) peak = row;
+    if (row.scissors < trough.scissors) trough = row;
+  }
+  return {
+    latest,
+    previous,
+    scissorsDeltaPp: previous
+      ? Number((latest.scissors - previous.scissors).toFixed(2))
+      : null,
+    peak,
+    trough,
+  };
+}
+
+/** 格式化带正负号的数值文案，消除 -0.0 显示。 */
+export function formatSignedNumber(
+  value: number | null | undefined,
+  decimals = 2,
+  suffix = '%'
+): string {
+  if (value == null || !Number.isFinite(value)) return '—';
+  const epsilon = Math.pow(10, -(decimals + 1)) * 5;
+  const normalized = Math.abs(value) < epsilon ? 0 : value;
+  const sign = normalized > 0 ? '+' : '';
+  return `${sign}${normalized.toFixed(decimals)}${suffix}`;
+}
+
+/** 将百分点利差格式化为带符号基点（BP）。 */
+export function formatBp(spreadPct: number | null | undefined): string {
+  if (spreadPct == null || !Number.isFinite(spreadPct)) return '—';
+  const bp = Math.round(spreadPct * 100);
+  const sign = bp > 0 ? '+' : '';
+  return `${sign}${bp} BP`;
+}

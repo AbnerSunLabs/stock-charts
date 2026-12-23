@@ -152,6 +152,24 @@ export function HomeIcon(props: LineIconProps) {
   return <LineIcon markup={HomeMarkup} {...props} />;
 }
 
+const GlobeMarkup = `<path d="M2.25 12A9.75 9.75 0 1 1 21.75 12A9.75 9.75 0 1 1 2.25 12Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 2.25A4.95 9.75 0 0 0 12 21.75" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 2.25A4.95 9.75 0 0 1 12 21.75" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.25 12L21.75 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+export function GlobeIcon(props: LineIconProps) {
+  return <LineIcon markup={GlobeMarkup} {...props} />;
+}
+
+const DownloadMarkup = `<path d="M3 14.5V18A3 3 0 0 0 6 21H18A3 3 0 0 0 21 18V14.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 3L12 16.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 10.7L12 16.2L17.5 10.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+export function DownloadIcon(props: LineIconProps) {
+  return <LineIcon markup={DownloadMarkup} {...props} />;
+}
+
+const LinkMarkup = `<path d="M10.25 6H8A6 6 0 0 0 8 18H10.25" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.75 6H16A6 6 0 0 1 16 18H13.75" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.5 12L16.5 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+export function LinkIcon(props: LineIconProps) {
+  return <LineIcon markup={LinkMarkup} {...props} />;
+}
+
 const ChevronDownMarkup = `<path d="M6 9L12 15L18 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
 
 export function ChevronDownIcon(props: LineIconProps) {
