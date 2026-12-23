@@ -29,15 +29,51 @@ test.describe('宏观经济观察看板', () => {
       await expect(cards.nth(i)).toHaveAttribute('aria-label', expectedTitles[i]);
     }
 
-    // 校验顶部快捷锚点跳转（M1/M2 剪刀差）
+    // 校验顶部快捷锚点跳转（社融与 M1/M2 剪刀差）
+    await page.getByRole('link', { name: '社融分部门增量', exact: true }).click();
+    await expect(page).toHaveURL(/#tsfHeading$/);
+
     await page.getByRole('link', { name: 'M1 与 M2 剪刀差', exact: true }).click();
     await expect(page).toHaveURL(/#m1m2Heading$/);
     const m1m2Card = page.getByRole('region', { name: 'M1 与 M2 同比及剪刀差' });
     await expect(m1m2Card.getByText('-2.9%')).toBeVisible();
     await expect(m1m2Card.locator('.recharts-line')).toHaveCount(2);
     await expect(m1m2Card.locator('.recharts-area')).toHaveCount(1);
-    await m1m2Card.getByRole('button', { name: 'M1 − M2 剪刀差' }).click();
+    await expect(
+      m1m2Card.locator('.recharts-cartesian-axis-tick-value', { hasText: '2015-' }).first()
+    ).toBeVisible();
+
+    // 校验 M1/M2 时间筛选、图例开关与恢复、导出标记、Tooltip 无障碍属性与 PNG 下载
+    const m1m2OneYear = m1m2Card.getByRole('button', { name: '1 年' });
+    await m1m2OneYear.click();
+    await expect(m1m2OneYear).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+      m1m2Card.locator('.recharts-cartesian-axis-tick-value', { hasText: '2015-' })
+    ).toHaveCount(0);
+
+    const scissorsLegend = m1m2Card.getByRole('button', { name: 'M1 − M2 剪刀差' });
+    await expect(scissorsLegend).not.toHaveAttribute('data-export-ignore', 'true');
+    await scissorsLegend.click();
+    await expect(scissorsLegend).toHaveAttribute('aria-pressed', 'false');
+    await expect(scissorsLegend).toHaveAttribute('data-export-ignore', 'true');
     await expect(m1m2Card.locator('.recharts-area')).toHaveCount(0);
+    await scissorsLegend.click();
+    await expect(scissorsLegend).toHaveAttribute('aria-pressed', 'true');
+    await expect(scissorsLegend).not.toHaveAttribute('data-export-ignore', 'true');
+    await expect(m1m2Card.locator('.recharts-area')).toHaveCount(1);
+
+    // 悬浮图表验证自定义 Tooltip 具备读屏播报属性
+    const m1m2Surface = m1m2Card.locator('.recharts-surface').first();
+    const box = await m1m2Surface.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.move(box!.x + box!.width * 0.5, box!.y + box!.height * 0.5);
+    const liveTooltip = m1m2Card.locator('.eco-tooltip[role="status"][aria-live="polite"]');
+    await expect(liveTooltip).toBeVisible();
+
+    const m1m2DownloadPromise = page.waitForEvent('download');
+    await m1m2Card.getByRole('button', { name: '下载M1 与 M2 同比及剪刀差图片' }).click();
+    const m1m2Download = await m1m2DownloadPromise;
+    expect(m1m2Download.suggestedFilename()).toMatch(/\.png$/);
 
     // 校验时间范围切换与图例开关对图表渲染的真实生效
     const bondCard = page.getByRole('region', { name: '中 / 美 / 日 10 年期国债收益率' });

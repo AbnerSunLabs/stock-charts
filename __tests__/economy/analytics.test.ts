@@ -35,12 +35,22 @@ describe('economy macro dataset integrity', () => {
     for (let i = 1; i < TSF_SECTOR_DATA.length; i += 1) {
       expect(TSF_SECTOR_DATA[i].ym > TSF_SECTOR_DATA[i - 1].ym).toBe(true);
     }
-    for (let i = 1; i < MONEY_SUPPLY_DATA.length; i += 1) {
-      expect(MONEY_SUPPLY_DATA[i].ym > MONEY_SUPPLY_DATA[i - 1].ym).toBe(true);
-      expect(MONEY_SUPPLY_DATA[i].scissors).toBeCloseTo(
-        MONEY_SUPPLY_DATA[i].m1Yoy - MONEY_SUPPLY_DATA[i].m2Yoy,
-        2
-      );
+    // 校验连续月份无空洞（2015-01 至 2026-11 共 143 个连续自然月）与全量剪刀差算术
+    expect(MONEY_SUPPLY_DATA).toHaveLength(143);
+    expect(MONEY_SUPPLY_DATA[0].ym).toBe('2015-01');
+    expect(MONEY_SUPPLY_DATA[MONEY_SUPPLY_DATA.length - 1].ym).toBe('2026-11');
+    for (let i = 0; i < MONEY_SUPPLY_DATA.length; i += 1) {
+      const row = MONEY_SUPPLY_DATA[i];
+      expect(row.scissors).toBeCloseTo(row.m1Yoy - row.m2Yoy, 2);
+      if (i > 0) {
+        const prev = MONEY_SUPPLY_DATA[i - 1].ym;
+        const [py, pm] = prev.split('-').map(Number);
+        const expected =
+          pm === 12
+            ? `${py + 1}-01`
+            : `${py}-${String(pm + 1).padStart(2, '0')}`;
+        expect(row.ym).toBe(expected);
+      }
     }
     for (let i = 1; i < RETAIL_SALES_DATA.length; i += 1) {
       expect(RETAIL_SALES_DATA[i].ym > RETAIL_SALES_DATA[i - 1].ym).toBe(true);
@@ -68,6 +78,20 @@ describe('economy macro dataset integrity', () => {
     expect(msNov?.m1Yoy).toBeCloseTo(4.2, 1);
     expect(msNov?.m2Yoy).toBeCloseTo(7.1, 1);
     expect(msNov?.scissors).toBeCloseTo(-2.9, 1);
+
+    // 校验 2024 年央行新口径官方回溯 M1 同比与剪刀差（避免新旧口径混用）
+    const ms202401 = MONEY_SUPPLY_DATA.find((r) => r.ym === '2024-01');
+    const ms202406 = MONEY_SUPPLY_DATA.find((r) => r.ym === '2024-06');
+    const ms202409 = MONEY_SUPPLY_DATA.find((r) => r.ym === '2024-09');
+    const ms202412 = MONEY_SUPPLY_DATA.find((r) => r.ym === '2024-12');
+    expect(ms202401?.m1Yoy).toBeCloseTo(3.3, 1);
+    expect(ms202401?.scissors).toBeCloseTo(-5.4, 1);
+    expect(ms202406?.m1Yoy).toBeCloseTo(-1.7, 1);
+    expect(ms202406?.scissors).toBeCloseTo(-7.9, 1);
+    expect(ms202409?.m1Yoy).toBeCloseTo(-3.3, 1);
+    expect(ms202409?.scissors).toBeCloseTo(-10.1, 1);
+    expect(ms202412?.m1Yoy).toBeCloseTo(1.2, 1);
+    expect(ms202412?.scissors).toBeCloseTo(-6.1, 1);
   });
 });
 
@@ -130,7 +154,8 @@ describe('economy analytics pure functions', () => {
     expect(money!.latest.scissors).toBeCloseTo(-2.9, 1);
     expect(money!.scissorsDeltaPp).toBeCloseTo(-0.2, 2);
     expect(money!.peak.ym).toBe('2016-07');
-    expect(money!.trough.ym).toBe('2024-09');
+    expect(money!.trough.ym).toBe('2022-01');
+    expect(money!.trough.scissors).toBeCloseTo(-11.7, 1);
     expect(buildMoneySupplySummary([])).toBeNull();
   });
 

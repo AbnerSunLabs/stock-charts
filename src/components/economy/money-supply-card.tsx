@@ -144,10 +144,16 @@ function MoneySupplyTooltip({ row }: { row: MoneySupplyPoint }) {
     row.m1Balance != null && row.m2Balance != null
       ? `M1 余额 ${row.m1Balance.toFixed(2)} 万亿 · M2 余额 ${row.m2Balance.toFixed(2)} 万亿`
       : undefined;
+  const caliberLabel =
+    row.ym >= '2025-01'
+      ? '央行新 M1 口径'
+      : row.ym >= '2024-01'
+        ? '央行新口径回溯'
+        : undefined;
   return (
     <EconomyTooltipCard
       title={row.ym}
-      subtitle={row.ym >= '2025-01' ? '央行新 M1 口径' : undefined}
+      subtitle={caliberLabel}
       rows={[
         {
           label: 'M1 − M2 剪刀差',
@@ -187,7 +193,7 @@ export function MoneySupplyCard() {
       anchorId="m1m2Heading"
       title="M1 与 M2 同比及剪刀差"
       subtitle="对比狭义货币 M1、广义货币 M2 同比增速（%），阴影展示 M1 − M2 剪刀差（百分点），观察资金活化程度"
-      asOfDate={`${summary.latest.ym}（月频 · 2025-01 起启用央行新 M1 口径）`}
+      asOfDate={`${summary.latest.ym}（月频 · 2025-01 启用新 M1 口径，2024 全年按央行回溯衔接）`}
       controls={<MoneySpanSegment value={span} onChange={setSpan} />}
       legend={<MoneyLegendBar hidden={hidden} onToggle={toggleSeries} />}
       notes={
@@ -196,7 +202,7 @@ export function MoneySupplyCard() {
             M1 反映随时可用于支付和投资的活期资金，M2 涵盖定期存款等广义货币。M1 − M2 剪刀差走高或转正，通常意味着企业与居民活化资金、扩大交易与投资的意愿回升；持续处于负区间则反映资金偏向定期沉淀。
           </p>
           <p>
-            数据源自中国人民银行《货币供应量统计表》（经东方财富同步）。2025 年 1 月起中国人民银行修订 M1 口径，将个人活期存款与非银行支付机构客户备付金纳入 M1，图中历史增速按央行官方口径衔接。
+            数据源自中国人民银行《货币供应量统计表》（2024 年可比回溯口径直接采自央行公告，其余月份经东方财富同步）。2025 年 1 月起中国人民银行启用新修订 M1 口径（纳入个人活期存款与非银行支付机构客户备付金），并官方回溯了 2024 年 1—12 月可比余额与同比增速；2023 年及以前沿用修订前口径。
           </p>
         </>
       }
