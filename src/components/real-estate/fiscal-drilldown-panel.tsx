@@ -228,6 +228,7 @@ export function FiscalDrilldownPanel({
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
                 data={detail.history}
+                accessibilityLayer={false}
                 margin={{ left: 0, right: 6, top: 10, bottom: 2 }}
               >
                 <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
