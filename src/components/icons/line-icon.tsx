@@ -175,3 +175,9 @@ const ChevronDownMarkup = `<path d="M6 9L12 15L18 9" fill="none" stroke="current
 export function ChevronDownIcon(props: LineIconProps) {
   return <LineIcon markup={ChevronDownMarkup} {...props} />;
 }
+
+const CloseMarkup = `<path d="M6 6L18 18M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+export function CloseIcon(props: LineIconProps) {
+  return <LineIcon markup={CloseMarkup} {...props} />;
+}

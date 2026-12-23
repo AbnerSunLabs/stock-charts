@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { Tooltip as AntTooltip } from 'antd';
 import {
   Bar,
   CartesianGrid,
@@ -13,7 +14,7 @@ import {
   YAxis,
 } from 'recharts';
 
-import { ArrowLeftIcon } from '@/components/icons/line-icon';
+import { CloseIcon } from '@/components/icons/line-icon';
 import { toSafeExternalUrl } from '@/lib/real-estate/analytics';
 import type {
   FiscalDrilldownDetail,
@@ -89,16 +90,18 @@ export function FiscalDrilldownPanel({
     >
       <div className="re-drill-topbar">
         <div className="re-drill-topbar-left">
-          <button
-            ref={backBtnRef}
-            type="button"
-            className="re-drill-back-btn"
-            data-export-ignore="true"
-            onClick={onBack}
-          >
-            <ArrowLeftIcon style={{ fontSize: 15 }} />
-            <span>返回收支全景</span>
-          </button>
+          <AntTooltip title="返回收支全景">
+            <button
+              ref={backBtnRef}
+              type="button"
+              className="re-drill-close-btn"
+              aria-label="返回收支全景"
+              data-export-ignore="true"
+              onClick={onBack}
+            >
+              <CloseIcon style={{ fontSize: 16 }} />
+            </button>
+          </AntTooltip>
           <div className="re-drill-title-text">
             <h3 className="re-drill-name">{detail.name}</h3>
             <span className="re-drill-badges">
