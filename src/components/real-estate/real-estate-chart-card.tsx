@@ -2,8 +2,13 @@
 
 import { useRef, useState, type ReactNode } from 'react';
 import { App, Tooltip } from 'antd';
-import { Download, Link2, Loader2 } from 'lucide-react';
 import { domToPng } from 'modern-screenshot';
+
+import {
+  DownloadIcon,
+  LinkIcon,
+  LoaderIcon,
+} from '@/components/icons/line-icon';
 
 export interface RealEstateChartCardProps {
   /** 标题锚点 ID（用于顶部快捷入口与分享链接定位） */
@@ -14,8 +19,10 @@ export interface RealEstateChartCardProps {
   subtitle: string;
   /** 数据截止日期文案（如 2026-11 或 2026-12-08） */
   asOfDate: string;
-  /** 筛选控件区（可选） */
+  /** 筛选控件区（可选，导出 PNG 时排除） */
   controls?: ReactNode;
+  /** 图例区（可选，导出 PNG 时保留） */
+  legend?: ReactNode;
   /** 可收缩的看板说明内容 */
   notes: ReactNode;
   /** 禁用下载（例如未登录蒙层态） */
@@ -78,6 +85,7 @@ export function RealEstateChartCard({
   subtitle,
   asOfDate,
   controls,
+  legend,
   notes,
   disableDownload = false,
   children,
@@ -128,7 +136,7 @@ export function RealEstateChartCard({
               aria-label={`分享${title}链接`}
               onClick={() => void handleShare()}
             >
-              <Link2 size={16} strokeWidth={2} />
+              <LinkIcon style={{ fontSize: 16 }} />
             </button>
           </Tooltip>
           <Tooltip title={disableDownload ? '登录后可下载' : '下载图表 PNG'}>
@@ -140,18 +148,23 @@ export function RealEstateChartCard({
               onClick={() => void handleDownload()}
             >
               {downloading ? (
-                <Loader2 size={16} strokeWidth={2} className="animate-spin" />
+                <LoaderIcon style={{ fontSize: 16 }} spin />
               ) : (
-                <Download size={16} strokeWidth={2} />
+                <DownloadIcon style={{ fontSize: 16 }} />
               )}
             </button>
           </Tooltip>
         </div>
       </div>
 
-      {controls ? (
-        <div className="re-card-toolbar" data-export-ignore="true">
-          {controls}
+      {controls || legend ? (
+        <div className="re-card-toolbar re-card-toolbar--split">
+          {controls ? (
+            <div className="re-card-controls" data-export-ignore="true">
+              {controls}
+            </div>
+          ) : null}
+          {legend ? <div className="re-card-legend">{legend}</div> : null}
         </div>
       ) : null}
 

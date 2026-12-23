@@ -37,6 +37,7 @@ import type {
 import { EconomyChartCard } from './economy-chart-card';
 import { EconomyTooltipCard } from './economy-tooltip';
 import { MoneySupplyCard } from './money-supply-card';
+import { YouthUnemploymentCard } from './youth-unemployment-card';
 
 type TsfSeriesKey = 'corp' | 'gov' | 'household';
 
@@ -546,7 +547,7 @@ function FixedAssetInvestCard() {
   );
 }
 
-/** 信贷与实体需求层：社融分部门增量 + M1/M2 剪刀差 + 社零同比 + 固定资产投资同比。 */
+/** 信贷与实体需求层：社融分部门增量 + M1/M2 剪刀差 + 社零同比 + 固定资产投资同比 + 全球青年失业率。 */
 export function CreditAndDemandSection() {
   return (
     <>
@@ -554,6 +555,7 @@ export function CreditAndDemandSection() {
       <MoneySupplyCard />
       <RetailSalesCard />
       <FixedAssetInvestCard />
+      <YouthUnemploymentCard />
     </>
   );
 }

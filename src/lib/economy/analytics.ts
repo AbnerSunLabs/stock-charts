@@ -15,6 +15,9 @@ import type {
   TsfSectorPoint,
   TsfSummary,
   UsChinaSpreadPoint,
+  YouthCountrySnapshot,
+  YouthUnemploymentPoint,
+  YouthUnemploymentSummary,
 } from './types';
 
 const SPAN_YEARS: Record<Exclude<EconomySpanOption, 'all'>, number> = {
@@ -221,4 +224,31 @@ export function formatBp(spreadPct: number | null | undefined): string {
   const bp = Math.round(spreadPct * 100);
   const sign = bp > 0 ? '+' : '';
   return `${sign}${bp} BP`;
+}
+
+function findLatestYouth(
+  rows: readonly YouthUnemploymentPoint[],
+  pick: (r: YouthUnemploymentPoint) => number | null
+): YouthCountrySnapshot {
+  for (let i = rows.length - 1; i >= 0; i -= 1) {
+    const val = pick(rows[i]);
+    if (val != null && Number.isFinite(val)) {
+      return { ym: rows[i].ym, value: val };
+    }
+  }
+  return { ym: '暂无', value: 0 };
+}
+
+/** 计算全球主要经济体青年失业率各国最新快照。 */
+export function buildYouthUnemploymentSummary(
+  rows: readonly YouthUnemploymentPoint[]
+): YouthUnemploymentSummary {
+  return {
+    cn: findLatestYouth(rows, (r) => r.cn),
+    us: findLatestYouth(rows, (r) => r.us),
+    eu: findLatestYouth(rows, (r) => r.eu),
+    uk: findLatestYouth(rows, (r) => r.uk),
+    kr: findLatestYouth(rows, (r) => r.kr),
+    jp: findLatestYouth(rows, (r) => r.jp),
+  };
 }

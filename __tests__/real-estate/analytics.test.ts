@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import {
   build16CityRanking,
+  buildAll70CityTrendSeries,
   buildCommunityScatter,
   buildLandBuckets,
   buildXianVs70Series,
@@ -94,6 +95,31 @@ describe('real-estate analytics pure functions', () => {
     expect(exact.rows).toHaveLength(1);
     expect(exact.rows[0].area_sqm).toBe(133);
     expect(sliceByTimeSpan([{ ym: '2024-01' }, { ym: '2025-01' }, { ym: '2026-01' }], 'all')).toHaveLength(3);
+  });
+
+  it('buildAll70CityTrendSeries chains MoM into index=100 with drawdown and supports yoy mode', () => {
+    const rows: Nbs70CityRow[] = [
+      { ym: '2026-09', city: '北京', all_mom: 100.5, all_yoy: 99.0, mid_mom: 100.4, mid_yoy: 98.8, base_year: 2025, published_date: null, source_url: '' },
+      { ym: '2026-10', city: '北京', all_mom: 102.0, all_yoy: 101.0, mid_mom: 101.0, mid_yoy: 100.0, base_year: 2025, published_date: null, source_url: '' },
+      { ym: '2026-11', city: '北京', all_mom: 98.0, all_yoy: 98.3, mid_mom: 99.0, mid_yoy: 98.0, base_year: 2025, published_date: null, source_url: '' },
+      { ym: '2026-09', city: '海口', all_mom: 99.5, all_yoy: 96.0, mid_mom: 99.5, mid_yoy: 96.0, base_year: 2025, published_date: null, source_url: '' },
+      { ym: '2026-10', city: '海口', all_mom: 99.0, all_yoy: 95.5, mid_mom: 99.0, mid_yoy: 95.5, base_year: 2025, published_date: null, source_url: '' },
+      { ym: '2026-11', city: '海口', all_mom: 99.0, all_yoy: 95.0, mid_mom: 99.0, mid_yoy: 95.0, base_year: 2025, published_date: null, source_url: '' },
+    ];
+
+    const indexRes = buildAll70CityTrendSeries(rows, 'all', 'index', 'all');
+    expect(indexRes.cities).toEqual(['北京', '海口']);
+    expect(indexRes.series).toHaveLength(3);
+    expect(indexRes.series[0]['北京']).toBe(100);
+    expect(indexRes.series[1]['北京']).toBe(102);
+    expect(indexRes.series[2]['北京']).toBeCloseTo(99.96, 2);
+    expect(indexRes.drawdowns['北京'].peakYm).toBe('2026-10');
+    expect(indexRes.drawdowns['北京'].drawdownPct).toBeCloseTo(-2, 1);
+
+    const yoyRes = buildAll70CityTrendSeries(rows, 'mid', 'yoy', 'all');
+    expect(yoyRes.series[2]['北京']).toBe(-2);
+    expect(yoyRes.series[2]['海口']).toBe(-5);
+    expect(yoyRes.drawdowns).toEqual({});
   });
 
   it('toSafeExternalUrl allows only http/https protocols', () => {

@@ -13,9 +13,10 @@ const SHORTCUT_ITEMS: readonly { id: string; label: string }[] = [
   { id: 'm1m2Heading', label: 'M1 与 M2 剪刀差' },
   { id: 'retailHeading', label: '社零当月同比' },
   { id: 'faiHeading', label: '固定资产投资同比' },
+  { id: 'youthUnemploymentHeading', label: '全球青年失业率' },
 ];
 
-/** 宏观经济观察看板：涵盖国债收益率与利差、社融三部门增量、M1/M2 剪刀差、消费与固定资产投资六张核心图。 */
+/** 宏观经济观察看板：涵盖国债收益率与利差、社融三部门增量、M1/M2 剪刀差、消费、固投与青年失业率七张核心图。 */
 export function EconomyDashboard() {
   return (
     <div className="eco-shell">
@@ -23,7 +24,7 @@ export function EconomyDashboard() {
         <div>
           <h1 className="eco-title">宏观经济观察</h1>
           <p className="eco-subtitle">
-            从国债收益率与中美利差，到社融分部门、M1/M2 剪刀差、社会消费品零售与固定资产投资，一层层看清宏观冷暖。
+            从国债收益率与中美利差，到社融分部门、M1/M2 剪刀差、消费投资与青年失业率，一层层看清宏观冷暖。
           </p>
         </div>
         <nav className="eco-shortcuts" aria-label="本页图表快捷入口">

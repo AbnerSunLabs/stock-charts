@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('宏观经济观察看板', () => {
-  test('从侧栏进入经济观察，展示 6 张核心图表且交互正常', async ({ page }) => {
+  test('从侧栏进入经济观察，展示 7 张核心图表且交互正常', async ({ page }) => {
     await page.goto('/view/sunburst');
 
     const economyNav = page.getByRole('link', {
@@ -14,7 +14,7 @@ test.describe('宏观经济观察看板', () => {
     await expect(page).toHaveURL(/\/view\/economy$/);
     await expect(economyNav).toHaveAttribute('aria-current', 'page');
 
-    // 校验 6 张核心图表按顺序渲染
+    // 校验 7 张核心图表按顺序渲染
     const expectedTitles = [
       '中 / 美 / 日 10 年期国债收益率',
       '中美 10 年期国债收益率差',
@@ -22,6 +22,7 @@ test.describe('宏观经济观察看板', () => {
       'M1 与 M2 同比及剪刀差',
       '中国社会消费品零售总额当月同比',
       '中国固定资产投资累计同比',
+      '全球主要经济体青年失业率',
     ];
     const cards = page.locator('section.eco-surface');
     await expect(cards).toHaveCount(expectedTitles.length);
@@ -105,5 +106,17 @@ test.describe('宏观经济观察看板', () => {
     await notesToggle.click();
     await expect(notesToggle).toHaveAttribute('aria-expanded', 'true');
     await expect(bondCard.getByText(/10 年期国债收益率与国债价格呈反向关系/)).toBeVisible();
+
+    // 校验第 7 张：全球主要经济体青年失业率（快捷跳转、图例开关与时间筛选）
+    await page.getByRole('link', { name: '全球青年失业率', exact: true }).click();
+    await expect(page).toHaveURL(/#youthUnemploymentHeading$/);
+    const youthCard = page.getByRole('region', { name: '全球主要经济体青年失业率' });
+    await expect(youthCard.locator('.recharts-line')).toHaveCount(6);
+    const jpYouthBtn = youthCard.getByRole('button', { name: '日本' });
+    await jpYouthBtn.click();
+    await expect(jpYouthBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(youthCard.locator('.recharts-line')).toHaveCount(5);
+    await youthCard.getByRole('button', { name: '1 年' }).click();
+    await expect(youthCard.getByRole('button', { name: '1 年' })).toHaveAttribute('aria-pressed', 'true');
   });
 });

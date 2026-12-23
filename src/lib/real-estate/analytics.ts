@@ -17,6 +17,31 @@ export const FOCUS_16_CITIES: readonly string[] = [
   '长沙', '郑州', '天津', '合肥', '青岛', '宁波',
 ];
 
+/** 70 城房价走势默认高亮的 6 座代表城市（西安 + 北上广深津）。 */
+export const DEFAULT_HIGHLIGHT_CITIES: readonly string[] = [
+  '西安', '北京', '上海', '广州', '深圳', '天津',
+];
+
+/** 70 城房价走势展示口径：定基指数（起始=100）或同比涨跌幅（%）。 */
+export type City70ChartMode = 'index' | 'yoy';
+
+export interface City70DrawdownStat {
+  city: string;
+  latestVal: number;
+  peakVal: number;
+  peakYm: string;
+  drawdownPct: number;
+}
+
+export interface City70TrendResult {
+  /** 全部可用城市（重点城市置前，其余按拼音排序） */
+  cities: string[];
+  /** 宽表走势序列（每行包含 ym 及各城数值） */
+  series: Array<Record<string, string | number | null>>;
+  /** 定基模式下各城相对高点回撤统计（供悬浮提示使用） */
+  drawdowns: Record<string, City70DrawdownStat>;
+}
+
 /** 重点小区展示色 */
 export const COMMUNITY_COLORS: Record<string, string> = {
   中海天谷时代: '#171a24',
@@ -199,6 +224,96 @@ export function build16CityRanking(
     xianRank: xian?.rank ?? null,
     xianYoy: xian?.yoy ?? null,
   };
+}
+
+/** 构造全部 70 城二手住宅房价走势宽表（支持「定基指数（起始=100）」与「同比涨跌幅（%）」双口径）。 */
+export function buildAll70CityTrendSeries(
+  rows: readonly Nbs70CityRow[],
+  scope: NbsScopeOption,
+  mode: City70ChartMode,
+  span: TimeSpanOption
+): City70TrendResult {
+  const uniqueCities = Array.from(new Set(rows.map((r) => r.city)));
+  const focusOrder = new Map(FOCUS_16_CITIES.map((c, idx) => [c, idx]));
+  const cities = uniqueCities.sort((a, b) => {
+    const ia = focusOrder.get(a);
+    const ib = focusOrder.get(b);
+    if (ia != null && ib != null) return ia - ib;
+    if (ia != null) return -1;
+    if (ib != null) return 1;
+    return a.localeCompare(b, 'zh-CN');
+  });
+
+  const slicedRows = sliceByTimeSpan(rows, span);
+  const byYm = new Map<string, Map<string, Nbs70CityRow>>();
+  for (const r of slicedRows) {
+    let map = byYm.get(r.ym);
+    if (!map) {
+      map = new Map<string, Nbs70CityRow>();
+      byYm.set(r.ym, map);
+    }
+    map.set(r.city, r);
+  }
+  const yms = Array.from(byYm.keys()).sort();
+
+  if (mode === 'yoy') {
+    const series = yms.map((ym) => {
+      const entry: Record<string, string | number | null> = { ym };
+      const cityMap = byYm.get(ym);
+      for (const city of cities) {
+        const rec = cityMap?.get(city);
+        const raw = scope === 'mid' ? rec?.mid_yoy : rec?.all_yoy;
+        entry[city] = raw != null && Number.isFinite(raw) ? Number((raw - 100).toFixed(2)) : null;
+      }
+      return entry;
+    });
+    return { cities, series, drawdowns: {} };
+  }
+
+  // 定基指数模式：按统计局历期环比连乘（首个有效月定基为 100.0）
+  const running = new Map<string, number>();
+  const peaks = new Map<string, { val: number; ym: string }>();
+  const latestMap = new Map<string, number>();
+
+  const series = yms.map((ym) => {
+    const entry: Record<string, string | number | null> = { ym };
+    const cityMap = byYm.get(ym);
+    for (const city of cities) {
+      const rec = cityMap?.get(city);
+      const mom = scope === 'mid' ? rec?.mid_mom : rec?.all_mom;
+      if (mom == null || !Number.isFinite(mom) || mom <= 0) {
+        entry[city] = null;
+        continue;
+      }
+      const prev = running.get(city);
+      const next = prev == null ? 100 : prev * (mom / 100);
+      running.set(city, next);
+      const rounded = Number(next.toFixed(2));
+      entry[city] = rounded;
+      latestMap.set(city, rounded);
+      const curPeak = peaks.get(city);
+      if (!curPeak || rounded > curPeak.val) {
+        peaks.set(city, { val: rounded, ym });
+      }
+    }
+    return entry;
+  });
+
+  const drawdowns: Record<string, City70DrawdownStat> = {};
+  for (const city of cities) {
+    const latestVal = latestMap.get(city);
+    const peak = peaks.get(city);
+    if (latestVal != null && peak && peak.val > 0) {
+      drawdowns[city] = {
+        city,
+        latestVal,
+        peakVal: peak.val,
+        peakYm: peak.ym,
+        drawdownPct: Number((((latestVal - peak.val) / peak.val) * 100).toFixed(2)),
+      };
+    }
+  }
+  return { cities, series, drawdowns };
 }
 
 /** 构造 16 城同比走势宽表（每行包含 ym 及各城同比涨跌幅 %）。 */

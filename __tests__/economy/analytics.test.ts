@@ -6,6 +6,7 @@ import {
   buildSpreadSeries,
   buildSpreadSummary,
   buildTsfSummary,
+  buildYouthUnemploymentSummary,
   filterByDateSpan,
   formatBp,
   formatSignedNumber,
@@ -17,6 +18,7 @@ import {
   MONEY_SUPPLY_DATA,
   RETAIL_SALES_DATA,
   TSF_SECTOR_DATA,
+  YOUTH_UNEMPLOYMENT_DATA,
 } from '@/lib/economy/macro-dataset';
 
 describe('economy macro dataset integrity', () => {
@@ -58,6 +60,23 @@ describe('economy macro dataset integrity', () => {
     for (let i = 1; i < FIXED_ASSET_INVEST_DATA.length; i += 1) {
       expect(FIXED_ASSET_INVEST_DATA[i].ym > FIXED_ASSET_INVEST_DATA[i - 1].ym).toBe(true);
     }
+
+    // 校验全球主要经济体青年失业率：2020-04 至 2026-11 共 80 个连续自然月，中国 2023-07..11 暂停段为 null
+    expect(YOUTH_UNEMPLOYMENT_DATA).toHaveLength(80);
+    expect(YOUTH_UNEMPLOYMENT_DATA[0].ym).toBe('2020-04');
+    expect(YOUTH_UNEMPLOYMENT_DATA[YOUTH_UNEMPLOYMENT_DATA.length - 1].ym).toBe('2026-11');
+    for (let i = 1; i < YOUTH_UNEMPLOYMENT_DATA.length; i += 1) {
+      const prev = YOUTH_UNEMPLOYMENT_DATA[i - 1].ym;
+      const [py, pm] = prev.split('-').map(Number);
+      const expected =
+        pm === 12 ? `${py + 1}-01` : `${py}-${String(pm + 1).padStart(2, '0')}`;
+      expect(YOUTH_UNEMPLOYMENT_DATA[i].ym).toBe(expected);
+    }
+    const suspended = YOUTH_UNEMPLOYMENT_DATA.filter(
+      (r) => r.ym >= '2023-07' && r.ym <= '2023-11'
+    );
+    expect(suspended).toHaveLength(5);
+    expect(suspended.every((r) => r.cn === null)).toBe(true);
   });
 
   it('关键官方核对节点与数据口径一致', () => {
@@ -92,6 +111,10 @@ describe('economy macro dataset integrity', () => {
     expect(ms202409?.scissors).toBeCloseTo(-10.1, 1);
     expect(ms202412?.m1Yoy).toBeCloseTo(1.2, 1);
     expect(ms202412?.scissors).toBeCloseTo(-6.1, 1);
+
+    const youth202608 = YOUTH_UNEMPLOYMENT_DATA.find((r) => r.ym === '2026-08');
+    expect(youth202608?.cn).toBeCloseTo(18.9, 1);
+    expect(youth202608?.us).toBeCloseTo(9.1, 1);
   });
 });
 
@@ -157,6 +180,13 @@ describe('economy analytics pure functions', () => {
     expect(money!.trough.ym).toBe('2022-01');
     expect(money!.trough.scissors).toBeCloseTo(-11.7, 1);
     expect(buildMoneySupplySummary([])).toBeNull();
+
+    const youth = buildYouthUnemploymentSummary(YOUTH_UNEMPLOYMENT_DATA);
+    expect(youth.cn.ym).toBe('2026-11');
+    expect(youth.cn.value).toBeGreaterThan(10);
+    expect(youth.us.value).toBeGreaterThan(5);
+    expect(youth.jp.value).toBeLessThan(6);
+    expect(buildYouthUnemploymentSummary([]).cn.ym).toBe('暂无');
   });
 
   it('formatSignedNumber 与 formatBp 正确处理正负号、零值与空值', () => {

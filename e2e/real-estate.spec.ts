@@ -108,10 +108,35 @@ test.describe('西安楼市数据看板', () => {
     await expect(page.getByRole('heading', { name: '西安二手住宅网签' })).toBeVisible();
     await expect(page.getByRole('heading', { name: '西安住宅用地出让' })).toBeVisible();
 
-    // 校验全国层排序：国家财政收支结构排第 1，且不再单独展示全国土地出让收入折线卡
+    // 校验全国层排序：国家财政收支结构排第 1，其后依次展示 4 张全国楼市宏观图、西安与 70 城同比、70 城统一走势
     const chartSections = page.locator('section.re-surface');
     await expect(chartSections.nth(0)).toHaveAttribute('aria-label', '国家财政收支结构');
+    await expect(chartSections.nth(1)).toHaveAttribute('aria-label', '全国房地产开发投资累计同比');
+    await expect(chartSections.nth(2)).toHaveAttribute('aria-label', '中国与海外居民杠杆率对比');
+    await expect(chartSections.nth(3)).toHaveAttribute('aria-label', '中美私人部门偿债率（DSR）地产周期对比');
+    await expect(chartSections.nth(4)).toHaveAttribute('aria-label', '历年 8 月居民部门新增贷款');
+    await expect(chartSections.nth(5)).toHaveAttribute('aria-label', '西安与 70 城同比');
+    await expect(chartSections.nth(6)).toHaveAttribute('aria-label', '70 城二手住宅房价走势');
     await expect(page.locator('section[aria-label="全国土地出让收入"]')).toHaveCount(0);
+
+    // 校验 4 张宏观楼市新图：居民杠杆率开关、居民新增贷款月份切换
+    const levCard = page.getByRole('region', { name: '中国与海外居民杠杆率对比' });
+    await expect(levCard.locator('.recharts-line')).toHaveCount(4);
+    await levCard.getByRole('button', { name: '新兴市场' }).click();
+    await expect(levCard.locator('.recharts-line')).toHaveCount(3);
+
+    const hhLoanCard = page.getByRole('region', { name: '历年 8 月居民部门新增贷款' });
+    await expect(hhLoanCard.getByText('-2,008 亿元').first()).toBeVisible();
+    await hhLoanCard.locator('.ant-select').first().click();
+    await page.locator('.ant-select-item-option', { hasText: '11 月' }).click();
+    await expect(page.getByRole('heading', { name: '历年 11 月居民部门新增贷款' })).toBeVisible();
+
+    // 校验 70 城二手住宅房价走势：单图展示、支持定基指数/同比涨跌切换、不展示排名明细表
+    const city70Card = page.getByRole('region', { name: '70 城二手住宅房价走势' });
+    await expect(city70Card.locator('table')).toHaveCount(0);
+    await expect(city70Card.locator('.re-rank-grid')).toHaveCount(0);
+    await city70Card.getByRole('button', { name: '同比涨跌' }).click();
+    await expect(city70Card.getByRole('button', { name: '同比涨跌' })).toHaveAttribute('aria-pressed', 'true');
 
     // 校验年度国家财政收支桑基图：默认 2025 年、含土地出让收入、可切换年份与视角
     const fiscalSankey = page.getByRole('region', { name: '国家财政收支结构' });

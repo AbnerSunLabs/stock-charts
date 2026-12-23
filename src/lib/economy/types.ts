@@ -92,6 +92,39 @@ export interface MoneySupplySummary {
   trough: MoneySupplyPoint;
 }
 
+/** 全球主要经济体青年失业率月度记录（单位：%）。 */
+export interface YouthUnemploymentPoint {
+  ym: string;
+  /** 中国 16–24 岁（2023-07 至 2023-11 暂停发布为 null；2023-12 起不含在校生） */
+  cn: number | null;
+  /** 美国 16–24 岁 */
+  us: number | null;
+  /** 日本 15–24 岁 */
+  jp: number | null;
+  /** 英国 16–24 岁 */
+  uk: number | null;
+  /** 韩国 15–24 岁 */
+  kr: number | null;
+  /** 欧盟 27 国 25 岁以下 */
+  eu: number | null;
+}
+
+/** 单一经济体青年失业率最新快照。 */
+export interface YouthCountrySnapshot {
+  ym: string;
+  value: number;
+}
+
+/** 全球主要经济体青年失业率核心摘要。 */
+export interface YouthUnemploymentSummary {
+  cn: YouthCountrySnapshot;
+  us: YouthCountrySnapshot;
+  eu: YouthCountrySnapshot;
+  uk: YouthCountrySnapshot;
+  kr: YouthCountrySnapshot;
+  jp: YouthCountrySnapshot;
+}
+
 /** 外部官方数据来源链接。 */
 export interface EconomySourceLink {
   href: string;
