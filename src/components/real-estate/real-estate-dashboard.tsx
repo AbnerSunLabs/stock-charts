@@ -1,7 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Result, Spin } from 'antd';
+import { Button, Result } from 'antd';
+
+import { DataLoadingState } from '@/components/research/data-loading-state';
 import type { User } from '@supabase/supabase-js';
 
 import { LoginModal } from '@/components/auth/login-modal';
@@ -177,13 +179,7 @@ export function RealEstateDashboard() {
   }, [authPhase, activeUserId, loadCommunityData]);
 
   if (publicLoading && !publicData) {
-    return (
-      <div className="flex min-h-[56vh] w-full items-center justify-center py-16">
-        <Spin size="large" tip="正在加载西安楼市数据…">
-          <div className="h-24 w-64" aria-hidden />
-        </Spin>
-      </div>
-    );
+    return <DataLoadingState />;
   }
 
   if (publicError && !publicData) {
