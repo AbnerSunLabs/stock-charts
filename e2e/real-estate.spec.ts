@@ -182,6 +182,27 @@ test.describe('西安楼市数据看板', () => {
     await expect(fiscalSankey.locator('.re-sankey-node')).toHaveCount(28);
     await expect(fiscalSankey.locator('table')).toHaveCount(0);
 
+    // 校验桑基图点击下钻右侧抽屉：聚合类目展示细项拆解与 14 年历年走势，Esc 可关闭
+    await fiscalSankey
+      .locator('.re-sankey-node', { hasText: '土地与房产相关税' })
+      .click({ force: true });
+    const drillDrawer = page.locator('.ant-drawer-content');
+    await expect(drillDrawer).toBeVisible();
+    await expect(drillDrawer.getByText('房地产相关五税明细')).toBeVisible();
+    await expect(drillDrawer.getByText('契税', { exact: true })).toBeVisible();
+    await expect(drillDrawer.getByText('土地增值税', { exact: true })).toBeVisible();
+    await expect(drillDrawer.getByText('2012–2025 历年规模与占比')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(drillDrawer).toBeHidden();
+
+    await fiscalSankey
+      .locator('.re-sankey-node', { hasText: '国有土地出让收入' })
+      .click({ force: true });
+    await expect(drillDrawer).toBeVisible();
+    await expect(drillDrawer.getByText(/2021 年 · 较峰 -52\.3%/)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(drillDrawer).toBeHidden();
+
     await fiscalSankey.locator('.ant-select').first().click();
     await page.locator('.ant-select-item-option', { hasText: '2012 年' }).click();
     await expect(fiscalSankey.getByText('16.18 万亿元')).toBeVisible();

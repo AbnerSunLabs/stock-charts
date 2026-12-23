@@ -1,8 +1,9 @@
 'use client';
 
-import { useMemo, useState, type MouseEvent } from 'react';
+import { useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Select } from 'antd';
 
+import { buildFiscalNodeDrilldown } from '@/lib/real-estate/fiscal-drilldown';
 import {
   ANNUAL_FISCAL_DATA,
   buildFiscalSankeyData,
@@ -14,6 +15,7 @@ import {
   type FiscalSankeyNode,
 } from '@/lib/real-estate/national-fiscal-data';
 
+import { FiscalDrilldownDrawer } from './fiscal-drilldown-drawer';
 import { RealEstateChartCard } from './real-estate-chart-card';
 import { RealEstateTooltipCard, formatSignedPct, signedTone } from './tooltip-card';
 
@@ -331,6 +333,7 @@ export function NationalFiscalSankeyChart() {
   const [selectedYear, setSelectedYear] = useState<number>(LATEST_YEAR);
   const [mode, setMode] = useState<FiscalSankeyMode>('category');
   const [hover, setHover] = useState<HoverTarget>(null);
+  const [selectedNodeKey, setSelectedNodeKey] = useState<string | null>(null);
   const [stageRect, setStageRect] = useState<DOMRect | null>(null);
 
   const record = useMemo(() => findFiscalRecord(selectedYear), [selectedYear]);
@@ -340,8 +343,27 @@ export function NationalFiscalSankeyChart() {
     () => computeCommunitySankeyLayout(graph, mode, record.year),
     [graph, mode, record.year]
   );
+  const drilldownDetail = useMemo(
+    () =>
+      selectedNodeKey
+        ? buildFiscalNodeDrilldown(record.year, mode, selectedNodeKey)
+        : null,
+    [record.year, mode, selectedNodeKey]
+  );
 
   const tooltipPos = computeTooltipPosition(hover, stageRect);
+
+  const openNodeDrilldown = (node: FiscalSankeyNode) => {
+    setHover(null);
+    setSelectedNodeKey(node.depth === 1 ? 'pool' : node.name);
+  };
+
+  const handleNodeKeyDown = (e: KeyboardEvent<SVGGElement>, node: FiscalSankeyNode) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openNodeDrilldown(node);
+    }
+  };
 
   const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
     if (!hover) return;
@@ -376,6 +398,7 @@ export function NationalFiscalSankeyChart() {
               onClick={() => {
                 setMode('category');
                 setHover(null);
+                setSelectedNodeKey(null);
               }}
             >
               按税种与科目
@@ -387,6 +410,7 @@ export function NationalFiscalSankeyChart() {
               onClick={() => {
                 setMode('tier');
                 setHover(null);
+                setSelectedNodeKey(null);
               }}
             >
               按中央与地方
@@ -451,6 +475,9 @@ export function NationalFiscalSankeyChart() {
         <span>预算资金池</span>
         <span>资金去向（财政支出）</span>
       </div>
+      <p className="re-sankey-hint" data-export-ignore="true">
+        点击任意类目或流向条可下钻查看当年细项构成与 2012–2025 历年走势
+      </p>
 
       <div
         className="re-sankey-stage"
@@ -497,6 +524,12 @@ export function NationalFiscalSankeyChart() {
                         });
                       }}
                       onMouseLeave={() => setHover(null)}
+                      onClick={() => {
+                        const srcNode = graph.nodes[item.link.source];
+                        const tgtNode = graph.nodes[item.link.target];
+                        const outerNode = srcNode?.depth === 1 ? tgtNode : srcNode;
+                        if (outerNode) openNodeDrilldown(outerNode);
+                      }}
                     />
                   );
                 })}
@@ -507,16 +540,23 @@ export function NationalFiscalSankeyChart() {
                   const dimmed = isNodeDimmed(hover, item.index, graph.links);
                   const isLeft = node.depth === 0;
                   const isMiddle = node.depth === 1;
+                  const nodeKey = isMiddle ? 'pool' : node.name;
+                  const isSelected = drilldownDetail?.stableKey === nodeKey;
                   return (
                     <g
                       key={node.name}
-                      className="re-sankey-node"
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`查看${node.name}下钻详情`}
+                      className={`re-sankey-node${isSelected ? ' is-selected' : ''}`}
                       opacity={dimmed ? 0.25 : 1}
                       onMouseEnter={(e) => {
                         setStageRect(e.currentTarget.closest('.re-sankey-stage')?.getBoundingClientRect() ?? null);
                         setHover({ kind: 'node', index: item.index, clientX: e.clientX, clientY: e.clientY });
                       }}
                       onMouseLeave={() => setHover(null)}
+                      onClick={() => openNodeDrilldown(node)}
+                      onKeyDown={(e) => handleNodeKeyDown(e, node)}
                     >
                       <rect x={x} y={y} width={width} height={height} rx={3} fill={node.color} />
                       {isMiddle ? (
@@ -558,6 +598,12 @@ export function NationalFiscalSankeyChart() {
           </div>
         ) : null}
       </div>
+
+      <FiscalDrilldownDrawer
+        detail={drilldownDetail}
+        onClose={() => setSelectedNodeKey(null)}
+        onSelectYear={(yr) => setSelectedYear(yr)}
+      />
     </RealEstateChartCard>
   );
 }
