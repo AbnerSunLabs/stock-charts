@@ -2,8 +2,13 @@
 
 import { useRef, useState, type ReactNode } from 'react';
 import { App, Tooltip } from 'antd';
-import { Download, Link2, Loader2 } from 'lucide-react';
 import { domToPng } from 'modern-screenshot';
+
+import {
+  DownloadIcon,
+  LinkIcon,
+  LoaderIcon,
+} from '@/components/icons/line-icon';
 
 export interface EconomyChartCardProps {
   /** 标题锚点 ID（用于顶部快捷入口与分享链接定位） */
@@ -14,8 +19,10 @@ export interface EconomyChartCardProps {
   subtitle: string;
   /** 数据截止日期文案 */
   asOfDate: string;
-  /** 筛选控件区（可选） */
+  /** 筛选控件区（可选，导出 PNG 时自动排除） */
   controls?: ReactNode;
+  /** 图例区（可选，导出 PNG 时保留以供辨认曲线） */
+  legend?: ReactNode;
   /** 可收缩的看板说明内容 */
   notes: ReactNode;
   /** 图表主体内容 */
@@ -72,6 +79,7 @@ export function EconomyChartCard({
   subtitle,
   asOfDate,
   controls,
+  legend,
   notes,
   children,
 }: EconomyChartCardProps) {
@@ -121,7 +129,7 @@ export function EconomyChartCard({
               aria-label={`分享${title}链接`}
               onClick={() => void handleShare()}
             >
-              <Link2 size={16} strokeWidth={2} />
+              <LinkIcon style={{ fontSize: 16 }} />
             </button>
           </Tooltip>
           <Tooltip title="下载图表 PNG">
@@ -133,18 +141,23 @@ export function EconomyChartCard({
               onClick={() => void handleDownload()}
             >
               {downloading ? (
-                <Loader2 size={16} strokeWidth={2} className="animate-spin" />
+                <LoaderIcon style={{ fontSize: 16 }} spin />
               ) : (
-                <Download size={16} strokeWidth={2} />
+                <DownloadIcon style={{ fontSize: 16 }} />
               )}
             </button>
           </Tooltip>
         </div>
       </div>
 
-      {controls ? (
-        <div className="eco-card-toolbar" data-export-ignore="true">
-          {controls}
+      {controls || legend ? (
+        <div className="eco-card-toolbar">
+          {controls ? (
+            <div className="eco-card-controls" data-export-ignore="true">
+              {controls}
+            </div>
+          ) : null}
+          {legend ? <div className="eco-card-legend">{legend}</div> : null}
         </div>
       ) : null}
 

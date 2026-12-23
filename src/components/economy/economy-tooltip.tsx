@@ -21,7 +21,7 @@ export function EconomyTooltipCard({
   note,
 }: EconomyTooltipCardProps) {
   return (
-    <div className="eco-tooltip">
+    <div className="eco-tooltip" role="status" aria-live="polite" aria-atomic="true">
       <div className="eco-tooltip-head">
         <span>{title}</span>
         {subtitle ? <span className="eco-meta">{subtitle}</span> : null}

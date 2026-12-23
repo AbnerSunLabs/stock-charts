@@ -105,28 +105,27 @@ function ThreeCountryYieldCard() {
       title="中 / 美 / 日 10 年期国债收益率"
       subtitle="三国无风险利率锚日频走势对比（%），反映市场对经济增长、通胀与避险需求的定价"
       asOfDate={`${summary.cn.date}（美 ${summary.us.date} · 日 ${summary.jp.date}）`}
-      controls={
-        <>
-          <SpanSegment value={span} onChange={setSpan} />
-          <div className="eco-legend-row" role="group" aria-label="国家系列开关">
-            {BOND_SERIES_META.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                className={`eco-legend-btn${hidden[item.key] ? ' is-off' : ''}`}
-                aria-pressed={!hidden[item.key]}
-                onClick={() => toggleSeries(item.key)}
-              >
-                <span
-                  className="eco-legend-dot"
-                  style={{ backgroundColor: item.color }}
-                  aria-hidden="true"
-                />
-                <span>{item.label}</span>
-              </button>
-            ))}
-          </div>
-        </>
+      controls={<SpanSegment value={span} onChange={setSpan} />}
+      legend={
+        <div className="eco-legend-row" role="group" aria-label="国家系列开关">
+          {BOND_SERIES_META.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              className={`eco-legend-btn${hidden[item.key] ? ' is-off' : ''}`}
+              aria-pressed={!hidden[item.key]}
+              data-export-ignore={hidden[item.key] ? 'true' : undefined}
+              onClick={() => toggleSeries(item.key)}
+            >
+              <span
+                className="eco-legend-dot"
+                style={{ backgroundColor: item.color }}
+                aria-hidden="true"
+              />
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>
       }
       notes={
         <>
@@ -250,36 +249,34 @@ function UsChinaSpreadCard() {
       title="中美 10 年期国债收益率差"
       subtitle="左轴展示美、中 10 年期国债收益率（%），右轴阴影展示中美利差（美 10Y − 中 10Y）"
       asOfDate={`${summary.latest.date}（中美共同交易日）`}
-      controls={
-        <>
-          <SpanSegment value={span} onChange={setSpan} />
-          <div className="eco-legend-row">
-            <span className="eco-legend-tag">
-              <span
-                className="eco-legend-area"
-                style={{ backgroundColor: 'rgba(59, 115, 240, 0.42)' }}
-                aria-hidden="true"
-              />
-              中美利差（右轴）
-            </span>
-            <span className="eco-legend-tag">
-              <span
-                className="eco-legend-dot"
-                style={{ backgroundColor: COLOR_US_SPREAD }}
-                aria-hidden="true"
-              />
-              美国 10Y（左轴）
-            </span>
-            <span className="eco-legend-tag">
-              <span
-                className="eco-legend-dot"
-                style={{ backgroundColor: COLOR_CN_SPREAD }}
-                aria-hidden="true"
-              />
-              中国 10Y（左轴）
-            </span>
-          </div>
-        </>
+      controls={<SpanSegment value={span} onChange={setSpan} />}
+      legend={
+        <div className="eco-legend-row">
+          <span className="eco-legend-tag">
+            <span
+              className="eco-legend-area"
+              style={{ backgroundColor: 'rgba(59, 115, 240, 0.42)' }}
+              aria-hidden="true"
+            />
+            中美利差（右轴）
+          </span>
+          <span className="eco-legend-tag">
+            <span
+              className="eco-legend-dot"
+              style={{ backgroundColor: COLOR_US_SPREAD }}
+              aria-hidden="true"
+            />
+            美国 10Y（左轴）
+          </span>
+          <span className="eco-legend-tag">
+            <span
+              className="eco-legend-dot"
+              style={{ backgroundColor: COLOR_CN_SPREAD }}
+              aria-hidden="true"
+            />
+            中国 10Y（左轴）
+          </span>
+        </div>
       }
       notes={
         <>

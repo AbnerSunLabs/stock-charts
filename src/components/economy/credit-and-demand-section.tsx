@@ -111,28 +111,27 @@ function TsfSectorCard() {
       title="政府、非金融企业与居民部门社融增量"
       subtitle="按过往 12 个月滚动求和（万亿元），剥离季节波动，对比三部门加杠杆与去杠杆节奏"
       asOfDate={`${summary.latest.ym}（过往 12 个月滚动和）`}
-      controls={
-        <>
-          <SpanToggle options={TSF_SPAN_OPTIONS} value={span} onChange={setSpan} />
-          <div className="eco-legend-row" role="group" aria-label="部门系列开关">
-            {TSF_SERIES_META.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                className={`eco-legend-btn${hidden[item.key] ? ' is-off' : ''}`}
-                aria-pressed={!hidden[item.key]}
-                onClick={() => toggleSeries(item.key)}
-              >
-                <span
-                  className="eco-legend-dot"
-                  style={{ backgroundColor: item.color }}
-                  aria-hidden="true"
-                />
-                <span>{item.label}</span>
-              </button>
-            ))}
-          </div>
-        </>
+      controls={<SpanToggle options={TSF_SPAN_OPTIONS} value={span} onChange={setSpan} />}
+      legend={
+        <div className="eco-legend-row" role="group" aria-label="部门系列开关">
+          {TSF_SERIES_META.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              className={`eco-legend-btn${hidden[item.key] ? ' is-off' : ''}`}
+              aria-pressed={!hidden[item.key]}
+              data-export-ignore={hidden[item.key] ? 'true' : undefined}
+              onClick={() => toggleSeries(item.key)}
+            >
+              <span
+                className="eco-legend-dot"
+                style={{ backgroundColor: item.color }}
+                aria-hidden="true"
+              />
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>
       }
       notes={
         <>
