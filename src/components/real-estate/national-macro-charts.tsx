@@ -72,6 +72,10 @@ function fmtSignedYi(val: number): string {
   return `${sign}${Math.round(val).toLocaleString('zh-CN')} 亿元`;
 }
 
+function fmtPctOrDash(val: number | null): string {
+  return val != null && Number.isFinite(val) ? `${val.toFixed(1)}%` : '暂无数据';
+}
+
 function fmtSignedPp(val: number | null): string {
   if (val == null || !Number.isFinite(val)) return '—';
   const sign = val > 0 ? '+' : '';
@@ -288,7 +292,13 @@ function HouseholdLeverageCard() {
             数据源自国际清算银行（BIS）Total Credit 数据库，口径为「居民及为居民服务的非营利机构总信贷占名义 GDP 比重（%）」。
           </p>
           <p>
-            2006 年以来中国居民杠杆率随城镇化与按揭扩张快速抬升，2021 年后见顶回落；当前虽低于发达经济体均值，但显著高于新兴市场与欧元区水平。
+            2006 年以来中国居民杠杆率随城镇化与按揭扩张快速抬升，
+            {summary.cnPeakQuarter && summary.cnPeakVal != null
+              ? `于 ${summary.cnPeakQuarter} 触及 ${summary.cnPeakVal.toFixed(1)}% 峰值后逐步回落；`
+              : ''}
+            截至 {summary.latestQuarter} 录得 {fmtPctOrDash(summary.cn)}，低于发达经济体均值（
+            {fmtPctOrDash(summary.developed)}），但高于欧元区（{fmtPctOrDash(summary.euro)}）与新兴市场均值（
+            {fmtPctOrDash(summary.emerging)}）。
           </p>
         </>
       }
@@ -296,25 +306,31 @@ function HouseholdLeverageCard() {
       <div className="re-kpi-grid">
         <div className="re-kpi-card">
           <span className="re-meta">{summary.latestQuarter} 中国居民杠杆率</span>
-          <span className="re-kpi-val">{summary.cn.toFixed(1)}%</span>
+          <span className="re-kpi-val">{fmtPctOrDash(summary.cn)}</span>
           <span className="re-meta">
-            历史峰值 {summary.cnPeakVal.toFixed(1)}%（{summary.cnPeakQuarter}）
+            {summary.cnPeakVal != null && summary.cnPeakQuarter
+              ? `历史峰值 ${summary.cnPeakVal.toFixed(1)}%（${summary.cnPeakQuarter}）`
+              : '暂无历史峰值'}
           </span>
         </div>
         <div className="re-kpi-card">
           <span className="re-meta">{summary.latestQuarter} 发达经济体 / 欧元区</span>
           <span className="re-kpi-val">
-            {summary.developed.toFixed(1)}% / {summary.euro.toFixed(1)}%
+            {fmtPctOrDash(summary.developed)} / {fmtPctOrDash(summary.euro)}
           </span>
           <span className="re-meta">
-            中国较欧元区高 +{(summary.cn - summary.euro).toFixed(1)} 个百分点
+            {summary.cn != null && summary.euro != null
+              ? `中国较欧元区 ${fmtSignedPp(summary.cn - summary.euro)}`
+              : '—'}
           </span>
         </div>
         <div className="re-kpi-card">
           <span className="re-meta">{summary.latestQuarter} 新兴市场均值</span>
-          <span className="re-kpi-val">{summary.emerging.toFixed(1)}%</span>
+          <span className="re-kpi-val">{fmtPctOrDash(summary.emerging)}</span>
           <span className="re-meta">
-            中国较新兴市场高 +{(summary.cn - summary.emerging).toFixed(1)} 个百分点
+            {summary.cn != null && summary.emerging != null
+              ? `中国较新兴市场 ${fmtSignedPp(summary.cn - summary.emerging)}`
+              : '—'}
           </span>
         </div>
       </div>
@@ -338,11 +354,12 @@ function HouseholdLeverageCard() {
               content={({ active, payload }) => {
                 const row = payload?.[0]?.payload as HouseholdLeveragePoint | undefined;
                 if (!active || !row) return null;
+                const visibleSeries = LEV_SERIES_META.filter((item) => !hidden[item.key]);
                 return (
                   <RealEstateTooltipCard
                     title="居民部门杠杆率"
                     date={row.quarter}
-                    rows={LEV_SERIES_META.map((item) => ({
+                    rows={visibleSeries.map((item) => ({
                       label: item.label,
                       value: row[item.key] != null ? `${row[item.key]!.toFixed(1)}%` : '—',
                       color: item.color,
@@ -402,7 +419,12 @@ function PrivateDsrCompareCard() {
             偿债率（Debt Service Ratio, DSR）由国际清算银行（BIS）编制，衡量私营非金融部门（居民与非金融企业合计）还本付息支出占可支配收入的比重。
           </p>
           <p>
-            美国 2007Q4 次贷危机后通过大幅降息与债务出清，DSR 在 6 年内由 18.5% 降至 14.3%；中国自 2020Q3 启动地产去杠杆后，DSR 先微降再回升至 19.0% 高位，呈现截然不同的去杠杆路径。
+            美国 2007Q4 次贷危机后通过大幅降息与债务出清，DSR 由 {summary.usOrigin.toFixed(1)}% 降至{' '}
+            {fmtPctOrDash(summary.usAtEndVal)}（{summary.usAtEndQuarter ?? '+24Q'}，区间最低{' '}
+            {fmtPctOrDash(summary.usPostOriginTrough)}
+            {summary.usPostOriginTroughQuarter ? `，${summary.usPostOriginTroughQuarter}` : ''}）；中国自 2020Q3（
+            {summary.cnOrigin.toFixed(1)}%）启动地产去杠杆后，截至 {summary.latestCnQuarter}（+
+            {summary.latestCnOffset}Q）录得 {summary.latestCnVal.toFixed(1)}%，呈现截然不同的去杠杆路径。
           </p>
         </>
       }

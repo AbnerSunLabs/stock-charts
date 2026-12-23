@@ -19,12 +19,12 @@ export interface DevInvestSummary {
 
 export interface LeverageSummary {
   latestQuarter: string;
-  cn: number;
-  euro: number;
-  developed: number;
-  emerging: number;
-  cnPeakQuarter: string;
-  cnPeakVal: number;
+  cn: number | null;
+  euro: number | null;
+  developed: number | null;
+  emerging: number | null;
+  cnPeakQuarter: string | null;
+  cnPeakVal: number | null;
 }
 
 export interface DsrSummary {
@@ -35,6 +35,10 @@ export interface DsrSummary {
   latestCnVal: number;
   matchingUsQuarter: string;
   matchingUsVal: number | null;
+  usPostOriginTrough: number | null;
+  usPostOriginTroughQuarter: string | null;
+  usAtEndVal: number | null;
+  usAtEndQuarter: string | null;
   cnDeltaFromOriginPp: number;
   usDeltaFromOriginPp: number | null;
 }
@@ -93,26 +97,28 @@ export function filterLeverageBySpan(
   return rows.filter((r) => r.quarter >= cutoff);
 }
 
-/** 计算 BIS 居民杠杆率核心摘要。 */
+/** 计算 BIS 居民杠杆率核心摘要（缺失数据保持 null，不伪造 0%）。 */
 export function buildLeverageSummary(
   rows: readonly HouseholdLeveragePoint[]
 ): LeverageSummary | null {
   if (rows.length === 0) return null;
   const latest = rows[rows.length - 1];
-  let cnPeakQuarter = latest.quarter;
-  let cnPeakVal = latest.cn ?? 0;
+  let cnPeakQuarter: string | null = null;
+  let cnPeakVal: number | null = null;
   for (const r of rows) {
-    if (r.cn != null && r.cn > cnPeakVal) {
+    if (r.cn != null && Number.isFinite(r.cn) && (cnPeakVal == null || r.cn > cnPeakVal)) {
       cnPeakVal = r.cn;
       cnPeakQuarter = r.quarter;
     }
   }
   return {
     latestQuarter: latest.quarter,
-    cn: latest.cn ?? 0,
-    euro: latest.euro ?? 0,
-    developed: latest.developed ?? 0,
-    emerging: latest.emerging ?? 0,
+    cn: latest.cn != null && Number.isFinite(latest.cn) ? latest.cn : null,
+    euro: latest.euro != null && Number.isFinite(latest.euro) ? latest.euro : null,
+    developed:
+      latest.developed != null && Number.isFinite(latest.developed) ? latest.developed : null,
+    emerging:
+      latest.emerging != null && Number.isFinite(latest.emerging) ? latest.emerging : null,
     cnPeakQuarter,
     cnPeakVal,
   };
@@ -128,6 +134,17 @@ export function buildDsrSummary(
     return null;
   }
   const latestCn = cnRows[cnRows.length - 1];
+  let usPostOriginTrough: number | null = null;
+  let usPostOriginTroughQuarter: string | null = null;
+  for (const r of rows) {
+    if (r.offset >= 0 && r.us != null && Number.isFinite(r.us)) {
+      if (usPostOriginTrough == null || r.us < usPostOriginTrough) {
+        usPostOriginTrough = r.us;
+        usPostOriginTroughQuarter = r.usQuarter;
+      }
+    }
+  }
+  const endRow = rows[rows.length - 1];
   return {
     cnOrigin: origin.cn,
     usOrigin: origin.us,
@@ -136,6 +153,10 @@ export function buildDsrSummary(
     latestCnVal: latestCn.cn as number,
     matchingUsQuarter: latestCn.usQuarter,
     matchingUsVal: latestCn.us,
+    usPostOriginTrough,
+    usPostOriginTroughQuarter,
+    usAtEndVal: endRow?.us ?? null,
+    usAtEndQuarter: endRow?.usQuarter ?? null,
     cnDeltaFromOriginPp: Number(((latestCn.cn as number) - origin.cn).toFixed(1)),
     usDeltaFromOriginPp:
       latestCn.us != null ? Number((latestCn.us - origin.us).toFixed(1)) : null,

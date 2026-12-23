@@ -105,8 +105,18 @@ describe('real-estate macro analytics pure functions', () => {
     const summary = buildLeverageSummary(BIS_HOUSEHOLD_LEVERAGE_DATA);
     expect(summary).not.toBeNull();
     expect(summary!.latestQuarter).toBe('2026-Q2');
-    expect(summary!.cnPeakVal).toBeGreaterThan(60);
+    expect(summary!.cnPeakQuarter).toBe('2024-Q1');
+    expect(summary!.cnPeakVal).toBeCloseTo(60.9, 1);
     expect(buildLeverageSummary([])).toBeNull();
+
+    // 缺失数值保持 null，绝不伪造 0%
+    const missingLev = buildLeverageSummary([
+      { quarter: '2026-Q2', cn: null, euro: null, developed: null, emerging: null },
+    ]);
+    expect(missingLev?.cn).toBeNull();
+    expect(missingLev?.euro).toBeNull();
+    expect(missingLev?.cnPeakVal).toBeNull();
+    expect(missingLev?.cnPeakQuarter).toBeNull();
   });
 
   it('buildDsrSummary 与 buildSameMonthLoanSummary 准确计算对比摘要与同月极值', () => {
@@ -116,6 +126,8 @@ describe('real-estate macro analytics pure functions', () => {
     expect(dsr!.latestCnOffset).toBe(23);
     expect(dsr!.latestCnVal).toBeCloseTo(19.0, 1);
     expect(dsr!.cnDeltaFromOriginPp).toBeCloseTo(0.9, 1);
+    expect(dsr!.usPostOriginTrough).toBeCloseTo(14.3, 1);
+    expect(dsr!.usAtEndVal).toBeCloseTo(14.5, 1);
     expect(buildDsrSummary([])).toBeNull();
 
     const aug = buildSameMonthLoanSummary(PBOC_HOUSEHOLD_MONTHLY_LOAN_DATA, 8);

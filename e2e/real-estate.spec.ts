@@ -1,34 +1,44 @@
 import { expect, test, type Page } from '@playwright/test';
 
+function buildMock70CityRows() {
+  const leadCities = ['西安', '北京', '上海', '广州', '深圳', '天津', '成都', '杭州', '重庆', '武汉'];
+  const cities = [
+    ...leadCities,
+    ...Array.from({ length: 60 }, (_, idx) => `样本城${String(idx + 1).padStart(2, '0')}`),
+  ];
+  const months = [
+    '2025-10', '2025-11', '2025-12',
+    '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06',
+    '2026-07', '2026-08', '2026-09', '2026-10', '2026-11',
+  ];
+  const rows: Array<Record<string, string | number>> = [];
+  for (let mIdx = 0; mIdx < months.length; mIdx += 1) {
+    const ym = months[mIdx];
+    for (let cIdx = 0; cIdx < cities.length; cIdx += 1) {
+      const city = cities[cIdx];
+      const delta = cIdx === 0 ? -0.4 : ((cIdx % 7) - 3) * 0.12;
+      rows.push({
+        ym,
+        city,
+        all_mom: Number((100 + delta).toFixed(2)),
+        all_yoy: Number((96.3 + ((cIdx % 5) - 2) * 0.6).toFixed(2)),
+        mid_mom: Number((100 + delta - 0.1).toFixed(2)),
+        mid_yoy: Number((96.1 + ((cIdx % 5) - 2) * 0.5).toFixed(2)),
+        base_year: 2025,
+        published_date: '2026-12-15',
+        source_url: 'https://www.stats.gov.cn/sj/zxfb/202612/t20261215_1966077.html',
+      });
+    }
+  }
+  return rows;
+}
+
 async function mockPublicRealEstateApis(page: Page) {
   await page.route('**/rest/v1/real_estate_nbs_70city*', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify([
-        {
-          ym: '2026-11',
-          city: '西安',
-          all_mom: 99.6,
-          all_yoy: 96.3,
-          mid_mom: 99.5,
-          mid_yoy: 96.1,
-          base_year: 2025,
-          published_date: '2026-12-15',
-          source_url: 'https://www.stats.gov.cn/sj/zxfb/202612/t20261215_1966077.html',
-        },
-        {
-          ym: '2026-11',
-          city: '成都',
-          all_mom: 99.6,
-          all_yoy: 95.3,
-          mid_mom: 99.6,
-          mid_yoy: 95.4,
-          base_year: 2025,
-          published_date: '2026-12-15',
-          source_url: 'https://www.stats.gov.cn/sj/zxfb/202612/t20261215_1966077.html',
-        },
-      ]),
+      body: JSON.stringify(buildMock70CityRows()),
     })
   );
   await page.route('**/rest/v1/real_estate_xian_zjj_monthly*', (route) =>
@@ -131,10 +141,28 @@ test.describe('西安楼市数据看板', () => {
     await page.locator('.ant-select-item-option', { hasText: '11 月' }).click();
     await expect(page.getByRole('heading', { name: '历年 11 月居民部门新增贷款' })).toBeVisible();
 
-    // 校验 70 城二手住宅房价走势：单图展示、支持定基指数/同比涨跌切换、不展示排名明细表
+    // 校验 70 城二手住宅房价走势：全量 70 城同图绘制、支持定基/同比、面积口径写入导出头、时间跨度与高亮城市增减、不展示排名明细表
     const city70Card = page.getByRole('region', { name: '70 城二手住宅房价走势' });
     await expect(city70Card.locator('table')).toHaveCount(0);
     await expect(city70Card.locator('.re-rank-grid')).toHaveCount(0);
+    await expect(city70Card.getByText('数据截至 2026-11 · 全部面积（共 70 城同图）')).toBeVisible();
+    await expect(city70Card.locator('.recharts-line')).toHaveCount(70);
+    await expect(city70Card.locator('.recharts-cartesian-axis-tick-value', { hasText: '25-10' }).first()).toBeVisible();
+
+    await city70Card.getByRole('button', { name: '1 年' }).click();
+    await expect(city70Card.locator('.recharts-cartesian-axis-tick-value', { hasText: '25-10' })).toHaveCount(0);
+
+    await city70Card.getByRole('button', { name: '90–144㎡' }).click();
+    await expect(city70Card.getByText('数据截至 2026-11 · 90–144㎡（共 70 城同图）')).toBeVisible();
+
+    // 新增高亮城市（成都）后图例立即出现
+    const citySearchInput = city70Card.getByRole('combobox', { name: '高亮对比城市' });
+    await citySearchInput.click({ force: true });
+    await citySearchInput.fill('成都');
+    await page.locator('.ant-select-item-option', { hasText: '成都' }).first().click();
+    await expect(city70Card.locator('.re-legend-pill', { hasText: '成都' })).toBeVisible();
+    await expect(city70Card.locator('.re-legend-pill', { hasText: '其余 63 城' })).toBeVisible();
+
     await city70Card.getByRole('button', { name: '同比涨跌' }).click();
     await expect(city70Card.getByRole('button', { name: '同比涨跌' })).toHaveAttribute('aria-pressed', 'true');
 

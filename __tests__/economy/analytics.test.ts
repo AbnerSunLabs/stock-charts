@@ -186,7 +186,9 @@ describe('economy analytics pure functions', () => {
     expect(youth.cn.value).toBeGreaterThan(10);
     expect(youth.us.value).toBeGreaterThan(5);
     expect(youth.jp.value).toBeLessThan(6);
-    expect(buildYouthUnemploymentSummary([]).cn.ym).toBe('暂无');
+    const emptyYouth = buildYouthUnemploymentSummary([]);
+    expect(emptyYouth.cn.ym).toBeNull();
+    expect(emptyYouth.cn.value).toBeNull();
   });
 
   it('formatSignedNumber 与 formatBp 正确处理正负号、零值与空值', () => {

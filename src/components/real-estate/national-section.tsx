@@ -80,6 +80,7 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
 
   const latestVs70 = xianVs70[xianVs70.length - 1];
   const latestAsOf = availableMonths[0] ?? '暂无';
+  const scopeLabel = scope === 'mid' ? '90–144㎡' : '全部面积';
 
   return (
     <>
@@ -229,10 +230,10 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
         title="70 城二手住宅房价走势"
         subtitle={
           chartMode === 'index'
-            ? '国家统计局 70 城二手住宅历期环比连乘定基指数（所选窗口起点 = 100），一图看清全城分化与高点回撤'
-            : '国家统计局 70 城二手住宅同比涨跌幅同图对比（上年同月 = 0%）'
+            ? `国家统计局 70 城二手住宅（${scopeLabel}）历期环比连乘定基指数（所选窗口起点 = 100），一图看清全城分化与高点回撤`
+            : `国家统计局 70 城二手住宅（${scopeLabel}）同比涨跌幅同图对比（上年同月 = 0%）`
         }
-        asOfDate={`${latestAsOf}（共 ${all70.cities.length} 城同图）`}
+        asOfDate={`${latestAsOf} · ${scopeLabel}（共 ${all70.cities.length} 城同图）`}
         controls={
           <>
             <div className="re-segmented" role="group" aria-label="价格口径">
@@ -289,10 +290,16 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
               showSearch
               maxTagCount="responsive"
               aria-label="高亮对比城市"
-              placeholder="选择高亮城市"
+              placeholder="选择高亮城市（最多 8 城）"
               value={activeHighlights}
               style={{ minWidth: 220, maxWidth: 340 }}
-              options={all70.cities.map((city) => ({ value: city, label: city }))}
+              options={all70.cities.map((city) => ({
+                value: city,
+                label: city,
+                disabled:
+                  activeHighlights.length >= HIGHLIGHT_PALETTE.length &&
+                  !activeHighlights.includes(city),
+              }))}
               onChange={(vals) => {
                 setHighlightCities(vals.slice(0, HIGHLIGHT_PALETTE.length));
               }}
@@ -315,7 +322,7 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
               <span className="re-legend-pill">
                 <span
                   className="re-legend-swatch"
-                  style={{ backgroundColor: '#cbd5e1' }}
+                  style={{ backgroundColor: 'var(--border-muted)' }}
                   aria-hidden="true"
                 />
                 其余 {bgCities.length} 城
@@ -404,11 +411,11 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
                   key={city}
                   type="linear"
                   dataKey={city}
-                  stroke="#cbd5e1"
-                  strokeOpacity={0.55}
+                  stroke="var(--border-muted)"
+                  strokeOpacity={0.62}
                   strokeWidth={1}
                   dot={false}
-                  connectNulls
+                  connectNulls={false}
                   isAnimationActive={false}
                 />
               ))}
@@ -420,7 +427,7 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
                   stroke={HIGHLIGHT_PALETTE[idx % HIGHLIGHT_PALETTE.length]}
                   strokeWidth={city === '西安' ? 2.6 : 2}
                   dot={false}
-                  connectNulls
+                  connectNulls={false}
                   isAnimationActive={false}
                 />
               ))}

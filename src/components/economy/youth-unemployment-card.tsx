@@ -105,23 +105,27 @@ function YouthKpiStrip({ summary }: { summary: YouthUnemploymentSummary }) {
   return (
     <div className="eco-kpi-grid">
       <div className="eco-kpi-card">
-        <span className="eco-meta">{summary.cn.ym} 中国（16–24 岁，不含在校生）</span>
-        <span className="eco-kpi-val eco-kpi-val--cn">{summary.cn.value.toFixed(1)}%</span>
+        <span className="eco-meta">{summary.cn.ym ?? '暂无'} 中国（16–24 岁，不含在校生）</span>
+        <span className="eco-kpi-val eco-kpi-val--cn">{fmtRate(summary.cn.value)}</span>
         <span className="eco-meta">新口径高点 18.9%（2026-08）</span>
       </div>
       <div className="eco-kpi-card">
-        <span className="eco-meta">{summary.us.ym} 美国 / {summary.eu.ym} 欧盟</span>
+        <span className="eco-meta">
+          {summary.us.ym ?? '暂无'} 美国 / {summary.eu.ym ?? '暂无'} 欧盟
+        </span>
         <span className="eco-kpi-val">
-          {summary.us.value.toFixed(1)}% / {summary.eu.value.toFixed(1)}%
+          {fmtRate(summary.us.value)} / {fmtRate(summary.eu.value)}
         </span>
         <span className="eco-meta">
-          英国 {summary.uk.value.toFixed(1)}%（{summary.uk.ym}）
+          英国 {fmtRate(summary.uk.value)}（{summary.uk.ym ?? '暂无'}）
         </span>
       </div>
       <div className="eco-kpi-card">
-        <span className="eco-meta">{summary.jp.ym} 日本 / {summary.kr.ym} 韩国</span>
+        <span className="eco-meta">
+          {summary.jp.ym ?? '暂无'} 日本 / {summary.kr.ym ?? '暂无'} 韩国
+        </span>
         <span className="eco-kpi-val eco-kpi-val--jp">
-          {summary.jp.value.toFixed(1)}% / {summary.kr.value.toFixed(1)}%
+          {fmtRate(summary.jp.value)} / {fmtRate(summary.kr.value)}
         </span>
         <span className="eco-meta">东亚低失业参照（15–24 岁）</span>
       </div>
@@ -129,17 +133,24 @@ function YouthKpiStrip({ summary }: { summary: YouthUnemploymentSummary }) {
   );
 }
 
-function YouthTooltipContent({ row }: { row: YouthUnemploymentPoint }) {
+function YouthTooltipContent({
+  row,
+  hidden,
+}: {
+  row: YouthUnemploymentPoint;
+  hidden: Record<YouthKey, boolean>;
+}) {
   const isSuspended = row.ym >= '2023-07' && row.ym <= '2023-11';
   const note = isSuspended
     ? '2023-07 至 2023-11 中国暂停发布分年龄段失业率'
     : row.ym >= '2023-12'
       ? '中国自 2023-12 起采用不含在校生新口径'
       : '中国该阶段为含在校生旧口径';
+  const visibleItems = YOUTH_SERIES_META.filter((item) => !hidden[item.key]);
   return (
     <EconomyTooltipCard
       title={row.ym}
-      rows={YOUTH_SERIES_META.map((item) => ({
+      rows={visibleItems.map((item) => ({
         label: item.label,
         value: fmtRate(row[item.key]),
         color: item.color,
@@ -180,7 +191,7 @@ export function YouthUnemploymentCard() {
       anchorId="youthUnemploymentHeading"
       title="全球主要经济体青年失业率"
       subtitle="对比中、美、欧、英、韩、日青年群体月度失业率（%），观察居民就业与收入预期压力"
-      asOfDate={`中国 / 美国 ${summary.cn.ym} · 欧盟 / 日 / 韩 ${summary.eu.ym} · 英国 ${summary.uk.ym}`}
+      asOfDate={`中国 / 美国 ${summary.cn.ym ?? '暂无'} · 欧盟 / 日 / 韩 ${summary.eu.ym ?? '暂无'} · 英国 ${summary.uk.ym ?? '暂无'}`}
       controls={<YouthSpanBar value={span} onChange={setSpan} />}
       legend={<YouthLegendBar hidden={hidden} onToggle={toggleSeries} />}
       notes={
@@ -222,7 +233,7 @@ export function YouthUnemploymentCard() {
             <Tooltip
               content={({ active, payload }) => {
                 const row = payload?.[0]?.payload as YouthUnemploymentPoint | undefined;
-                return active && row ? <YouthTooltipContent row={row} /> : null;
+                return active && row ? <YouthTooltipContent row={row} hidden={hidden} /> : null;
               }}
             />
             {YOUTH_SERIES_META.map((item) =>

@@ -236,7 +236,7 @@ function findLatestYouth(
       return { ym: rows[i].ym, value: val };
     }
   }
-  return { ym: '暂无', value: 0 };
+  return { ym: null, value: null };
 }
 
 /** 计算全球主要经济体青年失业率各国最新快照。 */

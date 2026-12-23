@@ -111,8 +111,8 @@ export interface YouthUnemploymentPoint {
 
 /** 单一经济体青年失业率最新快照。 */
 export interface YouthCountrySnapshot {
-  ym: string;
-  value: number;
+  ym: string | null;
+  value: number | null;
 }
 
 /** 全球主要经济体青年失业率核心摘要。 */

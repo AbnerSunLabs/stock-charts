@@ -226,6 +226,24 @@ export function build16CityRanking(
   };
 }
 
+/** 生成从 startYm 到 endYm（含首尾）的连续自然月列表。 */
+function buildCalendarYmRange(startYm: string, endYm: string): string[] {
+  const result: string[] = [];
+  let y = Number.parseInt(startYm.slice(0, 4), 10);
+  let m = Number.parseInt(startYm.slice(5, 7), 10);
+  const endY = Number.parseInt(endYm.slice(0, 4), 10);
+  const endM = Number.parseInt(endYm.slice(5, 7), 10);
+  while (y < endY || (y === endY && m <= endM)) {
+    result.push(`${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}`);
+    m += 1;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+  }
+  return result;
+}
+
 /** 构造全部 70 城二手住宅房价走势宽表（支持「定基指数（起始=100）」与「同比涨跌幅（%）」双口径）。 */
 export function buildAll70CityTrendSeries(
   rows: readonly Nbs70CityRow[],
@@ -254,10 +272,14 @@ export function buildAll70CityTrendSeries(
     }
     map.set(r.city, r);
   }
-  const yms = Array.from(byYm.keys()).sort();
+  const rawYms = Array.from(byYm.keys()).sort();
+  if (rawYms.length === 0) {
+    return { cities, series: [], drawdowns: {} };
+  }
+  const calendarYms = buildCalendarYmRange(rawYms[0], rawYms[rawYms.length - 1]);
 
   if (mode === 'yoy') {
-    const series = yms.map((ym) => {
+    const rawSeries = calendarYms.map((ym) => {
       const entry: Record<string, string | number | null> = { ym };
       const cityMap = byYm.get(ym);
       for (const city of cities) {
@@ -267,25 +289,35 @@ export function buildAll70CityTrendSeries(
       }
       return entry;
     });
+    const firstValidIdx = rawSeries.findIndex((row) => cities.some((c) => row[c] != null));
+    const series = firstValidIdx >= 0 ? rawSeries.slice(firstValidIdx) : [];
     return { cities, series, drawdowns: {} };
   }
 
-  // 定基指数模式：按统计局历期环比连乘（首个有效月定基为 100.0）
+  // 定基指数模式：按连续自然月环比连乘（首个有效月定基为 100.0）；若中途缺月或空环比则停止连乘并显式断线
   const running = new Map<string, number>();
+  const broken = new Set<string>();
   const peaks = new Map<string, { val: number; ym: string }>();
   const latestMap = new Map<string, number>();
 
-  const series = yms.map((ym) => {
+  const rawSeries = calendarYms.map((ym) => {
     const entry: Record<string, string | number | null> = { ym };
     const cityMap = byYm.get(ym);
     for (const city of cities) {
-      const rec = cityMap?.get(city);
-      const mom = scope === 'mid' ? rec?.mid_mom : rec?.all_mom;
-      if (mom == null || !Number.isFinite(mom) || mom <= 0) {
+      if (broken.has(city)) {
         entry[city] = null;
         continue;
       }
+      const rec = cityMap?.get(city);
+      const mom = scope === 'mid' ? rec?.mid_mom : rec?.all_mom;
       const prev = running.get(city);
+      if (mom == null || !Number.isFinite(mom) || mom <= 0) {
+        if (prev != null) {
+          broken.add(city);
+        }
+        entry[city] = null;
+        continue;
+      }
       const next = prev == null ? 100 : prev * (mom / 100);
       running.set(city, next);
       const rounded = Number(next.toFixed(2));
@@ -299,8 +331,12 @@ export function buildAll70CityTrendSeries(
     return entry;
   });
 
+  const firstValidIdx = rawSeries.findIndex((row) => cities.some((c) => row[c] != null));
+  const series = firstValidIdx >= 0 ? rawSeries.slice(firstValidIdx) : [];
+
   const drawdowns: Record<string, City70DrawdownStat> = {};
   for (const city of cities) {
+    if (broken.has(city)) continue;
     const latestVal = latestMap.get(city);
     const peak = peaks.get(city);
     if (latestVal != null && peak && peak.val > 0) {
