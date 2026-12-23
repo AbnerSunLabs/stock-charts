@@ -12,7 +12,7 @@ import {
   YAxis,
 } from 'recharts';
 
-import { buildZjjVolumeBuckets } from '@/lib/real-estate/analytics';
+import { buildZjjVolumeBuckets, countMissingCalendarMonths } from '@/lib/real-estate/analytics';
 import type {
   LprMonthlyRow,
   TimeSpanOption,
@@ -41,6 +41,10 @@ export function CitySection({ zjjMonthly, lprMonthly }: CitySectionProps) {
   const latestZjj = zjjMonthly[zjjMonthly.length - 1];
   const latestLpr = lprMonthly[lprMonthly.length - 1];
   const latestBucket = buckets[buckets.length - 1];
+  const lprMissingCount = useMemo(
+    () => countMissingCalendarMonths(lprMonthly.map((r) => r.ym)),
+    [lprMonthly]
+  );
   const asOfDate = latestZjj?.ym ?? latestLpr?.published_date ?? '暂无';
 
   return (
@@ -162,16 +166,20 @@ export function CitySection({ zjjMonthly, lprMonthly }: CitySectionProps) {
               content={({ active, payload }) => {
                 const row = payload?.[0]?.payload as (typeof buckets)[number] | undefined;
                 if (!active || !row) return null;
+                const isMerged = row.sumUnits != null;
                 return (
                   <RealEstateTooltipCard
-                    title={row.sumUnits ? '住宅网签月均' : '住宅网签'}
+                    title={isMerged ? '住宅网签月均（1–2 月合并）' : '住宅网签'}
                     date={row.label}
                     rows={[
                       {
-                        label: row.sumUnits ? '月均套数' : '网签套数',
+                        label: isMerged ? '月均套数' : '网签套数',
                         value: `${row.resUnits.toLocaleString('zh-CN')} 套`,
                         color: '#3b73f0',
                       },
+                      ...(row.sumUnits != null
+                        ? [{ label: '1–2 月合计套数', value: `${row.sumUnits.toLocaleString('zh-CN')} 套` }]
+                        : []),
                       {
                         label: '近 3 月同比',
                         value: formatSignedPct(row.roll3Yoy),
@@ -182,10 +190,18 @@ export function CitySection({ zjjMonthly, lprMonthly }: CitySectionProps) {
                               ? 'fall'
                               : '',
                       },
-                      { label: '住宅面积', value: `${row.resArea.toFixed(2)} 万㎡` },
+                      {
+                        label: isMerged ? '月均住宅面积' : '住宅面积',
+                        value: `${row.resArea.toFixed(2)} 万㎡`,
+                      },
                       { label: '住宅套均面积', value: `${row.avgSqm.toFixed(1)} ㎡` },
                       ...(row.totalArea != null
-                        ? [{ label: '全部存量房面积', value: `${row.totalArea.toFixed(2)} 万㎡` }]
+                        ? [
+                            {
+                              label: isMerged ? '月均全部存量房面积' : '全部存量房面积',
+                              value: `${row.totalArea.toFixed(2)} 万㎡`,
+                            },
+                          ]
                         : []),
                       ...(row.lpr5y != null
                         ? [{ label: '5 年期以上 LPR', value: `${row.lpr5y.toFixed(2)}%` }]
@@ -224,7 +240,9 @@ export function CitySection({ zjjMonthly, lprMonthly }: CitySectionProps) {
         </strong>
         <span className="re-meta">
           {lprMonthly.length > 0
-            ? `已收录 ${lprMonthly[0].ym} 至 ${lprMonthly[lprMonthly.length - 1].ym} 共 ${lprMonthly.length} 期，最新 5 年期以上 ${lprMonthly[lprMonthly.length - 1].lpr_5y.toFixed(2)}%（1 年期 ${lprMonthly[lprMonthly.length - 1].lpr_1y.toFixed(2)}%）。`
+            ? `已收录 ${lprMonthly[0].ym} 至 ${lprMonthly[lprMonthly.length - 1].ym} 共 ${lprMonthly.length} 期${
+                lprMissingCount > 0 ? `（中间缺 ${lprMissingCount} 期）` : '（连续完整）'
+              }，最新 5 年期以上 ${lprMonthly[lprMonthly.length - 1].lpr_5y.toFixed(2)}%（1 年期 ${lprMonthly[lprMonthly.length - 1].lpr_1y.toFixed(2)}%）。`
             : '暂无 LPR 记录。'}
         </span>
       </div>

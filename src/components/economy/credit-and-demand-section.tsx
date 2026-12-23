@@ -166,11 +166,14 @@ function TsfSectorCard() {
         </div>
         <div className="eco-kpi-card">
           <span className="eco-meta">{summary.latest.ym} 居民部门（住户贷款）</span>
-          <span className="eco-kpi-val eco-kpi-val--neg">
+          <span
+            className={`eco-kpi-val ${summary.latest.household < 0 ? 'eco-kpi-val--neg' : ''}`}
+          >
             {summary.latest.household.toFixed(2)} 万亿
           </span>
           <span className="eco-meta">
-            峰值 {summary.householdPeak.value.toFixed(2)} 万亿（{summary.householdPeak.ym}），现已转负
+            峰值 {summary.householdPeak.value.toFixed(2)} 万亿（{summary.householdPeak.ym}）
+            {summary.latest.household < 0 ? '，现已转负' : ''}
           </span>
         </div>
       </div>
@@ -460,7 +463,9 @@ function FixedAssetInvestCard() {
       <div className="eco-kpi-grid">
         <div className="eco-kpi-card">
           <span className="eco-meta">{summary.latest.ym} 固定资产投资累计同比</span>
-          <span className="eco-kpi-val eco-kpi-val--neg">
+          <span
+            className={`eco-kpi-val ${summary.latest.yoy < 0 ? 'eco-kpi-val--neg' : 'eco-kpi-val--accent'}`}
+          >
             {formatSignedNumber(summary.latest.yoy, 1, '%')}
           </span>
           <span className="eco-meta">

@@ -141,10 +141,11 @@ test.describe('西安楼市数据看板', () => {
     await page.locator('.ant-select-item-option', { hasText: '11 月' }).click();
     await expect(page.getByRole('heading', { name: '历年 11 月居民部门新增贷款' })).toBeVisible();
 
-    // 校验 70 城二手住宅房价走势：全量 70 城同图绘制、支持定基/同比、面积口径写入导出头、时间跨度与高亮城市增减、不展示排名明细表
+    // 校验 70 城二手住宅房价走势：全量 70 城同图绘制、支持定基/同比、已移除异常 90–144㎡ 切换、支持时间跨度与高亮城市增减、不展示排名明细表
     const city70Card = page.getByRole('region', { name: '70 城二手住宅房价走势' });
     await expect(city70Card.locator('table')).toHaveCount(0);
     await expect(city70Card.locator('.re-rank-grid')).toHaveCount(0);
+    await expect(city70Card.getByRole('button', { name: '90–144㎡' })).toHaveCount(0);
     await expect(city70Card.getByText('数据截至 2026-11 · 全部面积（共 70 城同图）')).toBeVisible();
     await expect(city70Card.locator('.recharts-line')).toHaveCount(70);
     await expect(city70Card.locator('.recharts-cartesian-axis-tick-value', { hasText: '25-10' }).first()).toBeVisible();
@@ -152,9 +153,6 @@ test.describe('西安楼市数据看板', () => {
     await city70Card.getByRole('button', { name: '1 年' }).click();
     await expect(city70Card.locator('.recharts-cartesian-axis-tick-value', { hasText: '25-10' })).toHaveCount(0);
     await expect(city70Card.locator('.recharts-cartesian-axis-tick-value', { hasText: '25-12' }).first()).toBeVisible();
-
-    await city70Card.getByRole('button', { name: '90–144㎡' }).click();
-    await expect(city70Card.getByText('数据截至 2026-11 · 90–144㎡（共 70 城同图）')).toBeVisible();
 
     // 新增高亮城市（成都）后图例立即出现
     const citySearchInput = city70Card.getByRole('combobox', { name: '高亮对比城市' });

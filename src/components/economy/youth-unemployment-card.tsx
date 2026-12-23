@@ -101,13 +101,39 @@ function YouthLegendBar({
   );
 }
 
+function formatYouthAsOfDate(summary: YouthUnemploymentSummary): string {
+  const entries: readonly { label: string; ym: string | null }[] = [
+    { label: '中国', ym: summary.cn.ym },
+    { label: '美国', ym: summary.us.ym },
+    { label: '欧盟', ym: summary.eu.ym },
+    { label: '日本', ym: summary.jp.ym },
+    { label: '韩国', ym: summary.kr.ym },
+    { label: '英国', ym: summary.uk.ym },
+  ];
+  const byYm = new Map<string, string[]>();
+  for (const item of entries) {
+    const key = item.ym ?? '暂无';
+    const list = byYm.get(key);
+    if (list) list.push(item.label);
+    else byYm.set(key, [item.label]);
+  }
+  return Array.from(byYm.entries())
+    .map(([ym, labels]) => `${labels.join(' / ')} ${ym}`)
+    .join(' · ');
+}
+
 function YouthKpiStrip({ summary }: { summary: YouthUnemploymentSummary }) {
+  const peak = summary.cnNewCaliberPeak;
+  const peakText =
+    peak.value != null && peak.yms.length > 0
+      ? `新口径高点 ${peak.value.toFixed(1)}%（${peak.yms.join(' / ')}）`
+      : '暂无新口径高点';
   return (
     <div className="eco-kpi-grid">
       <div className="eco-kpi-card">
         <span className="eco-meta">{summary.cn.ym ?? '暂无'} 中国（16–24 岁，不含在校生）</span>
         <span className="eco-kpi-val eco-kpi-val--cn">{fmtRate(summary.cn.value)}</span>
-        <span className="eco-meta">新口径高点 18.9%（2026-08）</span>
+        <span className="eco-meta">{peakText}</span>
       </div>
       <div className="eco-kpi-card">
         <span className="eco-meta">
@@ -191,7 +217,7 @@ export function YouthUnemploymentCard() {
       anchorId="youthUnemploymentHeading"
       title="全球主要经济体青年失业率"
       subtitle="对比中、美、欧、英、韩、日青年群体月度失业率（%），观察居民就业与收入预期压力"
-      asOfDate={`中国 / 美国 ${summary.cn.ym ?? '暂无'} · 欧盟 / 日 / 韩 ${summary.eu.ym ?? '暂无'} · 英国 ${summary.uk.ym ?? '暂无'}`}
+      asOfDate={formatYouthAsOfDate(summary)}
       controls={<YouthSpanBar value={span} onChange={setSpan} />}
       legend={<YouthLegendBar hidden={hidden} onToggle={toggleSeries} />}
       notes={
@@ -200,7 +226,7 @@ export function YouthUnemploymentCard() {
             中国数据源自国家统计局城镇 16–24 岁调查失业率：2023 年 7–11 月官方暂停发布（图中灰色阴影段断线展示），2023 年 12 月恢复发布并修订口径为「不包含在校生」，因此前后两段不可直接做绝对值纵向比较。
           </p>
           <p>
-            海外数据源自各国官方统计机构：美国（BLS 16–24 岁，经 FRED 同步）、欧盟 27 国（Eurostat 25 岁以下季调）、英国（ONS 16–24 岁）、日本与韩国（OECD/FRED 15–24 岁季调）。
+            海外数据源自各国官方统计机构：美国（BLS 16–24 岁，经 FRED 同步；2025 年 10 月因联邦统计停摆未发布月度数据，图中如实留空断线）、欧盟 27 国（Eurostat 25 岁以下季调）、英国（ONS 16–24 岁）、日本与韩国（OECD/FRED 15–24 岁季调）。
           </p>
         </>
       }

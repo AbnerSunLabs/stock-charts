@@ -192,7 +192,7 @@ export function MoneySupplyCard() {
     <EconomyChartCard
       anchorId="m1m2Heading"
       title="M1 与 M2 同比及剪刀差"
-      subtitle="对比狭义货币 M1、广义货币 M2 同比增速（%），阴影展示 M1 − M2 剪刀差（百分点），观察资金活化程度"
+      subtitle="对比狭义货币 M1、广义货币 M2 同比增速（%），阴影展示 M1 − M2 剪刀差（%，即百分点），观察资金活化程度"
       asOfDate={`${summary.latest.ym}（月频 · 2025-01 启用新 M1 口径，2024 全年按央行回溯衔接）`}
       controls={<MoneySpanSegment value={span} onChange={setSpan} />}
       legend={<MoneyLegendBar hidden={hidden} onToggle={toggleSeries} />}

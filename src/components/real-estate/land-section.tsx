@@ -33,8 +33,12 @@ export function LandSection({ landDeals }: LandSectionProps) {
   const [period, setPeriod] = useState<LandPeriodOption>('quarter');
 
   const districts = useMemo(() => {
-    const present = new Set(landDeals.map((d) => d.district));
-    return LAND_DISTRICT_ORDER.filter((d) => present.has(d));
+    const present = new Set(landDeals.map((d) => d.district).filter(Boolean));
+    const ordered = LAND_DISTRICT_ORDER.filter((d) => present.has(d));
+    const extra = Array.from(present)
+      .filter((d) => !LAND_DISTRICT_ORDER.includes(d))
+      .sort((a, b) => a.localeCompare(b, 'zh-CN'));
+    return [...ordered, ...extra];
   }, [landDeals]);
 
   const { buckets, filtered, totalMu, totalYi, overallFloorPrice } = useMemo(

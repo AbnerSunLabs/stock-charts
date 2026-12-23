@@ -7,6 +7,7 @@ import {
   buildLandBuckets,
   buildXianVs70Series,
   buildZjjVolumeBuckets,
+  countMissingCalendarMonths,
   sliceByTimeSpan,
   toSafeExternalUrl,
 } from '@/lib/real-estate/analytics';
@@ -64,6 +65,26 @@ describe('real-estate analytics pure functions', () => {
     expect(merged).toHaveLength(1);
     expect(merged[0].label).toBe('2026-01~02');
     expect(merged[0].sumUnits).toBe(13502);
+
+    // 窗口起于 2 月时（如最新月为次年 1 月、选 1 年跨度）仍保留 1-2 月合并桶
+    const yms13 = [
+      '2025-01', '2025-02', '2025-03', '2025-04', '2025-05', '2025-06',
+      '2025-07', '2025-08', '2025-09', '2025-10', '2025-11', '2025-12',
+      '2026-01',
+    ];
+    const zjj13: XianZjjMonthlyRow[] = yms13.map((ym) => ({
+      ym,
+      total_area_wan_sqm: 80,
+      res_units: 6000,
+      res_area_wan_sqm: 60,
+      published_date: null,
+      source_url: '',
+    }));
+    const cny1y = buildZjjVolumeBuckets(zjj13, [], 'cny', '1y');
+    expect(cny1y[0].label).toBe('2025-01~02');
+    expect(cny1y[0].sumUnits).toBe(12000);
+    expect(countMissingCalendarMonths(['2025-01', '2025-02', '2025-03'])).toBe(0);
+    expect(countMissingCalendarMonths(['2021-12', '2025-01'])).toBe(36);
   });
 
   it('buildLandBuckets excludes null floor_price_yuan from weighted average', () => {

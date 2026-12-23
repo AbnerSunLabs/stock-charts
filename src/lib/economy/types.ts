@@ -123,6 +123,8 @@ export interface YouthUnemploymentSummary {
   uk: YouthCountrySnapshot;
   kr: YouthCountrySnapshot;
   jp: YouthCountrySnapshot;
+  /** 中国新口径（2023-12 起）历史高点及并列月份 */
+  cnNewCaliberPeak: { value: number | null; yms: string[] };
 }
 
 /** 外部官方数据来源链接。 */
@@ -142,10 +144,14 @@ export interface BondYieldSummary {
   cn: LatestRateSnapshot;
   us: LatestRateSnapshot;
   jp: LatestRateSnapshot;
-  /** 最新美中利差（BP，基于各自最新交易日） */
+  /** 最新共同交易日美中利差（BP） */
   usMinusCnBp: number;
-  /** 最新日中利差（BP，基于各自最新交易日） */
+  /** 美中利差共同交易日 */
+  usCnCommonDate: string;
+  /** 最新共同交易日日中利差（BP） */
   jpMinusCnBp: number;
+  /** 日中利差共同交易日 */
+  jpCnCommonDate: string;
   /** 中国 10Y 样本内最低值及日期 */
   cnLow: LatestRateSnapshot;
 }

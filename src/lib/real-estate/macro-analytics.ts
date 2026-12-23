@@ -51,15 +51,37 @@ export interface SameMonthLoanSummary {
   trough: HouseholdMonthlyLoanPoint;
 }
 
-/** 按时间跨度截取按 ym 升序的房地产开发投资序列。 */
+function shiftYm(ym: string, deltaMonths: number): string {
+  const total =
+    Number.parseInt(ym.slice(0, 4), 10) * 12 +
+    (Number.parseInt(ym.slice(5, 7), 10) - 1) +
+    deltaMonths;
+  const y = Math.floor(total / 12);
+  const m = (total % 12) + 1;
+  return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}`;
+}
+
+function shiftQuarter(quarter: string, deltaQuarters: number): string {
+  const y0 = Number.parseInt(quarter.slice(0, 4), 10);
+  const q0 = Number.parseInt(quarter.slice(6), 10);
+  const total = y0 * 4 + (q0 - 1) + deltaQuarters;
+  const y = Math.floor(total / 4);
+  const q = (total % 4) + 1;
+  return `${String(y).padStart(4, '0')}-Q${q}`;
+}
+
+/** 按严格自然月跨度截取房地产开发投资序列（3 年 = 36 月、5 年 = 60 月，防御无序输入）。 */
 export function filterDevInvestBySpan(
   rows: readonly RealEstateDevInvestPoint[],
   span: MacroSpanOption
 ): RealEstateDevInvestPoint[] {
   if (span === 'all' || rows.length === 0) return [...rows];
   const years = span === '3y' ? 3 : span === '5y' ? 5 : 10;
-  const lastYm = rows[rows.length - 1].ym;
-  const cutoff = `${Number.parseInt(lastYm.slice(0, 4), 10) - years}${lastYm.slice(4)}`;
+  let lastYm = rows[0].ym;
+  for (let i = 1; i < rows.length; i += 1) {
+    if (rows[i].ym > lastYm) lastYm = rows[i].ym;
+  }
+  const cutoff = shiftYm(lastYm, -(years * 12 - 1));
   return rows.filter((r) => r.ym >= cutoff);
 }
 
@@ -85,15 +107,18 @@ export function buildDevInvestSummary(
   };
 }
 
-/** 按时间跨度截取 BIS 居民杠杆率季度序列。 */
+/** 按严格季度跨度截取 BIS 居民杠杆率序列（5 年 = 20 季、10 年 = 40 季，防御无序输入）。 */
 export function filterLeverageBySpan(
   rows: readonly HouseholdLeveragePoint[],
   span: MacroSpanOption
 ): HouseholdLeveragePoint[] {
   if (span === 'all' || rows.length === 0) return [...rows];
   const years = span === '3y' ? 3 : span === '5y' ? 5 : 10;
-  const lastQ = rows[rows.length - 1].quarter;
-  const cutoff = `${Number.parseInt(lastQ.slice(0, 4), 10) - years}${lastQ.slice(4)}`;
+  let lastQ = rows[0].quarter;
+  for (let i = 1; i < rows.length; i += 1) {
+    if (rows[i].quarter > lastQ) lastQ = rows[i].quarter;
+  }
+  const cutoff = shiftQuarter(lastQ, -(years * 4 - 1));
   return rows.filter((r) => r.quarter >= cutoff);
 }
 

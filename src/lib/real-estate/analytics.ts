@@ -134,6 +134,19 @@ function shiftCalendarYm(ym: string, deltaMonths: number): string {
   return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}`;
 }
 
+/** 统计按 ym 排列的月度序列首尾之间缺失的自然月个数。 */
+export function countMissingCalendarMonths(yms: readonly string[]): number {
+  const unique = Array.from(new Set(yms)).sort();
+  if (unique.length <= 1) return 0;
+  const first = unique[0];
+  const last = unique[unique.length - 1];
+  const spanMonths =
+    (Number.parseInt(last.slice(0, 4), 10) - Number.parseInt(first.slice(0, 4), 10)) * 12 +
+    (Number.parseInt(last.slice(5, 7), 10) - Number.parseInt(first.slice(5, 7), 10)) +
+    1;
+  return Math.max(0, spanMonths - unique.length);
+}
+
 /** 按真实自然月时间跨度截取按 ym 升序排列的记录列表（缺月时不向更早月份顺延）。 */
 export function sliceByTimeSpan<T extends { ym: string }>(
   rows: readonly T[],
@@ -386,12 +399,13 @@ export function build16CityTrendSeries(
   const sorted = Array.from(byYm.values()).sort((a, b) =>
     String(a.ym).localeCompare(String(b.ym))
   );
-  if (span === 'all') return sorted;
-  const months = span === '1y' ? 12 : span === '3y' ? 36 : 60;
-  return sorted.slice(-months);
+  return sliceByTimeSpan(
+    sorted.map((entry) => ({ ...entry, ym: String(entry.ym) })),
+    span
+  );
 }
 
-/** 构造西安二手住宅网签柱线图数据（严格用住宅面积 ÷ 住宅套数算套均面积）。 */
+/** 构造西安二手住宅网签柱线图数据（严格用住宅面积 ÷ 住宅套数算套均面积；cny 模式先合并 1–2 月再截取跨度）。 */
 export function buildZjjVolumeBuckets(
   zjjRows: readonly XianZjjMonthlyRow[],
   lprRows: readonly LprMonthlyRow[],
@@ -402,12 +416,7 @@ export function buildZjjVolumeBuckets(
   const sorted = [...zjjRows].sort((a, b) => a.ym.localeCompare(b.ym));
   const byYm = new Map(sorted.map((r) => [r.ym, r]));
 
-  const shiftYm = (ym: string, deltaMonths: number): string => {
-    const total = Number(ym.slice(0, 4)) * 12 + (Number(ym.slice(5, 7)) - 1) + deltaMonths;
-    const y = Math.floor(total / 12);
-    const m = (total % 12) + 1;
-    return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}`;
-  };
+  const shiftYm = (ym: string, deltaMonths: number): string => shiftCalendarYm(ym, deltaMonths);
 
   // 严格按连续 3 个自然月求和，任一月份缺失返回 null（不跨缺月拼接）
   const roll3Sum = (ym: string): number | null => {
@@ -426,11 +435,10 @@ export function buildZjjVolumeBuckets(
     return Number((((cur - prev) / prev) * 100).toFixed(1));
   };
 
-  const sliced = sliceByTimeSpan(sorted, span);
-  const buckets: ZjjVolumeBucket[] = [];
-
-  for (let i = 0; i < sliced.length; i += 1) {
-    const cur = sliced[i];
+  // 先在完整有序序列上完成春节 1–2 月合并，再按自然月跨度截取，避免窗口起于 2 月时漏合并
+  const allBuckets: Array<ZjjVolumeBucket & { ym: string }> = [];
+  for (let i = 0; i < sorted.length; i += 1) {
+    const cur = sorted[i];
     if (mode === 'cny' && cur.ym.endsWith('-01')) {
       const febYm = `${cur.ym.slice(0, 4)}-02`;
       const feb = byYm.get(febYm);
@@ -441,34 +449,36 @@ export function buildZjjVolumeBuckets(
           cur.total_area_wan_sqm != null && feb.total_area_wan_sqm != null
             ? Number(((cur.total_area_wan_sqm + feb.total_area_wan_sqm) / 2).toFixed(2))
             : null;
-        buckets.push({
+        allBuckets.push({
+          ym: febYm,
           label: `${cur.ym}~02`,
           resUnits: Math.round(sumUnits / 2),
           sumUnits,
           resArea: Number((sumResArea / 2).toFixed(2)),
           totalArea: sumTotal,
-          avgSqm: Number(((sumResArea * 10000) / sumUnits).toFixed(2)),
+          avgSqm: sumUnits > 0 ? Number(((sumResArea * 10000) / sumUnits).toFixed(2)) : 0,
           roll3Yoy: roll3YoyOf(febYm),
           lpr5y: lprByYm.get(febYm) ?? lprByYm.get(cur.ym) ?? null,
           publishedDate: feb.published_date,
         });
-        if (sliced[i + 1]?.ym === febYm) i += 1;
+        if (sorted[i + 1]?.ym === febYm) i += 1;
         continue;
       }
     }
-    buckets.push({
+    allBuckets.push({
+      ym: cur.ym,
       label: cur.ym,
       resUnits: cur.res_units,
       sumUnits: null,
       resArea: cur.res_area_wan_sqm,
       totalArea: cur.total_area_wan_sqm,
-      avgSqm: Number(((cur.res_area_wan_sqm * 10000) / cur.res_units).toFixed(2)),
+      avgSqm: cur.res_units > 0 ? Number(((cur.res_area_wan_sqm * 10000) / cur.res_units).toFixed(2)) : 0,
       roll3Yoy: roll3YoyOf(cur.ym),
       lpr5y: lprByYm.get(cur.ym) ?? null,
       publishedDate: cur.published_date,
     });
   }
-  return buckets;
+  return sliceByTimeSpan(allBuckets, span).map(({ ym: _ym, ...bucket }) => bucket);
 }
 
 /** 按季度或月度聚合西安住宅用地成交面积与加权平均楼面价。 */

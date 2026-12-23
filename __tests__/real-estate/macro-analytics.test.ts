@@ -1,3 +1,4 @@
+import { TSF_SECTOR_DATA } from '@/lib/economy/macro-dataset';
 import {
   buildDevInvestSummary,
   buildDsrSummary,
@@ -81,11 +82,11 @@ describe('real-estate macro dataset integrity', () => {
 });
 
 describe('real-estate macro analytics pure functions', () => {
-  it('filterDevInvestBySpan 与 buildDevInvestSummary 正确计算窗口与极值', () => {
+  it('filterDevInvestBySpan 与 buildDevInvestSummary 正确计算严格自然月窗口与极值', () => {
     const y3 = filterDevInvestBySpan(REAL_ESTATE_DEV_INVEST_DATA, '3y');
     const y5 = filterDevInvestBySpan(REAL_ESTATE_DEV_INVEST_DATA, '5y');
     expect(y3.length).toBeLessThan(y5.length);
-    expect(y3[0].ym).toBe('2023-11');
+    expect(y3[0].ym).toBe('2023-12');
     expect(filterDevInvestBySpan([], '3y')).toEqual([]);
 
     const summary = buildDevInvestSummary(REAL_ESTATE_DEV_INVEST_DATA);
@@ -96,11 +97,12 @@ describe('real-estate macro analytics pure functions', () => {
     expect(buildDevInvestSummary([])).toBeNull();
   });
 
-  it('filterLeverageBySpan 与 buildLeverageSummary 正确提取最新值与历史峰值', () => {
+  it('filterLeverageBySpan 与 buildLeverageSummary 正确计算严格 20/40 季度窗口与历史峰值', () => {
     const y5 = filterLeverageBySpan(BIS_HOUSEHOLD_LEVERAGE_DATA, '5y');
     const y10 = filterLeverageBySpan(BIS_HOUSEHOLD_LEVERAGE_DATA, '10y');
-    expect(y5.length).toBeLessThan(y10.length);
-    expect(y5[0].quarter).toBe('2021-Q2');
+    expect(y5).toHaveLength(20);
+    expect(y10).toHaveLength(40);
+    expect(y5[0].quarter).toBe('2021-Q3');
 
     const summary = buildLeverageSummary(BIS_HOUSEHOLD_LEVERAGE_DATA);
     expect(summary).not.toBeNull();
@@ -137,5 +139,26 @@ describe('real-estate macro analytics pure functions', () => {
     expect(aug!.trough.ym).toBe('2026-08');
     expect(aug!.peak.incYi).toBeGreaterThan(8000);
     expect(buildSameMonthLoanSummary([], 8)).toBeNull();
+  });
+
+  it('跨看板蜕变核验：央行月度住户新增贷款 12 月滚动和与经济观察社融居民部门高度一致', () => {
+    const byYm = new Map(PBOC_HOUSEHOLD_MONTHLY_LOAN_DATA.map((r) => [r.ym, r.incYi]));
+    const yms = PBOC_HOUSEHOLD_MONTHLY_LOAN_DATA.map((r) => r.ym);
+    const rolling12WanYi = new Map<string, number>();
+    for (let i = 11; i < yms.length; i += 1) {
+      let sum = 0;
+      for (let j = i - 11; j <= i; j += 1) {
+        sum += byYm.get(yms[j]) ?? 0;
+      }
+      rolling12WanYi.set(yms[i], sum / 10000);
+    }
+    let matched = 0;
+    for (const row of TSF_SECTOR_DATA) {
+      const calc = rolling12WanYi.get(row.ym);
+      if (calc == null) continue;
+      matched += 1;
+      expect(Math.abs(calc - row.household)).toBeLessThanOrEqual(0.01);
+    }
+    expect(matched).toBeGreaterThanOrEqual(100);
   });
 });

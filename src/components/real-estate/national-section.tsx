@@ -19,7 +19,7 @@ import {
   buildXianVs70Series,
   type City70ChartMode,
 } from '@/lib/real-estate/analytics';
-import type { Nbs70CityRow, NbsScopeOption, TimeSpanOption } from '@/lib/real-estate/types';
+import type { Nbs70CityRow, TimeSpanOption } from '@/lib/real-estate/types';
 
 import { NationalFiscalSankeyChart } from './national-fiscal-sankey-chart';
 import { NationalMacroCharts } from './national-macro-charts';
@@ -52,7 +52,6 @@ export interface NationalSectionProps {
 export function NationalSection({ nbs70 }: NationalSectionProps) {
   const [span, setSpan] = useState<TimeSpanOption>('all');
   const [citySpan, setCitySpan] = useState<TimeSpanOption>('all');
-  const [scope, setScope] = useState<NbsScopeOption>('all');
   const [chartMode, setChartMode] = useState<City70ChartMode>('index');
   const [highlightCities, setHighlightCities] = useState<string[]>([
     ...DEFAULT_HIGHLIGHT_CITIES,
@@ -65,8 +64,8 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
 
   const xianVs70 = useMemo(() => buildXianVs70Series(nbs70, span), [nbs70, span]);
   const all70 = useMemo(
-    () => buildAll70CityTrendSeries(nbs70, scope, chartMode, citySpan),
-    [nbs70, scope, chartMode, citySpan]
+    () => buildAll70CityTrendSeries(nbs70, 'all', chartMode, citySpan),
+    [nbs70, chartMode, citySpan]
   );
 
   const activeHighlights = useMemo(
@@ -80,7 +79,6 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
 
   const latestVs70 = xianVs70[xianVs70.length - 1];
   const latestAsOf = availableMonths[0] ?? '暂无';
-  const scopeLabel = scope === 'mid' ? '90–144㎡' : '全部面积';
 
   return (
     <>
@@ -230,10 +228,10 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
         title="70 城二手住宅房价走势"
         subtitle={
           chartMode === 'index'
-            ? `国家统计局 70 城二手住宅（${scopeLabel}）历期环比连乘定基指数（所选窗口起点 = 100），一图看清全城分化与高点回撤`
-            : `国家统计局 70 城二手住宅（${scopeLabel}）同比涨跌幅同图对比（上年同月 = 0%）`
+            ? '国家统计局 70 城二手住宅（全部面积）历期环比连乘定基指数（所选窗口起点 = 100），一图看清全城分化与高点回撤'
+            : '国家统计局 70 城二手住宅（全部面积）同比涨跌幅同图对比（上年同月 = 0%）'
         }
-        asOfDate={`${latestAsOf} · ${scopeLabel}（共 ${all70.cities.length} 城同图）`}
+        asOfDate={`${latestAsOf} · 全部面积（共 ${all70.cities.length} 城同图）`}
         controls={
           <>
             <div className="re-segmented" role="group" aria-label="价格口径">
@@ -266,24 +264,6 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
                   {opt.label}
                 </button>
               ))}
-            </div>
-            <div className="re-segmented" role="group" aria-label="面积口径">
-              <button
-                type="button"
-                className="re-seg-btn"
-                aria-pressed={scope === 'all'}
-                onClick={() => setScope('all')}
-              >
-                全部面积
-              </button>
-              <button
-                type="button"
-                className="re-seg-btn"
-                aria-pressed={scope === 'mid'}
-                onClick={() => setScope('mid')}
-              >
-                90–144㎡
-              </button>
             </div>
             <Select<string[]>
               mode="multiple"
@@ -376,11 +356,15 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
                     if (chartMode === 'index') {
                       if (num == null) {
                         value = '—';
-                      } else if (dd && hoveredYm === dd.peakYm && all70.series.length > 1) {
+                      } else if (
+                        dd &&
+                        all70.series.length > 1 &&
+                        Math.abs(num - dd.peakVal) < 0.005
+                      ) {
                         value = `${num.toFixed(1)}（窗口高点）`;
                       } else if (dd && hoveredYm > dd.peakYm && dd.peakVal > 0) {
                         const pct = ((num - dd.peakVal) / dd.peakVal) * 100;
-                        value = `${num.toFixed(1)}（较峰 ${pct.toFixed(1)}%）`;
+                        value = `${num.toFixed(1)}（较峰 ${formatSignedPct(pct)}）`;
                       } else {
                         value = num.toFixed(1);
                       }
@@ -395,13 +379,9 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
                   return (
                     <RealEstateTooltipCard
                       title={chartMode === 'index' ? '70 城二手住宅定基指数' : '70 城二手住宅同比'}
-                      date={String(row.ym ?? '')}
+                      date={hoveredYm}
                       rows={rows}
-                      note={
-                        scope === 'mid'
-                          ? '90–144㎡ 分类指数 · 其余城市见灰线背景'
-                          : '全部面积指数 · 其余城市见灰线背景'
-                      }
+                      note="全部面积总指数 · 其余城市见灰线背景"
                     />
                   );
                 }}

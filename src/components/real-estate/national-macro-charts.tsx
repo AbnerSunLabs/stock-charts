@@ -148,7 +148,13 @@ function RealEstateDevInvestCard() {
       <div className="re-kpi-grid">
         <div className="re-kpi-card">
           <span className="re-meta">{summary.latest.ym} 房地产开发投资同比</span>
-          <span className="re-kpi-val re-fall">{formatSignedPct(summary.latest.yoy)}</span>
+          <span
+            className={`re-kpi-val ${
+              signedTone(summary.latest.yoy) ? `re-${signedTone(summary.latest.yoy)}` : ''
+            }`}
+          >
+            {formatSignedPct(summary.latest.yoy)}
+          </span>
           <span className="re-meta">
             {summary.previous
               ? `前值（${summary.previous.ym}）${formatSignedPct(summary.previous.yoy)} · 变化 ${fmtSignedPp(summary.deltaPp)}`
@@ -292,7 +298,7 @@ function HouseholdLeverageCard() {
             数据源自国际清算银行（BIS）Total Credit 数据库，口径为「居民及为居民服务的非营利机构总信贷占名义 GDP 比重（%）」。
           </p>
           <p>
-            2006 年以来中国居民杠杆率随城镇化与按揭扩张快速抬升
+            2006 年以来中国居民杠杆率随城镇化与按揭扩张快速抬升（2007Q1 因 BIS 住户信贷统计覆盖范围扩展出现一次性跳升）
             {summary.cnPeakQuarter && summary.cnPeakVal != null
               ? `，于 ${summary.cnPeakQuarter} 触及 ${summary.cnPeakVal.toFixed(1)}% 峰值后逐步回落`
               : ''}
@@ -305,7 +311,9 @@ function HouseholdLeverageCard() {
                   summary.cn < summary.developed ? '低于' : '高于或持平于'
                 }发达经济体均值（${summary.developed.toFixed(1)}%），${
                   summary.cn > summary.euro ? '高于' : '低于或持平于'
-                }欧元区（${summary.euro.toFixed(1)}%）与新兴市场均值（${summary.emerging.toFixed(1)}%）。`
+                }欧元区（${summary.euro.toFixed(1)}%），且${
+                  summary.cn > summary.emerging ? '高于' : '低于或持平于'
+                }新兴市场均值（${summary.emerging.toFixed(1)}%）。`
               : `截至 ${summary.latestQuarter} 部分经济体最新季度数据尚未发布。`}
           </p>
         </>
@@ -408,7 +416,7 @@ function PrivateDsrCompareCard() {
       anchorId="dsrHeading"
       title="中美私人部门偿债率（DSR）地产周期对比"
       subtitle="以地产去杠杆起点为 0 轴（中国 2020Q3 = 0，美国 2007Q4 = 0），对比前后 24 个季度还本付息压力"
-      asOfDate={`中国截至 ${summary.latestCnQuarter}（+23 季度 · BIS 官方 DSR）`}
+      asOfDate={`中国截至 ${summary.latestCnQuarter}（+${summary.latestCnOffset} 季度 · BIS 官方 DSR）`}
       legend={
         <div className="re-legend-toggle-row">
           <span className="re-legend-pill">
@@ -424,7 +432,7 @@ function PrivateDsrCompareCard() {
       notes={
         <>
           <p>
-            偿债率（Debt Service Ratio, DSR）由国际清算银行（BIS）编制，衡量私营非金融部门（居民与非金融企业合计）还本付息支出占可支配收入的比重。
+            偿债率（Debt Service Ratio, DSR）由国际清算银行（BIS）编制，衡量私营非金融部门（居民与非金融企业合计）还本付息支出占部门收入的比重。
           </p>
           <p>
             美国 2007Q4 次贷危机后通过大幅降息与债务出清，DSR 由 {summary.usOrigin.toFixed(1)}% 降至{' '}

@@ -128,12 +128,15 @@ describe('economy analytics pure functions', () => {
     expect(all.length).toBe(TSF_SECTOR_DATA.length);
     expect(y5.length).toBeLessThan(all.length);
     expect(y3.length).toBeLessThan(y5.length);
-    expect(y1.length).toBeLessThan(y3.length);
-    expect(y1[0].ym).toBe('2025-11');
+    expect(y1.length).toBe(12);
+    expect(y1[0].ym).toBe('2025-12');
+    // 防御无序输入
+    const shuffled = [...TSF_SECTOR_DATA].reverse();
+    expect(filterByDateSpan(shuffled, (r) => r.ym, '1y')).toHaveLength(12);
     expect(filterByDateSpan([], (r: { ym: string }) => r.ym, '1y')).toEqual([]);
   });
 
-  it('buildBondYieldSummary 与 buildSpreadSummary 准确提取最新值与极值', () => {
+  it('buildBondYieldSummary 与 buildSpreadSummary 准确提取最新值与同日利差一致', () => {
     const bondSummary = buildBondYieldSummary(BOND_YIELD_DATA);
     expect(bondSummary.cn.value).toBeLessThan(2);
     expect(bondSummary.us.value).toBeGreaterThan(4.5);
@@ -146,6 +149,9 @@ describe('economy analytics pure functions', () => {
 
     const spreadSummary = buildSpreadSummary(BOND_YIELD_DATA);
     expect(spreadSummary).not.toBeNull();
+    // 两张卡基于同一最新共同交易日，BP 严格一致
+    expect(bondSummary.usCnCommonDate).toBe(spreadSummary!.latest.date);
+    expect(bondSummary.usMinusCnBp).toBe(Math.round(spreadSummary!.latest.spread * 100));
     expect(spreadSummary!.peak.spread).toBeGreaterThan(3.5);
     expect(spreadSummary!.trough.spread).toBeLessThan(-2);
     expect(buildSpreadSummary([])).toBeNull();
@@ -184,11 +190,14 @@ describe('economy analytics pure functions', () => {
     const youth = buildYouthUnemploymentSummary(YOUTH_UNEMPLOYMENT_DATA);
     expect(youth.cn.ym).toBe('2026-11');
     expect(youth.cn.value).toBeGreaterThan(10);
+    expect(youth.cnNewCaliberPeak.value).toBeCloseTo(18.9, 1);
+    expect(youth.cnNewCaliberPeak.yms).toEqual(['2025-08', '2026-08']);
     expect(youth.us.value).toBeGreaterThan(5);
     expect(youth.jp.value).toBeLessThan(6);
     const emptyYouth = buildYouthUnemploymentSummary([]);
     expect(emptyYouth.cn.ym).toBeNull();
     expect(emptyYouth.cn.value).toBeNull();
+    expect(emptyYouth.cnNewCaliberPeak.value).toBeNull();
   });
 
   it('formatSignedNumber 与 formatBp 正确处理正负号、零值与空值', () => {
