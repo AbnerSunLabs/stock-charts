@@ -88,16 +88,25 @@ function findMinCnSnapshot(rows: readonly BondYieldPoint[]): LatestRateSnapshot 
   return best ?? { date: '暂无', value: 0 };
 }
 
-/** 提取两国最新共同交易日利差（BP，避免跨日作差与利差卡不一致）。 */
+/** 将百分点利差稳健换算为整数基点（先修正二进制浮点尾差再四舍五入，避免半基点偏差）。 */
+function spreadPctToBp(spreadPct: number): number {
+  const normalized = Number(spreadPct.toFixed(6));
+  return Math.round(normalized * 100);
+}
+
+/** 提取两国最新共同交易日利差（BP，与利差卡共用同一计算口径与舍入规则）。 */
 function findLatestCommonSpreadBp(
   rows: readonly BondYieldPoint[],
-  pickOther: (row: BondYieldPoint) => number | null
+  pickOther: (row: BondYieldPoint) => number | null,
+  pickPrecomputed?: (row: BondYieldPoint) => number | null
 ): { bp: number; date: string } {
   for (let i = rows.length - 1; i >= 0; i -= 1) {
     const cn = rows[i].cn;
     const other = pickOther(rows[i]);
     if (cn != null && other != null && Number.isFinite(cn) && Number.isFinite(other)) {
-      return { bp: Math.round((other - cn) * 100), date: rows[i].date };
+      const pre = pickPrecomputed?.(rows[i]);
+      const diff = pre != null && Number.isFinite(pre) ? pre : other - cn;
+      return { bp: spreadPctToBp(diff), date: rows[i].date };
     }
   }
   return { bp: 0, date: '暂无' };
@@ -108,7 +117,7 @@ export function buildBondYieldSummary(rows: readonly BondYieldPoint[]): BondYiel
   const cn = findLatestSnapshot(rows, (r) => r.cn);
   const us = findLatestSnapshot(rows, (r) => r.us);
   const jp = findLatestSnapshot(rows, (r) => r.jp);
-  const usCommon = findLatestCommonSpreadBp(rows, (r) => r.us);
+  const usCommon = findLatestCommonSpreadBp(rows, (r) => r.us, (r) => r.spread);
   const jpCommon = findLatestCommonSpreadBp(rows, (r) => r.jp);
   return {
     cn,
@@ -258,7 +267,7 @@ export function formatSignedNumber(
 /** 将百分点利差格式化为带符号基点（BP）。 */
 export function formatBp(spreadPct: number | null | undefined): string {
   if (spreadPct == null || !Number.isFinite(spreadPct)) return '—';
-  const bp = Math.round(spreadPct * 100);
+  const bp = spreadPctToBp(spreadPct);
   const sign = bp > 0 ? '+' : '';
   return `${sign}${bp} BP`;
 }

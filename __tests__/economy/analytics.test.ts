@@ -151,7 +151,13 @@ describe('economy analytics pure functions', () => {
     expect(spreadSummary).not.toBeNull();
     // 两张卡基于同一最新共同交易日，BP 严格一致
     expect(bondSummary.usCnCommonDate).toBe(spreadSummary!.latest.date);
-    expect(bondSummary.usMinusCnBp).toBe(Math.round(spreadSummary!.latest.spread * 100));
+    expect(formatBp(spreadSummary!.latest.spread)).toBe(`+${bondSummary.usMinusCnBp} BP`);
+    // 半基点浮点边界测试（如 2022-11-18: 3.82 - 2.825 = 0.9949999999999997）两张卡仍严格一致为 +100 BP
+    const halfBpRow = [{ date: '2022-11-18', cn: 2.825, us: 3.82, jp: 0.25, spread: 0.995 }];
+    const halfBond = buildBondYieldSummary(halfBpRow);
+    const halfSpread = buildSpreadSummary(halfBpRow);
+    expect(halfBond.usMinusCnBp).toBe(100);
+    expect(formatBp(halfSpread!.latest.spread)).toBe('+100 BP');
     expect(spreadSummary!.peak.spread).toBeGreaterThan(3.5);
     expect(spreadSummary!.trough.spread).toBeLessThan(-2);
     expect(buildSpreadSummary([])).toBeNull();
