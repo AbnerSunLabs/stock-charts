@@ -26,9 +26,12 @@ import './real-estate.css';
 
 const SHORTCUT_ITEMS: Array<{ id: string; label: string }> = [
   { id: NATIONAL_FISCAL_SANKEY_ANCHOR, label: NATIONAL_FISCAL_SANKEY_TITLE },
+  { id: 'devInvestHeading', label: '房地产开发投资' },
+  { id: 'leverageHeading', label: '居民杠杆率对比' },
+  { id: 'dsrHeading', label: '中美私人偿债率' },
+  { id: 'hhLoanHeading', label: '居民新增贷款' },
   { id: 'compareHeading', label: '西安与 70 城同比' },
-  { id: 'cityTitle', label: '16 城房价走势' },
-  { id: 'rankHeading', label: '16 城同比排名' },
+  { id: 'cityTitle', label: '70 城房价走势' },
   { id: 'volHeading', label: '西安二手住宅网签' },
   { id: 'lprHeading', label: '5 年期以上 LPR' },
   { id: 'landHeading', label: '西安住宅用地出让' },
@@ -38,12 +41,13 @@ const SHORTCUT_ITEMS: Array<{ id: string; label: string }> = [
 
 const SOURCE_LINKS: Array<{ href: string; label: string }> = [
   { href: FISCAL_DATA_SOURCE, label: '财政部 · 财政收支统计' },
-  { href: 'https://www.stats.gov.cn/sj/zxfb/index.html', label: '国家统计局 · 70 城历期数据' },
+  { href: 'https://www.stats.gov.cn/sj/zxfb/index.html', label: '国家统计局 · 70 城房价与开发投资' },
+  { href: 'https://data.bis.org/', label: '国际清算银行 (BIS) · 居民杠杆率与 DSR' },
+  { href: 'https://www.pbc.gov.cn/diaochatongjisi/116219/116319/index.html', label: '中国人民银行 · 住户人民币贷款' },
   { href: 'https://zjj.xa.gov.cn/zw/zfxxgkml/zwxx/gsgg/fcscjy/1.html', label: '西安住建局 · 房产市场交易月报' },
   { href: 'https://www.chinamoney.com.cn/chinese/bklpr/', label: '中国货币网 · LPR 报价' },
   { href: 'https://zygh.xa.gov.cn/ywpd/tdcrgg/zpgcrgg/1.html', label: '西安资源规划局 · 土地出让公告' },
   { href: 'https://sxggzyjy.xa.gov.cn/jydt/trading.html', label: '西安公共资源交易中心 · 土地成交结果' },
-  { href: 'https://www.yicai.com/news/102638963.html', label: '第一财经 · 2025 年新一线城市名单' },
 ];
 
 type AuthPhase = 'checking' | 'unauthenticated' | 'authenticated';

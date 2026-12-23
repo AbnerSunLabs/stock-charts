@@ -30,6 +30,7 @@ import type {
 } from '@/lib/economy/types';
 
 import { EconomyChartCard } from './economy-chart-card';
+import { EconomyLayerHeader } from './economy-layer-header';
 import { EconomyTooltipCard } from './economy-tooltip';
 
 const BOND_SPAN_OPTIONS: readonly { value: EconomySpanOption; label: string }[] = [
@@ -54,6 +55,13 @@ const COLOR_CN_SPREAD = '#6366f1';
 
 function formatRate(val: number | null): string {
   return val == null ? '休市' : `${val.toFixed(2)}%`;
+}
+
+function formatCommonDiffLabel(bp: number, commonDate: string): string {
+  const dir = bp > 0 ? '高出' : bp < 0 ? '低于' : '持平';
+  if (bp === 0) return `同日（${commonDate}）与中国持平`;
+  const sign = bp > 0 ? '+' : '-';
+  return `同日（${commonDate}）较中国${dir} ${sign}${Math.abs(bp)} BP`;
 }
 
 function SpanSegment({
@@ -143,18 +151,22 @@ function ThreeCountryYieldCard() {
           <span className="eco-meta">{summary.cn.date} 中国 10 年期国债</span>
           <span className="eco-kpi-val eco-kpi-val--cn">{summary.cn.value.toFixed(2)}%</span>
           <span className="eco-meta">
-            区间低点 {summary.cnLow.value.toFixed(2)}%（{summary.cnLow.date}）
+            历史低点 {summary.cnLow.value.toFixed(2)}%（{summary.cnLow.date}）
           </span>
         </div>
         <div className="eco-kpi-card">
           <span className="eco-meta">{summary.us.date} 美国 10 年期国债</span>
           <span className="eco-kpi-val">{summary.us.value.toFixed(2)}%</span>
-          <span className="eco-meta">较中国高出 +{summary.usMinusCnBp} BP</span>
+          <span className="eco-meta">
+            {formatCommonDiffLabel(summary.usMinusCnBp, summary.usCnCommonDate)}
+          </span>
         </div>
         <div className="eco-kpi-card">
           <span className="eco-meta">{summary.jp.date} 日本 10 年期国债</span>
           <span className="eco-kpi-val eco-kpi-val--jp">{summary.jp.value.toFixed(2)}%</span>
-          <span className="eco-meta">较中国高出 +{summary.jpMinusCnBp} BP</span>
+          <span className="eco-meta">
+            {formatCommonDiffLabel(summary.jpMinusCnBp, summary.jpCnCommonDate)}
+          </span>
         </div>
       </div>
 
@@ -297,7 +309,7 @@ function UsChinaSpreadCard() {
           </span>
           <span className="eco-meta">
             {formatBp(summary.latest.spread)}（美 {summary.latest.us.toFixed(2)}% − 中{' '}
-            {summary.latest.cn.toFixed(2)}%）
+            {summary.latest.cn.toFixed(3)}%）
           </span>
         </div>
         <div className="eco-kpi-card">
@@ -408,12 +420,18 @@ function UsChinaSpreadCard() {
   );
 }
 
-/** 利率与利差层：三国 10 年期国债收益率 + 中美 10 年期利差。 */
+/** 第一层（资金价格）：三国 10 年期国债收益率 + 中美 10 年期利差。 */
 export function BondYieldSection() {
   return (
-    <>
+    <div className="eco-layer" aria-labelledby="layerRates">
+      <EconomyLayerHeader
+        id="layerRates"
+        step="01"
+        title="资金价格 · 利率与外部约束"
+        description="一切资产定价的锚，先看国内无风险利率中枢与全球利差约束"
+      />
       <ThreeCountryYieldCard />
       <UsChinaSpreadCard />
-    </>
+    </div>
   );
 }

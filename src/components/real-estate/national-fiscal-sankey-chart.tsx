@@ -354,7 +354,7 @@ export function NationalFiscalSankeyChart() {
       anchorId={NATIONAL_FISCAL_SANKEY_ANCHOR}
       title={NATIONAL_FISCAL_SANKEY_TITLE}
       subtitle="全国财政收入来源与支出流向桑基图（一般公共预算、政府性基金预算与国有资本经营预算，亿元）"
-      asOfDate={`${LATEST_YEAR}-12`}
+      asOfDate={`${record.year}-12`}
       controls={
         <>
           <Select<number>

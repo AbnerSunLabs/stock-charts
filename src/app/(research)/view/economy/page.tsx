@@ -5,7 +5,7 @@ import { EconomyDashboard } from '@/components/economy/economy-dashboard';
 export const metadata: Metadata = {
   title: '经济观察',
   description:
-    '从三国 10 年期国债收益率与中美利差，到社融分部门增量、M1/M2 剪刀差、消费与固定资产投资，一站式观察宏观经济信号。',
+    '按资金价格（国债收益率与中美利差）、货币信用（M1/M2 剪刀差与社融分部门）、实体需求（固投与社零）到居民就业（青年失业率）四层传导链观察宏观信号。',
 };
 
 export default function EconomyPage() {

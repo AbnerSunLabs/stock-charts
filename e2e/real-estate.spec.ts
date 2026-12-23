@@ -1,34 +1,44 @@
 import { expect, test, type Page } from '@playwright/test';
 
+function buildMock70CityRows() {
+  const leadCities = ['西安', '北京', '上海', '广州', '深圳', '天津', '成都', '杭州', '重庆', '武汉'];
+  const cities = [
+    ...leadCities,
+    ...Array.from({ length: 60 }, (_, idx) => `样本城${String(idx + 1).padStart(2, '0')}`),
+  ];
+  const months = [
+    '2025-10', '2025-11', '2025-12',
+    '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06',
+    '2026-07', '2026-08', '2026-09', '2026-10', '2026-11',
+  ];
+  const rows: Array<Record<string, string | number>> = [];
+  for (let mIdx = 0; mIdx < months.length; mIdx += 1) {
+    const ym = months[mIdx];
+    for (let cIdx = 0; cIdx < cities.length; cIdx += 1) {
+      const city = cities[cIdx];
+      const delta = cIdx === 0 ? -0.4 : ((cIdx % 7) - 3) * 0.12;
+      rows.push({
+        ym,
+        city,
+        all_mom: Number((100 + delta).toFixed(2)),
+        all_yoy: Number((96.3 + ((cIdx % 5) - 2) * 0.6).toFixed(2)),
+        mid_mom: Number((100 + delta - 0.1).toFixed(2)),
+        mid_yoy: Number((96.1 + ((cIdx % 5) - 2) * 0.5).toFixed(2)),
+        base_year: 2025,
+        published_date: '2026-12-15',
+        source_url: 'https://www.stats.gov.cn/sj/zxfb/202612/t20261215_1966077.html',
+      });
+    }
+  }
+  return rows;
+}
+
 async function mockPublicRealEstateApis(page: Page) {
   await page.route('**/rest/v1/real_estate_nbs_70city*', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify([
-        {
-          ym: '2026-11',
-          city: '西安',
-          all_mom: 99.6,
-          all_yoy: 96.3,
-          mid_mom: 99.5,
-          mid_yoy: 96.1,
-          base_year: 2025,
-          published_date: '2026-12-15',
-          source_url: 'https://www.stats.gov.cn/sj/zxfb/202612/t20261215_1966077.html',
-        },
-        {
-          ym: '2026-11',
-          city: '成都',
-          all_mom: 99.6,
-          all_yoy: 95.3,
-          mid_mom: 99.6,
-          mid_yoy: 95.4,
-          base_year: 2025,
-          published_date: '2026-12-15',
-          source_url: 'https://www.stats.gov.cn/sj/zxfb/202612/t20261215_1966077.html',
-        },
-      ]),
+      body: JSON.stringify(buildMock70CityRows()),
     })
   );
   await page.route('**/rest/v1/real_estate_xian_zjj_monthly*', (route) =>
@@ -108,10 +118,58 @@ test.describe('西安楼市数据看板', () => {
     await expect(page.getByRole('heading', { name: '西安二手住宅网签' })).toBeVisible();
     await expect(page.getByRole('heading', { name: '西安住宅用地出让' })).toBeVisible();
 
-    // 校验全国层排序：国家财政收支结构排第 1，且不再单独展示全国土地出让收入折线卡
+    // 校验全国层排序：国家财政收支结构排第 1，其后依次展示 4 张全国楼市宏观图、西安与 70 城同比、70 城统一走势
     const chartSections = page.locator('section.re-surface');
     await expect(chartSections.nth(0)).toHaveAttribute('aria-label', '国家财政收支结构');
+    await expect(chartSections.nth(1)).toHaveAttribute('aria-label', '全国房地产开发投资累计同比');
+    await expect(chartSections.nth(2)).toHaveAttribute('aria-label', '中国与海外居民杠杆率对比');
+    await expect(chartSections.nth(3)).toHaveAttribute('aria-label', '中美私人部门偿债率（DSR）地产周期对比');
+    await expect(chartSections.nth(4)).toHaveAttribute('aria-label', '历年 8 月居民部门新增贷款');
+    await expect(chartSections.nth(5)).toHaveAttribute('aria-label', '西安与 70 城同比');
+    await expect(chartSections.nth(6)).toHaveAttribute('aria-label', '70 城二手住宅房价走势');
     await expect(page.locator('section[aria-label="全国土地出让收入"]')).toHaveCount(0);
+
+    // 校验 4 张宏观楼市新图：居民杠杆率开关、居民新增贷款月份切换
+    const levCard = page.getByRole('region', { name: '中国与海外居民杠杆率对比' });
+    await expect(levCard.locator('.recharts-line')).toHaveCount(4);
+    await levCard.getByRole('button', { name: '新兴市场' }).click();
+    await expect(levCard.locator('.recharts-line')).toHaveCount(3);
+
+    const hhLoanCard = page.getByRole('region', { name: '历年 8 月居民部门新增贷款' });
+    await expect(hhLoanCard.getByText('-2,008 亿元').first()).toBeVisible();
+    await hhLoanCard.locator('.ant-select').first().click();
+    await page.locator('.ant-select-item-option', { hasText: '11 月' }).click();
+    await expect(page.getByRole('heading', { name: '历年 11 月居民部门新增贷款' })).toBeVisible();
+
+    // 校验 70 城二手住宅房价走势：全量 70 城同图绘制、支持定基/同比、已移除异常 90–144㎡ 切换、支持时间跨度与高亮城市增减、不展示排名明细表
+    const city70Card = page.getByRole('region', { name: '70 城二手住宅房价走势' });
+    await expect(city70Card.locator('table')).toHaveCount(0);
+    await expect(city70Card.locator('.re-rank-grid')).toHaveCount(0);
+    await expect(city70Card.getByRole('button', { name: '90–144㎡' })).toHaveCount(0);
+    await expect(city70Card.getByText('数据截至 2026-11 · 全部面积（共 70 城同图）')).toBeVisible();
+    await expect(city70Card.locator('.recharts-line')).toHaveCount(70);
+    await expect(city70Card.locator('.recharts-cartesian-axis-tick-value', { hasText: '25-10' }).first()).toBeVisible();
+
+    await city70Card.getByRole('button', { name: '1 年' }).click();
+    await expect(city70Card.locator('.recharts-cartesian-axis-tick-value', { hasText: '25-10' })).toHaveCount(0);
+    await expect(city70Card.locator('.recharts-cartesian-axis-tick-value', { hasText: '25-12' }).first()).toBeVisible();
+
+    // 新增高亮城市（成都）后图例立即出现
+    const citySearchInput = city70Card.getByRole('combobox', { name: '高亮对比城市' });
+    await citySearchInput.click({ force: true });
+    await citySearchInput.fill('成都');
+    await page.locator('.ant-select-item-option', { hasText: '成都' }).first().click();
+    await expect(city70Card.locator('.re-legend-pill', { hasText: '成都' })).toBeVisible();
+    await expect(city70Card.locator('.re-legend-pill', { hasText: '其余 63 城' })).toBeVisible();
+
+    // 验证 70 城走势导出 PNG 正常触发
+    const city70DownloadPromise = page.waitForEvent('download');
+    await city70Card.getByRole('button', { name: '下载70 城二手住宅房价走势图片' }).click();
+    const city70Download = await city70DownloadPromise;
+    expect(city70Download.suggestedFilename()).toMatch(/\.png$/);
+
+    await city70Card.getByRole('button', { name: '同比涨跌' }).click();
+    await expect(city70Card.getByRole('button', { name: '同比涨跌' })).toHaveAttribute('aria-pressed', 'true');
 
     // 校验年度国家财政收支桑基图：默认 2025 年、含土地出让收入、可切换年份与视角
     const fiscalSankey = page.getByRole('region', { name: '国家财政收支结构' });

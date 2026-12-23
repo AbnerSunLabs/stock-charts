@@ -92,6 +92,41 @@ export interface MoneySupplySummary {
   trough: MoneySupplyPoint;
 }
 
+/** 全球主要经济体青年失业率月度记录（单位：%）。 */
+export interface YouthUnemploymentPoint {
+  ym: string;
+  /** 中国 16–24 岁（2023-07 至 2023-11 暂停发布为 null；2023-12 起不含在校生） */
+  cn: number | null;
+  /** 美国 16–24 岁 */
+  us: number | null;
+  /** 日本 15–24 岁 */
+  jp: number | null;
+  /** 英国 16–24 岁 */
+  uk: number | null;
+  /** 韩国 15–24 岁 */
+  kr: number | null;
+  /** 欧盟 27 国 25 岁以下 */
+  eu: number | null;
+}
+
+/** 单一经济体青年失业率最新快照。 */
+export interface YouthCountrySnapshot {
+  ym: string | null;
+  value: number | null;
+}
+
+/** 全球主要经济体青年失业率核心摘要。 */
+export interface YouthUnemploymentSummary {
+  cn: YouthCountrySnapshot;
+  us: YouthCountrySnapshot;
+  eu: YouthCountrySnapshot;
+  uk: YouthCountrySnapshot;
+  kr: YouthCountrySnapshot;
+  jp: YouthCountrySnapshot;
+  /** 中国新口径（2023-12 起）历史高点及并列月份 */
+  cnNewCaliberPeak: { value: number | null; yms: string[] };
+}
+
 /** 外部官方数据来源链接。 */
 export interface EconomySourceLink {
   href: string;
@@ -109,10 +144,14 @@ export interface BondYieldSummary {
   cn: LatestRateSnapshot;
   us: LatestRateSnapshot;
   jp: LatestRateSnapshot;
-  /** 最新美中利差（BP，基于各自最新交易日） */
+  /** 最新共同交易日美中利差（BP） */
   usMinusCnBp: number;
-  /** 最新日中利差（BP，基于各自最新交易日） */
+  /** 美中利差共同交易日 */
+  usCnCommonDate: string;
+  /** 最新共同交易日日中利差（BP） */
   jpMinusCnBp: number;
+  /** 日中利差共同交易日 */
+  jpCnCommonDate: string;
   /** 中国 10Y 样本内最低值及日期 */
   cnLow: LatestRateSnapshot;
 }

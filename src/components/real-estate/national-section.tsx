@@ -14,50 +14,67 @@ import {
 } from 'recharts';
 
 import {
-  FOCUS_16_CITIES,
-  build16CityRanking,
-  build16CityTrendSeries,
+  DEFAULT_HIGHLIGHT_CITIES,
+  buildAll70CityTrendSeries,
   buildXianVs70Series,
-  toSafeExternalUrl,
+  type City70ChartMode,
 } from '@/lib/real-estate/analytics';
-import type { Nbs70CityRow, NbsScopeOption, TimeSpanOption } from '@/lib/real-estate/types';
+import type { Nbs70CityRow, TimeSpanOption } from '@/lib/real-estate/types';
 
 import { NationalFiscalSankeyChart } from './national-fiscal-sankey-chart';
+import { NationalMacroCharts } from './national-macro-charts';
 import { RealEstateChartCard } from './real-estate-chart-card';
 import { RealEstateTooltipCard, formatSignedPct, signedTone } from './tooltip-card';
 
-const SPAN_OPTIONS: Array<{ value: TimeSpanOption; label: string }> = [
+const SPAN_OPTIONS: readonly { value: TimeSpanOption; label: string }[] = [
   { value: '1y', label: '1 年' },
   { value: '3y', label: '3 年' },
   { value: '5y', label: '5 年' },
   { value: 'all', label: '全部' },
 ];
 
+const HIGHLIGHT_PALETTE: readonly string[] = [
+  '#2563eb',
+  '#dc2626',
+  '#0f9d7a',
+  '#d97706',
+  '#7c3aed',
+  '#db2777',
+  '#0284c7',
+  '#475569',
+];
+
 export interface NationalSectionProps {
   nbs70: Nbs70CityRow[];
 }
 
-/** 全国层：国家财政收支结构、西安与 70 城同比、16 城房价走势与同比排名。 */
+/** 全国层：国家财政收支结构、全国楼市宏观 4 图、西安与 70 城同比、70 城全量房价走势（无明细表）。 */
 export function NationalSection({ nbs70 }: NationalSectionProps) {
   const [span, setSpan] = useState<TimeSpanOption>('all');
-  const [scope, setScope] = useState<NbsScopeOption>('all');
-  const [peerCity, setPeerCity] = useState<string>('成都');
+  const [citySpan, setCitySpan] = useState<TimeSpanOption>('all');
+  const [chartMode, setChartMode] = useState<City70ChartMode>('index');
+  const [highlightCities, setHighlightCities] = useState<string[]>([
+    ...DEFAULT_HIGHLIGHT_CITIES,
+  ]);
 
   const availableMonths = useMemo(
     () => Array.from(new Set(nbs70.map((r) => r.ym))).sort().reverse(),
     [nbs70]
   );
-  const [selectedYm, setSelectedYm] = useState<string>('');
-  const activeYm = selectedYm || availableMonths[0] || '';
 
   const xianVs70 = useMemo(() => buildXianVs70Series(nbs70, span), [nbs70, span]);
-  const trend16 = useMemo(
-    () => build16CityTrendSeries(nbs70, scope, span),
-    [nbs70, scope, span]
+  const all70 = useMemo(
+    () => buildAll70CityTrendSeries(nbs70, 'all', chartMode, citySpan),
+    [nbs70, chartMode, citySpan]
   );
-  const ranking = useMemo(
-    () => build16CityRanking(nbs70, activeYm, scope),
-    [nbs70, activeYm, scope]
+
+  const activeHighlights = useMemo(
+    () => highlightCities.filter((c) => all70.cities.includes(c)),
+    [highlightCities, all70.cities]
+  );
+  const bgCities = useMemo(
+    () => all70.cities.filter((c) => !activeHighlights.includes(c)),
+    [all70.cities, activeHighlights]
   );
 
   const latestVs70 = xianVs70[xianVs70.length - 1];
@@ -66,6 +83,8 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
   return (
     <>
       <NationalFiscalSankeyChart />
+      <NationalMacroCharts />
+
       <RealEstateChartCard
         anchorId="compareHeading"
         title="西安与 70 城同比"
@@ -97,7 +116,6 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
           </>
         }
       >
-
         {latestVs70 ? (
           <div className="re-kpi-grid">
             <div className="re-kpi-card">
@@ -203,215 +221,198 @@ export function NationalSection({ nbs70 }: NationalSectionProps) {
             </LineChart>
           </ResponsiveContainer>
         </div>
-
       </RealEstateChartCard>
 
       <RealEstateChartCard
         anchorId="cityTitle"
-        title="16 城房价走势"
-        subtitle="北上广深与 12 座新一线城市二手住宅同比涨跌幅对比及当月排名"
-        asOfDate={activeYm || latestAsOf}
+        title="70 城二手住宅房价走势"
+        subtitle={
+          chartMode === 'index'
+            ? '国家统计局 70 城二手住宅（全部面积）历期环比连乘定基指数（所选窗口起点 = 100），一图看清全城分化与高点回撤'
+            : '国家统计局 70 城二手住宅（全部面积）同比涨跌幅同图对比（上年同月 = 0%）'
+        }
+        asOfDate={`${latestAsOf} · 全部面积（共 ${all70.cities.length} 城同图）`}
         controls={
           <>
-            <Select<string>
-              aria-label="对比城市"
-              value={peerCity}
-              style={{ width: 124 }}
-              options={FOCUS_16_CITIES.filter((c) => c !== '西安').map((city) => ({
-                value: city,
-                label: `对比：${city}`,
-              }))}
-              onChange={(val) => setPeerCity(val)}
-            />
-            <Select<string>
-              aria-label="排名月份"
-              value={activeYm}
-              style={{ width: 112 }}
-              options={availableMonths.map((ym) => ({ value: ym, label: ym }))}
-              onChange={(val) => setSelectedYm(val)}
-            />
-            <div className="re-segmented" role="group" aria-label="面积口径">
+            <div className="re-segmented" role="group" aria-label="价格口径">
               <button
                 type="button"
                 className="re-seg-btn"
-                aria-pressed={scope === 'all'}
-                onClick={() => setScope('all')}
+                aria-pressed={chartMode === 'index'}
+                onClick={() => setChartMode('index')}
               >
-                全部面积
+                定基指数
               </button>
               <button
                 type="button"
                 className="re-seg-btn"
-                aria-pressed={scope === 'mid'}
-                onClick={() => setScope('mid')}
+                aria-pressed={chartMode === 'yoy'}
+                onClick={() => setChartMode('yoy')}
               >
-                90–144㎡
+                同比涨跌
               </button>
             </div>
+            <div className="re-segmented" role="group" aria-label="时间范围">
+              {SPAN_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className="re-seg-btn"
+                  aria-pressed={citySpan === opt.value}
+                  onClick={() => setCitySpan(opt.value)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <Select<string[]>
+              mode="multiple"
+              showSearch
+              maxTagCount="responsive"
+              aria-label="高亮对比城市"
+              placeholder="选择高亮城市（最多 8 城）"
+              value={activeHighlights}
+              style={{ minWidth: 220, maxWidth: 340 }}
+              options={all70.cities.map((city) => ({
+                value: city,
+                label: city,
+                disabled:
+                  activeHighlights.length >= HIGHLIGHT_PALETTE.length &&
+                  !activeHighlights.includes(city),
+              }))}
+              onChange={(vals) => {
+                setHighlightCities(vals.slice(0, HIGHLIGHT_PALETTE.length));
+              }}
+            />
           </>
+        }
+        legend={
+          <div className="re-legend-toggle-row">
+            {activeHighlights.map((city, idx) => (
+              <span key={city} className="re-legend-pill">
+                <span
+                  className="re-legend-swatch"
+                  style={{ backgroundColor: HIGHLIGHT_PALETTE[idx % HIGHLIGHT_PALETTE.length] }}
+                  aria-hidden="true"
+                />
+                {city}
+              </span>
+            ))}
+            {bgCities.length > 0 ? (
+              <span className="re-legend-pill">
+                <span
+                  className="re-legend-swatch"
+                  style={{ backgroundColor: 'var(--border-muted)' }}
+                  aria-hidden="true"
+                />
+                其余 {bgCities.length} 城
+              </span>
+            ) : null}
+          </div>
         }
         notes={
           <>
             <p>
-              超一线为北上广深，新一线参照第一财经 2025 年榜单；苏州、东莞、佛山不在国家统计局 70 城样本内，暂不纳入。
+              全部 70 城均绘制在同一张图内：默认高亮西安及北上广深津 6 座代表城市，其余城市以浅灰细线展示整体分布区间，可通过上方搜索框增减高亮城市（最多同时高亮 8 城）。
             </p>
             <p>
-              点击下方任意城市可切换为上方对比线，涨跌幅相同的城市并列排名；90–144㎡ 分类指数自 2021-12 起提供。
+              定基指数模式由国家统计局每月公布的环比指数连乘得到（以所选时间窗口首个有效月为 100），悬浮提示同步给出各高亮城市相对窗口高点的累计回撤；国家统计局口径整体较市场中介指数更平缓。
             </p>
           </>
         }
       >
-
-        <div className="re-legend-row">
-          <span className="re-legend-dot" style={{ ['--dot' as string]: '#3b73f0' }}>
-            西安
-          </span>
-          <span className="re-legend-dot" style={{ ['--dot' as string]: '#d96b27' }}>
-            {peerCity}
-          </span>
-          <span className="re-legend-dot" style={{ ['--dot' as string]: '#cbd5e1' }}>
-            其余 14 城
-          </span>
-          {ranking.xianRank != null ? (
-            <span className="re-meta" style={{ marginLeft: 'auto' }}>
-              {activeYm} 西安排第 {ranking.xianRank} / {ranking.items.length} 位（
-              {formatSignedPct(ranking.xianYoy)}）
-            </span>
-          ) : null}
-        </div>
-
-        <div className="re-chart-wrap">
+        <div className="re-chart-wrap re-chart-wrap--tall">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={trend16} margin={{ left: 0, right: 16, top: 14, bottom: 4 }}>
+            <LineChart data={all70.series} margin={{ left: 0, right: 16, top: 14, bottom: 4 }}>
               <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
               <XAxis
                 dataKey="ym"
                 tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
                 tickFormatter={(v: string) => v.slice(2)}
-                minTickGap={20}
+                minTickGap={22}
               />
               <YAxis
-                width={46}
+                width={50}
                 tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
-                tickFormatter={(v: number) => `${v}%`}
+                tickFormatter={(v: number) => (chartMode === 'index' ? `${v}` : `${v}%`)}
               />
-              <ReferenceLine y={0} stroke="var(--border-muted)" strokeDasharray="3 3" />
+              <ReferenceLine
+                y={chartMode === 'index' ? 100 : 0}
+                stroke="var(--border-muted)"
+                strokeDasharray="3 3"
+              />
               <Tooltip
                 content={({ active, payload }) => {
                   const row = payload?.[0]?.payload as
                     | Record<string, string | number | null>
                     | undefined;
                   if (!active || !row) return null;
-                  const xaVal = typeof row['西安'] === 'number' ? row['西安'] : null;
-                  const peerVal = typeof row[peerCity] === 'number' ? row[peerCity] : null;
+                  const hoveredYm = String(row.ym ?? '');
+                  const rows = activeHighlights.map((city, idx) => {
+                    const raw = row[city];
+                    const num = typeof raw === 'number' ? raw : null;
+                    const dd = all70.drawdowns[city];
+                    let value = formatSignedPct(num);
+                    if (chartMode === 'index') {
+                      if (num == null) {
+                        value = '—';
+                      } else if (
+                        dd &&
+                        all70.series.length > 1 &&
+                        Math.abs(num - dd.peakVal) < 0.005
+                      ) {
+                        value = `${num.toFixed(1)}（窗口高点）`;
+                      } else if (dd && hoveredYm > dd.peakYm && dd.peakVal > 0) {
+                        const pct = ((num - dd.peakVal) / dd.peakVal) * 100;
+                        value = `${num.toFixed(1)}（较峰 ${formatSignedPct(pct)}）`;
+                      } else {
+                        value = num.toFixed(1);
+                      }
+                    }
+                    return {
+                      label: city,
+                      value,
+                      color: HIGHLIGHT_PALETTE[idx % HIGHLIGHT_PALETTE.length],
+                      tone: chartMode === 'yoy' ? signedTone(num) : ('' as const),
+                    };
+                  });
                   return (
                     <RealEstateTooltipCard
-                      title="16 城同比走势"
-                      date={String(row.ym ?? '')}
-                      rows={[
-                        {
-                          label: '西安',
-                          value: formatSignedPct(xaVal),
-                          color: '#3b73f0',
-                          tone: signedTone(xaVal),
-                        },
-                        {
-                          label: peerCity,
-                          value: formatSignedPct(peerVal),
-                          color: '#d96b27',
-                          tone: signedTone(peerVal),
-                        },
-                      ]}
-                      note={scope === 'mid' ? '90–144㎡ 分类同比' : '二手住宅全部面积同比'}
+                      title={chartMode === 'index' ? '70 城二手住宅定基指数' : '70 城二手住宅同比'}
+                      date={hoveredYm}
+                      rows={rows}
+                      note="全部面积总指数 · 其余城市见灰线背景"
                     />
                   );
                 }}
               />
-              {FOCUS_16_CITIES.filter((c) => c !== '西安' && c !== peerCity).map((city) => (
+              {bgCities.map((city) => (
                 <Line
                   key={city}
                   type="linear"
                   dataKey={city}
-                  stroke="#cbd5e1"
-                  strokeWidth={1.1}
+                  stroke="var(--border-muted)"
+                  strokeOpacity={0.62}
+                  strokeWidth={1}
                   dot={false}
+                  connectNulls={false}
                   isAnimationActive={false}
                 />
               ))}
-              <Line
-                type="linear"
-                dataKey={peerCity}
-                stroke="#d96b27"
-                strokeWidth={2}
-                dot={false}
-                isAnimationActive={false}
-              />
-              <Line
-                type="linear"
-                dataKey="西安"
-                stroke="#3b73f0"
-                strokeWidth={2.6}
-                dot={false}
-                isAnimationActive={false}
-              />
+              {activeHighlights.map((city, idx) => (
+                <Line
+                  key={city}
+                  type="linear"
+                  dataKey={city}
+                  stroke={HIGHLIGHT_PALETTE[idx % HIGHLIGHT_PALETTE.length]}
+                  strokeWidth={city === '西安' ? 2.6 : 2}
+                  dot={false}
+                  connectNulls={false}
+                  isAnimationActive={false}
+                />
+              ))}
             </LineChart>
           </ResponsiveContainer>
-        </div>
-
-        <div className="re-table-block">
-          <div className="re-head">
-            <div className="re-table-head">
-              <h3 id="rankHeading" className="re-compact-title re-jump">
-                16 城同比排名
-              </h3>
-              <span className="re-meta">
-                {activeYm} · 涨 {ranking.upCount} / 平 {ranking.flatCount} / 跌{' '}
-                {ranking.downCount}
-              </span>
-            </div>
-            {toSafeExternalUrl(ranking.sourceUrl) ? (
-              <a
-                href={toSafeExternalUrl(ranking.sourceUrl) ?? undefined}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="re-source-link"
-              >
-                查看当月原表
-              </a>
-            ) : null}
-          </div>
-          <p className="re-meta" style={{ margin: '6px 0 0' }}>
-            点击任意城市切换为上方对比线；涨跌幅相同的城市并列。
-          </p>
-          <div className="re-rank-grid">
-            {ranking.items.map((item) => {
-              const isXian = item.city === '西安';
-              const isPeer = item.city === peerCity;
-              return (
-                <button
-                  key={item.city}
-                  type="button"
-                  className={`re-rank-row ${isXian ? 'is-xian' : ''} ${
-                    isPeer ? 'is-active' : ''
-                  }`}
-                  onClick={() => {
-                    if (!isXian) setPeerCity(item.city);
-                  }}
-                >
-                  <span className="re-rank-num">#{item.rank}</span>
-                  <span className="re-rank-city">{item.city}</span>
-                  <span className="re-meta">环比 {formatSignedPct(item.mom)}</span>
-                  <span
-                    className={`re-rank-val ${
-                      item.yoy > 0 ? 're-rise' : item.yoy < 0 ? 're-fall' : ''
-                    }`}
-                  >
-                    {formatSignedPct(item.yoy)}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
         </div>
       </RealEstateChartCard>
     </>

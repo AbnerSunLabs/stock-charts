@@ -15,6 +15,9 @@ import type {
   TsfSectorPoint,
   TsfSummary,
   UsChinaSpreadPoint,
+  YouthCountrySnapshot,
+  YouthUnemploymentPoint,
+  YouthUnemploymentSummary,
 } from './types';
 
 const SPAN_YEARS: Record<Exclude<EconomySpanOption, 'all'>, number> = {
@@ -23,7 +26,17 @@ const SPAN_YEARS: Record<Exclude<EconomySpanOption, 'all'>, number> = {
   '5y': 5,
 };
 
-/** 按指定时间跨度（1 年 / 3 年 / 5 年 / 全部）截取时间序列。 */
+function shiftYmMonths(ym: string, deltaMonths: number): string {
+  const total =
+    Number.parseInt(ym.slice(0, 4), 10) * 12 +
+    (Number.parseInt(ym.slice(5, 7), 10) - 1) +
+    deltaMonths;
+  const y = Math.floor(total / 12);
+  const m = (total % 12) + 1;
+  return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}`;
+}
+
+/** 按指定时间跨度（1 年 / 3 年 / 5 年 / 全部）截取时间序列（月频严格 12/36/60 个自然月，防御无序输入）。 */
 export function filterByDateSpan<T>(
   rows: readonly T[],
   getDate: (row: T) => string,
@@ -32,12 +45,20 @@ export function filterByDateSpan<T>(
   if (span === 'all' || rows.length === 0) {
     return [...rows];
   }
-  const latestDate = getDate(rows[rows.length - 1]);
+  let latestDate = getDate(rows[0]);
+  for (let i = 1; i < rows.length; i += 1) {
+    const cur = getDate(rows[i]);
+    if (cur > latestDate) latestDate = cur;
+  }
   const baseYear = Number.parseInt(latestDate.slice(0, 4), 10);
   if (!Number.isFinite(baseYear)) {
     return [...rows];
   }
-  const cutoff = `${baseYear - SPAN_YEARS[span]}${latestDate.slice(4)}`;
+  const years = SPAN_YEARS[span];
+  const cutoff =
+    latestDate.length === 7
+      ? shiftYmMonths(latestDate, -(years * 12 - 1))
+      : `${baseYear - years}${latestDate.slice(4)}`;
   return rows.filter((row) => getDate(row) >= cutoff);
 }
 
@@ -67,17 +88,45 @@ function findMinCnSnapshot(rows: readonly BondYieldPoint[]): LatestRateSnapshot 
   return best ?? { date: '暂无', value: 0 };
 }
 
+/** 将百分点利差稳健换算为整数基点（先修正二进制浮点尾差再四舍五入，避免半基点偏差）。 */
+function spreadPctToBp(spreadPct: number): number {
+  const normalized = Number(spreadPct.toFixed(6));
+  return Math.round(normalized * 100);
+}
+
+/** 提取两国最新共同交易日利差（BP，与利差卡共用同一计算口径与舍入规则）。 */
+function findLatestCommonSpreadBp(
+  rows: readonly BondYieldPoint[],
+  pickOther: (row: BondYieldPoint) => number | null,
+  pickPrecomputed?: (row: BondYieldPoint) => number | null
+): { bp: number; date: string } {
+  for (let i = rows.length - 1; i >= 0; i -= 1) {
+    const cn = rows[i].cn;
+    const other = pickOther(rows[i]);
+    if (cn != null && other != null && Number.isFinite(cn) && Number.isFinite(other)) {
+      const pre = pickPrecomputed?.(rows[i]);
+      const diff = pre != null && Number.isFinite(pre) ? pre : other - cn;
+      return { bp: spreadPctToBp(diff), date: rows[i].date };
+    }
+  }
+  return { bp: 0, date: '暂无' };
+}
+
 /** 计算中/美/日 10 年期国债收益率 KPI 摘要。 */
 export function buildBondYieldSummary(rows: readonly BondYieldPoint[]): BondYieldSummary {
   const cn = findLatestSnapshot(rows, (r) => r.cn);
   const us = findLatestSnapshot(rows, (r) => r.us);
   const jp = findLatestSnapshot(rows, (r) => r.jp);
+  const usCommon = findLatestCommonSpreadBp(rows, (r) => r.us, (r) => r.spread);
+  const jpCommon = findLatestCommonSpreadBp(rows, (r) => r.jp);
   return {
     cn,
     us,
     jp,
-    usMinusCnBp: Math.round((us.value - cn.value) * 100),
-    jpMinusCnBp: Math.round((jp.value - cn.value) * 100),
+    usMinusCnBp: usCommon.bp,
+    usCnCommonDate: usCommon.date,
+    jpMinusCnBp: jpCommon.bp,
+    jpCnCommonDate: jpCommon.date,
     cnLow: findMinCnSnapshot(rows),
   };
 }
@@ -218,7 +267,52 @@ export function formatSignedNumber(
 /** 将百分点利差格式化为带符号基点（BP）。 */
 export function formatBp(spreadPct: number | null | undefined): string {
   if (spreadPct == null || !Number.isFinite(spreadPct)) return '—';
-  const bp = Math.round(spreadPct * 100);
+  const bp = spreadPctToBp(spreadPct);
   const sign = bp > 0 ? '+' : '';
   return `${sign}${bp} BP`;
+}
+
+function findLatestYouth(
+  rows: readonly YouthUnemploymentPoint[],
+  pick: (r: YouthUnemploymentPoint) => number | null
+): YouthCountrySnapshot {
+  for (let i = rows.length - 1; i >= 0; i -= 1) {
+    const val = pick(rows[i]);
+    if (val != null && Number.isFinite(val)) {
+      return { ym: rows[i].ym, value: val };
+    }
+  }
+  return { ym: null, value: null };
+}
+
+function findCnNewCaliberPeak(
+  rows: readonly YouthUnemploymentPoint[]
+): { value: number | null; yms: string[] } {
+  let maxVal: number | null = null;
+  let yms: string[] = [];
+  for (const r of rows) {
+    if (r.ym < '2023-12' || r.cn == null || !Number.isFinite(r.cn)) continue;
+    if (maxVal == null || r.cn > maxVal + 1e-9) {
+      maxVal = r.cn;
+      yms = [r.ym];
+    } else if (Math.abs(r.cn - maxVal) <= 1e-9) {
+      yms.push(r.ym);
+    }
+  }
+  return { value: maxVal, yms };
+}
+
+/** 计算全球主要经济体青年失业率各国最新快照与新口径高点。 */
+export function buildYouthUnemploymentSummary(
+  rows: readonly YouthUnemploymentPoint[]
+): YouthUnemploymentSummary {
+  return {
+    cn: findLatestYouth(rows, (r) => r.cn),
+    us: findLatestYouth(rows, (r) => r.us),
+    eu: findLatestYouth(rows, (r) => r.eu),
+    uk: findLatestYouth(rows, (r) => r.uk),
+    kr: findLatestYouth(rows, (r) => r.kr),
+    jp: findLatestYouth(rows, (r) => r.jp),
+    cnNewCaliberPeak: findCnNewCaliberPeak(rows),
+  };
 }

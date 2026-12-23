@@ -331,7 +331,7 @@ function buildCategoryTargets(record: AnnualFiscalRecord, summary: FiscalYearSum
           color: COLOR_LAND,
           budgetLabel: '政府性基金预算',
           yoy: f.localYoy,
-          note: `当年快报未单列土地出让支出绝对数（同比 +${f.landSpendYoy.toFixed(1)}%）`,
+          note: `当年快报未单列土地出让支出绝对数（同比 ${f.landSpendYoy > 0 ? '+' : ''}${f.landSpendYoy.toFixed(1)}%）`,
         }]),
     {
       name: '中央政府性基金本级',
@@ -455,9 +455,11 @@ export function buildFiscalSankeyData(
       ? buildTierBranches(summary)
       : { sources: buildCategorySources(record, summary), targets: buildCategoryTargets(record, summary) };
 
-  const poolNote = record.expenditure.soe
-    ? `一般公共预算 ${record.expenditure.general.total} 亿 · 政府性基金 ${record.expenditure.fund.total} 亿 · 国资经营 ${record.expenditure.soe.total} 亿`
-    : `一般公共预算 ${record.expenditure.general.total} 亿 · 政府性基金 ${record.expenditure.fund.total} 亿`;
+  const dominant =
+    summary.totalRevenue > summary.totalExpenditure ? record.revenue : record.expenditure;
+  const poolNote = dominant.soe
+    ? `一般公共预算 ${dominant.general.total} 亿 · 政府性基金 ${dominant.fund.total} 亿 · 国资经营 ${dominant.soe.total} 亿`
+    : `一般公共预算 ${dominant.general.total} 亿 · 政府性基金 ${dominant.fund.total} 亿`;
 
   const nodes: FiscalSankeyNode[] = [
     {

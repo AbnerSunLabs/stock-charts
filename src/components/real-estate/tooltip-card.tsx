@@ -22,7 +22,7 @@ export function RealEstateTooltipCard({
   note,
 }: RealEstateTooltipCardProps) {
   return (
-    <div className="re-tooltip">
+    <div className="re-tooltip" role="status" aria-live="polite" aria-atomic="true">
       <div className="re-tooltip-head">
         <span>{title}</span>
         {date ? <span className="re-meta">{date}</span> : null}
