@@ -39,8 +39,19 @@ jest.mock('@/components/index-levels/index-level-chart', () => ({
     { id: '10', label: '近 10 年' },
     { id: '5', label: '近 5 年' },
   ],
-  // SpanTabs 与图表同模块导出（页面统一渲染时间范围分段），mock 需一并提供
-  SpanTabs: () => null,
+  // SpanTabs 与图表同模块导出（页面统一渲染时间范围分段），mock 暴露点击按钮以验证切换 span 不改变基金最新日期
+  SpanTabs: ({ span, onChange }: { span: string; onChange: (next: string) => void }) =>
+    require('react').createElement(
+      'div',
+      { 'data-span-tabs': span },
+      ['5', '10', 'all'].map(id =>
+        require('react').createElement(
+          'button',
+          { key: id, type: 'button', 'data-span-btn': id, onClick: () => onChange(id) },
+          id
+        )
+      )
+    ),
   IndexLevelChart: ({ code, phase, points, onRetry, peMissing }: {
     code: string;
     phase: string;
@@ -221,7 +232,7 @@ describe('指数折线加载时序', () => {
     expect(nodes[0]?.textContent?.trim()).toBe('—');
   });
 
-  it('主指数截止日早于基金最新数据时，日期与当前窗口绘制的末尾一致', async () => {
+  it('主指数截止日早于基金最新数据且切换时间范围时，场内与场外日期均保持各自完整序列末项', async () => {
     mockQuery = 'index=000510.SH';
     const indexSeries = [
       { tradeDate: '2026-12-21', close: 4600 },
@@ -235,16 +246,37 @@ describe('指数折线加载时序', () => {
       { tradeDate: '2026-12-22', close: 1.07 },
       { tradeDate: '2026-12-23', close: 1.08 },
     ]);
+    mockLoadChartFundNav.mockResolvedValue([
+      { tradeDate: '2026-12-22', close: 1.01 },
+      { tradeDate: '2026-12-24', close: 1.03 },
+    ]);
 
     await act(async () => {
       root.render(createElement(IndexLevelTracker));
       await Promise.resolve();
     });
 
-    const etfDate = container.querySelector<HTMLElement>(
-      '.linked-fund-panel .fund-latest-date'
-    );
-    expect(etfDate?.textContent?.trim()).toBe('数据截至 2026/12/22');
-    expect(etfDate?.querySelector('time')?.getAttribute('datetime')).toBe('2026-12-22');
+    const readDates = () =>
+      Array.from(
+        container.querySelectorAll<HTMLElement>('.linked-fund-panel .fund-latest-date')
+      ).map(node => ({
+        text: node.textContent?.trim(),
+        datetime: node.querySelector('time')?.getAttribute('datetime'),
+      }));
+
+    const expected = [
+      { text: '数据截至 2026/12/23', datetime: '2026-12-23' },
+      { text: '数据截至 2026/12/24', datetime: '2026-12-24' },
+    ];
+    expect(readDates()).toEqual(expected);
+
+    for (const spanId of ['10', 'all', '5']) {
+      await act(async () => {
+        container
+          .querySelector<HTMLButtonElement>(`[data-span-btn="${spanId}"]`)
+          ?.click();
+      });
+      expect(readDates()).toEqual(expected);
+    }
   });
 });

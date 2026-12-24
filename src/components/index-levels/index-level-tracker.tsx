@@ -685,11 +685,14 @@ function LinkedFundCharts({
   span: CloseSpan;
   etfMarks: EtfTradeMark[];
 }) {
+  // 取各基金完整序列末项，反映该基金真实更新进度，不随时间范围或主指数截止日跳变。
   const etfLatestDate =
-    phase === "ready" ? etfPoints[etfPoints.length - 1]?.tradeDate : undefined;
+    phase === "ready"
+      ? fullEtfPoints[fullEtfPoints.length - 1]?.tradeDate
+      : undefined;
   const fundLatestDate =
     fundPhase === "ready"
-      ? fundPoints[fundPoints.length - 1]?.tradeDate
+      ? fullFundPoints[fullFundPoints.length - 1]?.tradeDate
       : undefined;
   const etf = watch.chartEtf ? (
     <article className="fund-panel linked-fund-panel" key={watch.chartEtf.code}>
