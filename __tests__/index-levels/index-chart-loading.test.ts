@@ -2,7 +2,9 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import { IndexLevelTracker } from '@/components/index-levels/index-level-tracker';
+import { loadChartFundNav } from '@/lib/index-levels/fund-nav-loader';
 import { attachIndexPe } from '@/lib/index-levels/pe-series';
+import { fetchEtfCloseSeries } from '@/lib/supabase/etf-daily-repository';
 import { fetchIndexCloseSeries } from '@/lib/supabase/index-daily-repository';
 
 let mockQuery = 'index=000905.SH';
@@ -56,6 +58,8 @@ jest.mock('@/components/index-levels/index-level-chart', () => ({
 }));
 
 const mockFetchIndexCloseSeries = jest.mocked(fetchIndexCloseSeries);
+const mockFetchEtfCloseSeries = jest.mocked(fetchEtfCloseSeries);
+const mockLoadChartFundNav = jest.mocked(loadChartFundNav);
 const mockAttachIndexPe = jest.mocked(attachIndexPe);
 const closes = [
   { tradeDate: '2026-01-05', close: 1000 },
@@ -76,6 +80,8 @@ describe('指数折线加载时序', () => {
     document.body.appendChild(container);
     root = createRoot(container);
     mockFetchIndexCloseSeries.mockResolvedValue(closes);
+    mockFetchEtfCloseSeries.mockResolvedValue([]);
+    mockLoadChartFundNav.mockResolvedValue([]);
   });
 
   afterEach(() => {
@@ -143,11 +149,24 @@ describe('指数折线加载时序', () => {
     expect(chart()?.dataset.hasRetry).toBe('true');
   });
 
-  it('关联场内 ETF 与场外基金在标题下方渲染各自的成立日期', async () => {
+  it('关联场内 ETF 与场外基金在标题下方渲染各自当前数据的最新日期，不显示成立日期', async () => {
     mockQuery = 'index=000510.SH';
+    const indexSeries = [
+      { tradeDate: '2026-12-23', close: 4600 },
+      { tradeDate: '2026-12-24', close: 4650 },
+    ];
+    mockFetchIndexCloseSeries.mockResolvedValue(indexSeries);
     mockAttachIndexPe.mockResolvedValue(
-      closes.map((point, index) => ({ ...point, peTtm: 14 + index }))
+      indexSeries.map((point, index) => ({ ...point, peTtm: 14 + index }))
     );
+    mockFetchEtfCloseSeries.mockResolvedValue([
+      { tradeDate: '2026-12-22', close: 1.07 },
+      { tradeDate: '2026-12-23', close: 1.08 },
+    ]);
+    mockLoadChartFundNav.mockResolvedValue([
+      { tradeDate: '2026-12-21', close: 1.01 },
+      { tradeDate: '2026-12-22', close: 1.02 },
+    ]);
 
     await act(async () => {
       root.render(createElement(IndexLevelTracker));
@@ -155,15 +174,77 @@ describe('指数折线加载时序', () => {
     });
 
     const items = Array.from(
-      container.querySelectorAll<HTMLElement>('.linked-fund-panel .fund-established')
+      container.querySelectorAll<HTMLElement>('.linked-fund-panel .fund-latest-date')
     ).map(node => ({
       text: node.textContent?.trim(),
       datetime: node.querySelector('time')?.getAttribute('datetime'),
     }));
 
     expect(items).toEqual([
-      { text: '成立于 2024/09/25', datetime: '2024-09-25' },
-      { text: '成立于 2024/11/05', datetime: '2024-11-05' },
+      { text: '数据截至 2026/12/23', datetime: '2026-12-23' },
+      { text: '数据截至 2026/12/22', datetime: '2026-12-22' },
     ]);
+    expect(container.textContent).not.toContain('成立于');
+  });
+
+  it('关联基金加载中显示骨架占位，失败或空数据时显示「—」', async () => {
+    mockQuery = 'index=000510.SH';
+    mockAttachIndexPe.mockResolvedValue(
+      closes.map((point, index) => ({ ...point, peTtm: 14 + index }))
+    );
+    let resolveEtf!: (points: Array<{ tradeDate: string; close: number }>) => void;
+    mockFetchEtfCloseSeries.mockReturnValue(
+      new Promise(resolve => {
+        resolveEtf = resolve;
+      })
+    );
+    mockLoadChartFundNav.mockRejectedValue(new Error('fund down'));
+
+    await act(async () => {
+      root.render(createElement(IndexLevelTracker));
+      await Promise.resolve();
+    });
+
+    const nodes = container.querySelectorAll<HTMLElement>(
+      '.linked-fund-panel .fund-latest-date'
+    );
+    expect(nodes).toHaveLength(2);
+    expect(nodes[0]?.querySelector('.readout-sk--fund-date')).not.toBeNull();
+    expect(nodes[1]?.textContent?.trim()).toBe('—');
+
+    await act(async () => {
+      resolveEtf([]);
+      await Promise.resolve();
+    });
+
+    expect(nodes[0]?.querySelector('.readout-sk--fund-date')).toBeNull();
+    expect(nodes[0]?.textContent?.trim()).toBe('—');
+  });
+
+  it('主指数截止日早于基金最新数据时，日期与当前窗口绘制的末尾一致', async () => {
+    mockQuery = 'index=000510.SH';
+    const indexSeries = [
+      { tradeDate: '2026-12-21', close: 4600 },
+      { tradeDate: '2026-12-22', close: 4620 },
+    ];
+    mockFetchIndexCloseSeries.mockResolvedValue(indexSeries);
+    mockAttachIndexPe.mockResolvedValue(
+      indexSeries.map((point, index) => ({ ...point, peTtm: 14 + index }))
+    );
+    mockFetchEtfCloseSeries.mockResolvedValue([
+      { tradeDate: '2026-12-22', close: 1.07 },
+      { tradeDate: '2026-12-23', close: 1.08 },
+    ]);
+
+    await act(async () => {
+      root.render(createElement(IndexLevelTracker));
+      await Promise.resolve();
+    });
+
+    const etfDate = container.querySelector<HTMLElement>(
+      '.linked-fund-panel .fund-latest-date'
+    );
+    expect(etfDate?.textContent?.trim()).toBe('数据截至 2026/12/22');
+    expect(etfDate?.querySelector('time')?.getAttribute('datetime')).toBe('2026-12-22');
   });
 });

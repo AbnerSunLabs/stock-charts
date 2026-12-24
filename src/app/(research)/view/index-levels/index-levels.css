@@ -664,6 +664,11 @@
   height: 16px;
   margin-top: 6px;
 }
+.index-levels .readout-sk--fund-date {
+  width: 124px;
+  height: 14px;
+  vertical-align: -2px;
+}
 .index-levels .readout-sk--px {
   width: 176px;
   height: 44px;
@@ -1015,15 +1020,16 @@
 .index-levels .fund-head .fund-title {
   margin-bottom: 0;
 }
-.index-levels .fund-established {
+.index-levels .fund-latest-date {
   margin: 2px 0 0;
+  min-height: 18px;
   color: var(--muted);
   font-size: 12px;
   font-weight: 400;
   line-height: 18px;
   white-space: nowrap;
 }
-.index-levels .fund-established time {
+.index-levels .fund-latest-date time {
   font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
 }

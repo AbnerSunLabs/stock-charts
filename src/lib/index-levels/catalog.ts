@@ -21,8 +21,6 @@ export interface IndexQuote {
 export interface IndexChartEtf {
   code: string;
   name: string;
-  /** 基金合同成立日期（YYYY-MM-DD）。 */
-  establishedAt: string;
   /** 代码旁的外链，例如且慢发车页。 */
   href?: string;
   /** 致敬买点价格。纵轴按这个价格留出位置。 */
@@ -126,14 +124,12 @@ export const INDEX_WATCHES: IndexWatch[] = [
     chartEtf: {
       code: '512170',
       name: '华宝中证医疗ETF',
-      establishedAt: '2019-05-20',
       saluteBuy: 0.402,
       saluteDate: '2023-08-21',
     },
     chartFund: {
       code: '162412',
       name: '华宝医疗ETF联接A',
-      establishedAt: '2015-05-21',
       href: 'https://qieman.com/longwin/funds/162412?prodCode=LONG_WIN',
     },
     levels: [
@@ -163,7 +159,6 @@ export const INDEX_WATCHES: IndexWatch[] = [
     chartEtf: {
       code: '159938',
       name: '医药卫生ETF',
-      establishedAt: '2014-12-01',
       saluteBuy: 0.69,
       saluteDate: '2022-09-23',
     },
@@ -280,12 +275,10 @@ export const INDEX_WATCHES: IndexWatch[] = [
     chartEtf: {
       code: '512980',
       name: '传媒ETF',
-      establishedAt: '2017-12-27',
     },
     chartFund: {
       code: '004752',
       name: '广发中证传媒ETF联接A',
-      establishedAt: '2018-01-02',
       href: 'https://qieman.com/longwin/funds/004752?prodCode=LONG_WIN',
     },
     gauge: { mid: 1400 },
@@ -371,7 +364,6 @@ export const INDEX_WATCHES: IndexWatch[] = [
     chartEtf: {
       code: '159939',
       name: '广发中证全指信息技术ETF',
-      establishedAt: '2015-01-08',
       saluteBuy: 0.932,
       saluteDate: '2022-10-10',
       saluteSells: [
@@ -400,12 +392,10 @@ export const INDEX_WATCHES: IndexWatch[] = [
     chartEtf: {
       code: '512880',
       name: '证券ETF',
-      establishedAt: '2016-07-26',
     },
     chartFund: {
       code: '502010',
       name: '易方达中证全指证券公司指数(LOF)A',
-      establishedAt: '2015-07-08',
       href: 'https://qieman.com/longwin/funds/502010?prodCode=LONG_WIN',
     },
     levels: [
@@ -451,7 +441,6 @@ export const INDEX_WATCHES: IndexWatch[] = [
     chartEtf: {
       code: '159920',
       name: '华夏恒生ETF',
-      establishedAt: '2012-08-09',
       saluteBuy: 0.979,
       saluteDate: '2022-03-15',
       saluteSells: [
@@ -658,12 +647,10 @@ export const INDEX_WATCHES: IndexWatch[] = [
     chartEtf: {
       code: '563360',
       name: '华泰柏瑞中证A500ETF',
-      establishedAt: '2024-09-25',
     },
     chartFund: {
       code: '022424',
       name: '广发中证A500ETF联接A',
-      establishedAt: '2024-11-05',
       href: 'https://qieman.com/longwin/funds/022424?prodCode=LONG_WIN',
     },
     levels: [],

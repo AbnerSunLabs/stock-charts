@@ -613,8 +613,16 @@ const FUND_TRADE_MARKS: Record<string, EtfTradeMark[]> = {
   "162412": MEDICAL_LINK_TRADES,
 };
 
-/** 关联基金标题区：名称（场外链到且慢）、代码，以及下一行的基金成立日期。 */
-function LinkedFundHead({ fund }: { fund: IndexChartEtf }) {
+/** 关联基金标题区：名称（场外链到且慢）、代码，以及下一行的当前数据最新日期。 */
+function LinkedFundHead({
+  fund,
+  latestDate,
+  loading,
+}: {
+  fund: IndexChartEtf;
+  latestDate?: string;
+  loading: boolean;
+}) {
   return (
     <div className="fund-head">
       <h3 className="fund-title">
@@ -627,11 +635,22 @@ function LinkedFundHead({ fund }: { fund: IndexChartEtf }) {
         )}{" "}
         <span className="code">{fund.code}</span>
       </h3>
-      <p className="fund-established">
-        成立于{" "}
-        <time dateTime={fund.establishedAt}>
-          {fund.establishedAt.replaceAll("-", "/")}
-        </time>
+      <p className="fund-latest-date">
+        {loading ? (
+          <span
+            className="readout-sk readout-sk--fund-date motion-skeleton"
+            aria-hidden="true"
+          />
+        ) : latestDate ? (
+          <>
+            数据截至{" "}
+            <time dateTime={latestDate}>
+              {latestDate.replaceAll("-", "/")}
+            </time>
+          </>
+        ) : (
+          "—"
+        )}
       </p>
     </div>
   );
@@ -666,9 +685,19 @@ function LinkedFundCharts({
   span: CloseSpan;
   etfMarks: EtfTradeMark[];
 }) {
+  const etfLatestDate =
+    phase === "ready" ? etfPoints[etfPoints.length - 1]?.tradeDate : undefined;
+  const fundLatestDate =
+    fundPhase === "ready"
+      ? fundPoints[fundPoints.length - 1]?.tradeDate
+      : undefined;
   const etf = watch.chartEtf ? (
     <article className="fund-panel linked-fund-panel" key={watch.chartEtf.code}>
-      <LinkedFundHead fund={watch.chartEtf} />
+      <LinkedFundHead
+        fund={watch.chartEtf}
+        latestDate={etfLatestDate}
+        loading={phase === "loading"}
+      />
       <IndexLevelChart
         bare
         presliced
@@ -690,7 +719,11 @@ function LinkedFundCharts({
   ) : null;
   const fund = watch.chartFund ? (
     <article className="fund-panel linked-fund-panel" key={watch.chartFund.code}>
-      <LinkedFundHead fund={watch.chartFund} />
+      <LinkedFundHead
+        fund={watch.chartFund}
+        latestDate={fundLatestDate}
+        loading={fundPhase === "loading"}
+      />
       <IndexLevelChart
         bare
         presliced

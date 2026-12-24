@@ -1,8 +1,50 @@
 import { expect, test } from '@playwright/test';
 
+/** 拦截指数与关联基金数据接口，确保最新日期展示不依赖外部或占位环境。 */
+async function mockLinkedFundSeries(
+  page: import('@playwright/test').Page,
+  dates: { index: string; etf: string; fund: string }
+): Promise<void> {
+  await page.route('**/rest/v1/index_daily_metrics*', route =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        { trade_date: '2026-12-01', close: 1300, pe_ttm: 25, updated_at: '2026-12-01T08:00:00Z' },
+        { trade_date: dates.index, close: 1350, pe_ttm: 26, updated_at: `${dates.index}T08:00:00Z` },
+      ]),
+    })
+  );
+  await page.route('**/rest/v1/etf_daily*', route =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        { trade_date: '2026-12-01', close: 0.9, updated_at: '2026-12-01T08:00:00Z' },
+        { trade_date: dates.etf, close: 0.95, updated_at: `${dates.etf}T08:00:00Z` },
+      ]),
+    })
+  );
+  await page.route('**/rest/v1/fund_nav_daily*', route =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        { nav_date: '2026-12-01', unit_nav: 0.85 },
+        { nav_date: dates.fund, unit_nav: 0.88 },
+      ]),
+    })
+  );
+}
+
 /** 关联标的折线布局：ETF 与场外基金齐全时一行两列，窄屏折回单列。 */
 test.describe('指数点位跟踪 · 关联标的布局', () => {
   test('中证传媒：两张折线一行两列并在窄屏折回单列', async ({ page }) => {
+    await mockLinkedFundSeries(page, {
+      index: '2026-12-23',
+      etf: '2026-12-23',
+      fund: '2026-12-22',
+    });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/view/index-levels?index=399971.SZ');
 
@@ -12,8 +54,9 @@ test.describe('指数点位跟踪 · 关联标的布局', () => {
     // 名称互为子串，改用代码断言各自在列
     await expect(row.getByText('512980')).toBeVisible();
     await expect(row.getByText('004752')).toBeVisible();
-    await expect(row.getByText('成立于 2017/12/27')).toBeVisible();
-    await expect(row.getByText('成立于 2018/01/02')).toBeVisible();
+    await expect(row.getByText('数据截至 2026/12/23')).toBeVisible();
+    await expect(row.getByText('数据截至 2026/12/22')).toBeVisible();
+    await expect(row.getByText(/成立于/)).toHaveCount(0);
     const fund = row.getByRole('link', { name: '广发中证传媒ETF联接A' });
     await expect(fund).toBeVisible();
     await expect(fund).toHaveAttribute('href', 'https://qieman.com/longwin/funds/004752?prodCode=LONG_WIN');
@@ -45,6 +88,11 @@ test.describe('指数点位跟踪 · 关联标的布局', () => {
   });
 
   test('证券公司：证券ETF与场外基金一行两列', async ({ page }) => {
+    await mockLinkedFundSeries(page, {
+      index: '2026-12-23',
+      etf: '2026-12-23',
+      fund: '2026-12-21',
+    });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/view/index-levels?index=399975.SZ');
 
@@ -53,8 +101,9 @@ test.describe('指数点位跟踪 · 关联标的布局', () => {
     await expect(row.locator(':scope > article')).toHaveCount(2);
     await expect(row.getByText('512880')).toBeVisible();
     await expect(row.getByText('502010')).toBeVisible();
-    await expect(row.getByText('成立于 2016/07/26')).toBeVisible();
-    await expect(row.getByText('成立于 2015/07/08')).toBeVisible();
+    await expect(row.getByText('数据截至 2026/12/23')).toBeVisible();
+    await expect(row.getByText('数据截至 2026/12/21')).toBeVisible();
+    await expect(row.getByText(/成立于/)).toHaveCount(0);
     const fund = row.getByRole('link', { name: '易方达中证全指证券公司指数(LOF)A' });
     await expect(fund).toBeVisible();
     await expect(fund).toHaveAttribute('href', 'https://qieman.com/longwin/funds/502010?prodCode=LONG_WIN');

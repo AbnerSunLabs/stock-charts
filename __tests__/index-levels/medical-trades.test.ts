@@ -9,28 +9,14 @@ describe('中证医疗关联基金', () => {
     expect(watch?.chartEtf).toEqual({
       code: '512170',
       name: '华宝中证医疗ETF',
-      establishedAt: '2019-05-20',
       saluteBuy: 0.402,
       saluteDate: '2023-08-21',
     });
     expect(watch?.chartFund).toEqual({
       code: '162412',
       name: '华宝医疗ETF联接A',
-      establishedAt: '2015-05-21',
       href: 'https://qieman.com/longwin/funds/162412?prodCode=LONG_WIN',
     });
-  });
-
-  it('所有关联场内 ETF 与场外基金均配置合法的 YYYY-MM-DD 成立日期', () => {
-    const funds = INDEX_WATCHES.flatMap(item => [
-      ...(item.chartEtf ? [{ kind: 'etf', ...item.chartEtf }] : []),
-      ...(item.chartFund ? [{ kind: 'fund', ...item.chartFund }] : []),
-    ]);
-    expect(funds.length).toBeGreaterThanOrEqual(11);
-    for (const fund of funds) {
-      expect(fund.establishedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-      expect(Number.isNaN(Date.parse(`${fund.establishedAt}T00:00:00Z`))).toBe(false);
-    }
   });
 
   it('512170 已登录只用标的对得上的流水，未登录不画快照', () => {
