@@ -139,3 +139,7 @@ alwaysApply: true
 ## 代码改动流程
 
 所有代码改动以 CLAUDE.md「合并到 main 并推送」章节为准：小改动直接在 `main` 上改，大改动在新建的 worktree 里做；自测和代码审查处置完、用户验收确认后合并进 `main` 并推送，不建 PR；推送后等 Vercel 部署完成，核实线上结果。
+
+## 投研图表设计规范（指针）
+
+数据看板与投研图表视觉规范以唯一真身 `/Users/abnersun/Downloads/code/iSkills-manage/rules/editorial-chart-design-language.md` 为准，代码公共 Token 见 `src/lib/charts/sharp-chart-theme.ts`。

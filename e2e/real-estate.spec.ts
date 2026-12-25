@@ -248,7 +248,7 @@ test.describe('西安楼市数据看板', () => {
 
     // 仅小区成交价展示蒙层并可弹出登录框；未登录时不渲染季度均价与结构拆解卡片及对应快捷入口
     await expect(
-      page.locator('section[aria-label="季度均价与结构拆解"]')
+      page.locator('section[aria-label="小区季度均价与结构拆解"]')
     ).toHaveCount(0);
     await expect(page.locator('a[href="#quarterlyHeading"]')).toHaveCount(0);
     const overlay = page.getByTestId('community-login-overlay');
@@ -327,27 +327,29 @@ test.describe('西安楼市数据看板', () => {
 
     await page.goto('/view/real-estate');
 
-    const quarterlyCard = page.locator('section[aria-label="季度均价与结构拆解"]');
+    const quarterlyCard = page.locator('section[aria-label="小区季度均价与结构拆解"]');
     await expect(quarterlyCard).toBeVisible();
     await expect(page.locator('a[href="#quarterlyHeading"]')).toBeVisible();
-    const desktopTable = quarterlyCard.locator('.re-q-desktop-only');
-    await expect(desktopTable.getByText('2026-Q2')).toBeVisible();
-    await expect(desktopTable.getByText('18,132')).toBeVisible();
 
-    // 先打开上方财政下钻，再打开下方季度下钻，验证按一次 Esc 仅关闭当前季度下钻而不误关财政下钻
+    // 校验小区下拉框仅展示纯小区名，不带「（X 条）」计数后缀
+    await expect(quarterlyCard.locator('.ant-select-selection-item')).toHaveText('中海天谷时代');
+    const q2ColBtn = quarterlyCard.getByRole('button', { name: '查看 2026-Q2 环比拆解' });
+    await expect(q2ColBtn).toBeVisible();
+
+    // 先打开上方财政下钻，再点击 2026-Q2 柱点展开下方季度下钻，验证按一次 Esc 仅关闭当前季度下钻而不误关财政下钻
     const fiscalSankey = page.getByRole('region', { name: '国家财政收支结构' });
     await fiscalSankey
       .locator('.re-sankey-node', { hasText: '土地与房产相关税' })
       .click({ force: true });
     await expect(fiscalSankey.locator('.re-drill-panel')).toBeVisible();
 
-    // 点击 2026-Q2 环比原地进入下钻，验证价格效应、结构效应、百分点单位与直白缺成交标签
-    const q2QoqBtn = desktopTable.getByRole('button', { name: '查看 2026-Q2 环比拆解' });
-    await q2QoqBtn.click();
+    // 点击 2026-Q2 季度柱点无缝展开下方三线表拆解，验证价格效应、结构效应、百分点单位与直白缺成交标签
+    await q2ColBtn.click();
 
     const drillPanel = quarterlyCard.locator('.re-drill-panel');
     await expect(drillPanel).toBeVisible();
-    await expect(drillPanel.getByText('中海天谷时代 · 2026-Q2 环比拆解')).toBeVisible();
+    await expect(drillPanel.getByText('2026-Q2 分户型环比拆解')).toBeVisible();
+    await expect(drillPanel.getByText('18,132 元/㎡')).toBeVisible();
     await expect(drillPanel.getByText('+105').first()).toBeVisible();
     await expect(drillPanel.getByText('−445').first()).toBeVisible();
     await expect(drillPanel.getByText(/百分点/).first()).toBeVisible();
@@ -355,32 +357,42 @@ test.describe('西安楼市数据看板', () => {
     await expect(drillPanel.getByText('上期无成交').first()).toBeVisible();
     await expect(drillPanel.getByText('两期无成交').first()).toBeVisible();
 
-    // 切换同比：2025-Q2 仅 118㎡，2026-Q2 仅 128/132㎡，应提示无共同成交户型
-    await drillPanel.getByRole('button', { name: '同比', exact: true }).click();
+    // 切换顶部「同比」：2025-Q2 仅 118㎡，2026-Q2 仅 128/132㎡，无缝刷新为同比拆解并提示无共同成交户型
+    await quarterlyCard.getByRole('button', { name: '同比', exact: true }).click();
+    await expect(drillPanel.getByText('2026-Q2 分户型同比拆解')).toBeVisible();
     await expect(drillPanel.getByText(/这两期没有共同成交的户型/)).toBeVisible();
 
     // 窄桌面 721px 下钻表格横向可滚动，右侧结构效应列不被裁切
     await page.setViewportSize({ width: 721, height: 900 });
     const narrowScrollCheck = await page.evaluate(() => {
       const wrap = document.querySelector(
-        'section[aria-label="季度均价与结构拆解"] .re-q-table-wrap'
+        'section[aria-label="小区季度均价与结构拆解"] .re-q-table-wrap'
       ) as HTMLElement | null;
       if (!wrap) return null;
       const style = window.getComputedStyle(wrap);
       const maxScroll = Math.max(0, wrap.scrollWidth - wrap.clientWidth);
       wrap.scrollLeft = maxScroll;
+      const lastTh = wrap.querySelector('thead th:last-child');
+      const wrapRect = wrap.getBoundingClientRect();
+      const thRect = lastTh?.getBoundingClientRect();
       return {
         overflowX: style.overflowX,
         reachedEnd: wrap.scrollLeft >= maxScroll - 1,
+        rightColVisible: thRect ? thRect.right <= wrapRect.right + 1 : false,
       };
     });
-    expect(narrowScrollCheck).toEqual({ overflowX: 'auto', reachedEnd: true });
+    expect(narrowScrollCheck).toEqual({
+      overflowX: 'auto',
+      reachedEnd: true,
+      rightColVisible: true,
+    });
     await page.setViewportSize({ width: 1280, height: 800 });
 
-    // 按一次 Esc 仅返回季度总览并恢复焦点，后续长按重复事件不会误关上方财政下钻
+    // 按一次 Esc 仅收起季度下钻并恢复焦点到对应季度柱点，后续长按重复事件不会误关上方财政下钻
+    const q2YoyBtn = quarterlyCard.getByRole('button', { name: '查看 2026-Q2 同比拆解' });
     await page.keyboard.press('Escape');
     await expect(drillPanel).toHaveCount(0);
-    await expect(q2QoqBtn).toBeFocused();
+    await expect(q2YoyBtn).toBeFocused();
     await page.evaluate(() => {
       window.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Escape', repeat: true, cancelable: true })
@@ -389,32 +401,35 @@ test.describe('西安楼市数据看板', () => {
     await expect(fiscalSankey.locator('.re-drill-panel')).toBeVisible();
     await fiscalSankey.getByRole('button', { name: '返回收支全景' }).click();
 
-    // 下方「成交面积」筛选不影响上方季度拆解，而「成交小区」选具体小区会联动上方
+    // 切回环比后验证下方「成交面积」筛选不影响上方季度拆解，而「成交小区」选具体小区会联动上方
+    await quarterlyCard.getByRole('button', { name: '环比', exact: true }).click();
     const archiveCard = page.locator('section[aria-label="小区成交价"]');
     await archiveCard.locator('.ant-select').nth(0).click();
     await page.locator('.ant-select-item-option', { hasText: '133–134㎡' }).click();
-    await expect(desktopTable.getByText('18,132')).toBeVisible();
+    await expect(quarterlyCard.locator('.ant-select-selection-item')).toHaveText('中海天谷时代');
+    await expect(q2ColBtn).toBeVisible();
 
     await archiveCard.locator('.ant-select').nth(1).click();
     await page.locator('.ant-select-item-option', { hasText: '中海学仕里' }).click();
-    await expect(desktopTable.getByText('21,900')).toBeVisible();
+    await expect(quarterlyCard.locator('.ant-select-selection-item')).toHaveText('中海学仕里');
+    await expect(quarterlyCard.getByText(/中海学仕里 当前范围暂无可计算的季度环比数据/)).toBeVisible();
 
     // 切回中海天谷时代并校验手机端下钻包含「单价变化」且无横向溢出
     await archiveCard.locator('.ant-select').nth(1).click();
     await page.locator('.ant-select-item-option', { hasText: '中海天谷时代' }).click();
-    await expect(desktopTable.getByText('18,132')).toBeVisible();
+    await expect(q2ColBtn).toBeVisible();
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/view/real-estate');
     await expect(quarterlyCard).toBeVisible();
-    await quarterlyCard.locator('.re-q-m-action-btn:not([disabled])').first().click();
+    await quarterlyCard.getByRole('button', { name: '查看 2026-Q2 环比拆解' }).click();
     const mobileDrill = quarterlyCard.locator('.re-drill-panel');
     await expect(mobileDrill).toBeVisible();
     const mobileList = mobileDrill.locator('.re-q-mobile-list');
     await expect(mobileList.getByText('单价变化 (元/㎡)').first()).toBeVisible();
     await expect(mobileList.getByText('+200')).toBeVisible();
     const overflow = await page.evaluate(() => {
-      const card = document.querySelector('section[aria-label="季度均价与结构拆解"]');
+      const card = document.querySelector('section[aria-label="小区季度均价与结构拆解"]');
       const pageOverflow = document.documentElement.scrollWidth > window.innerWidth;
       const cardOverflow = card ? card.scrollWidth > card.clientWidth + 1 : false;
       return pageOverflow || cardOverflow;

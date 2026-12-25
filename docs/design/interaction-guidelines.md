@@ -4,7 +4,7 @@
 
 与其他文档的分工：
 
-- 视觉（颜色、字阶、间距、圆角）：[focus-colors-design-language.md](focus-colors-design-language.md)。
+- 视觉（表单与工具页）：[focus-colors-design-language.md](focus-colors-design-language.md)；投研数据看板与图表视觉：`/Users/abnersun/Downloads/code/iSkills-manage/rules/editorial-chart-design-language.md`（公共 Token 见 `src/lib/charts/sharp-chart-theme.ts`）。
 - 动效 token 与各状态的动效参数：[../motion-system.md](../motion-system.md)。本规范只规定动效「何时用、何时不用」。
 - 本规范与上述文档冲突时，以本规范为准，并回头修正那份文档。
 

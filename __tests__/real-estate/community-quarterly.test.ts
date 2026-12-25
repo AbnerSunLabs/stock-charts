@@ -129,8 +129,12 @@ describe('community-quarterly', () => {
     expect(Math.round(res.totalDeltaYuan)).toBe(-340);
     expect(Math.round(res.priceEffectYuan)).toBe(105);
     expect(Math.round(res.structureEffectYuan)).toBe(-445);
-    // 数学恒等式严格闭合
+    // 数学恒等式严格闭合（元/㎡ 与百分比口径均严丝合缝）
     expect(res.priceEffectYuan + res.structureEffectYuan).toBeCloseTo(res.totalDeltaYuan, 6);
+    expect((res.priceEffectPct ?? 0) + (res.structureEffectPct ?? 0)).toBeCloseTo(
+      res.totalDeltaPct ?? 0,
+      6
+    );
 
     const byPlan = new Map(res.items.map(item => [item.planLabel, item]));
     expect(byPlan.get('118㎡')?.status).toBe('cur_missing');
@@ -161,6 +165,10 @@ describe('community-quarterly', () => {
     expect(Math.round(res.priceEffectYuan)).toBe(-198);
     expect(Math.round(res.structureEffectYuan)).toBe(164);
     expect(res.priceEffectYuan + res.structureEffectYuan).toBeCloseTo(res.totalDeltaYuan, 6);
+    expect((res.priceEffectPct ?? 0) + (res.structureEffectPct ?? 0)).toBeCloseTo(
+      res.totalDeltaPct ?? 0,
+      6
+    );
 
     const sumItemPrice = res.items.reduce((s, item) => s + (item.priceEffectYuan ?? 0), 0);
     const sumItemStruct = res.items.reduce((s, item) => s + (item.structureEffectYuan ?? 0), 0);

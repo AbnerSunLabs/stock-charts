@@ -1,0 +1,8 @@
+---
+description: 投研数据看板与图表视觉规范（刊物白纸风）引用指针
+alwaysApply: true
+---
+
+# 投研图表与数据看板视觉规范（指针）
+
+本项目数据看板与投研图表页面（如楼市观察、经济观察）的视觉与图表规范以唯一真身 `/Users/abnersun/Downloads/code/iSkills-manage/rules/editorial-chart-design-language.md` 为准，代码侧公共图表 Token 归口于 `src/lib/charts/sharp-chart-theme.ts`，不在此重复抄写正文。

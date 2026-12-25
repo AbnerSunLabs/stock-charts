@@ -51,10 +51,14 @@ interface QuarterAggregate {
 /** 单个对比口径（环比/同比）的摘要结果。 */
 export interface QuarterChangeSummary {
   baseQuarter: string;
+  baseDealCount: number;
+  baseAvgPrice: number;
   deltaYuan: number;
   deltaPct: number | null;
   priceEffectYuan: number;
+  priceEffectPct: number | null;
   structureEffectYuan: number;
+  structureEffectPct: number | null;
   matchedPlanCount: number;
 }
 
@@ -110,7 +114,9 @@ export interface CommunityQuarterDecomposition {
   totalDeltaYuan: number;
   totalDeltaPct: number | null;
   priceEffectYuan: number;
+  priceEffectPct: number | null;
   structureEffectYuan: number;
+  structureEffectPct: number | null;
   matchedPlanCount: number;
   items: CommunityFloorPlanDecomposition[];
 }
@@ -379,6 +385,10 @@ function decomposeAggregates(
   const totalDeltaYuan = curAgg.avgPriceYuan - baseAgg.avgPriceYuan;
   const totalDeltaPct =
     baseAgg.avgPriceYuan > 0 ? (totalDeltaYuan / baseAgg.avgPriceYuan) * 100 : null;
+  const priceEffectPct =
+    baseAgg.avgPriceYuan > 0 ? (priceEffectYuan / baseAgg.avgPriceYuan) * 100 : null;
+  const structureEffectPct =
+    baseAgg.avgPriceYuan > 0 ? (structureEffectYuan / baseAgg.avgPriceYuan) * 100 : null;
 
   return {
     communityName,
@@ -393,7 +403,9 @@ function decomposeAggregates(
     totalDeltaYuan,
     totalDeltaPct,
     priceEffectYuan,
+    priceEffectPct,
     structureEffectYuan,
+    structureEffectPct,
     matchedPlanCount,
     items,
   };
@@ -406,10 +418,14 @@ function toChangeSummary(
   if (!decomposition) return null;
   return {
     baseQuarter: decomposition.baseQuarter,
+    baseDealCount: decomposition.baseDealCount,
+    baseAvgPrice: decomposition.baseAvgPrice,
     deltaYuan: decomposition.totalDeltaYuan,
     deltaPct: decomposition.totalDeltaPct,
     priceEffectYuan: decomposition.priceEffectYuan,
+    priceEffectPct: decomposition.priceEffectPct,
     structureEffectYuan: decomposition.structureEffectYuan,
+    structureEffectPct: decomposition.structureEffectPct,
     matchedPlanCount: decomposition.matchedPlanCount,
   };
 }
