@@ -5,6 +5,7 @@ import { Tooltip } from 'antd';
 
 import { CloseIcon } from '@/components/icons/line-icon';
 import { DsTooltip, HelpTooltip } from '@/components/shared/help-tooltip';
+import { registerDrilldownEscHandler } from '@/lib/real-estate/drilldown-esc-stack';
 import type {
   CommunityFloorPlanDecomposition,
   CommunityQuarterDecomposition,
@@ -43,13 +44,16 @@ export function formatSignedQuarterPct(val: number | null): string {
   return `${rounded > 0 ? '+' : '−'}${Math.abs(rounded).toFixed(1)}%`;
 }
 
-/** 格式化面积占比与占比变化（百分点）。 */
-function formatSharePair(baseShare: number, curShare: number, delta: number): string {
-  const b = `${Math.round(baseShare * 100)}%`;
-  const c = `${Math.round(curShare * 100)}%`;
-  const dPct = Math.round(delta * 100);
-  const dStr = dPct === 0 ? '0%' : `${dPct > 0 ? '+' : '−'}${Math.abs(dPct)}%`;
-  return `${b} → ${c} (${dStr})`;
+/** 格式化面积占比（1 位小数）与百分点差值，保证两端占比与括号差值严格自洽。 */
+export function formatSharePair(baseShare: number, curShare: number): string {
+  const basePct = Number((baseShare * 100).toFixed(1));
+  const curPct = Number((curShare * 100).toFixed(1));
+  const diffPt = Number((curPct - basePct).toFixed(1));
+  const diffStr =
+    diffPt === 0
+      ? '0.0 百分点'
+      : `${diffPt > 0 ? '+' : '−'}${Math.abs(diffPt).toFixed(1)} 百分点`;
+  return `${basePct.toFixed(1)}% → ${curPct.toFixed(1)}% (${diffStr})`;
 }
 
 /** 根据变动数值返回涨跌颜色类名（红涨绿跌）。 */
@@ -175,7 +179,7 @@ function DesktopFloorPlanRow({
         <strong>{formatSignedYuan(item.priceDeltaYuan)}</strong>
       </td>
       <td className="is-num">
-        {isEmpty ? '—' : formatSharePair(item.baseShare, item.curShare, item.shareDelta)}
+        {isEmpty ? '—' : formatSharePair(item.baseShare, item.curShare)}
       </td>
       <td className="is-num">
         {isSingle ? (
@@ -247,9 +251,17 @@ function MobileFloorPlanCards({ detail }: { detail: CommunityQuarterDecompositio
                 </span>
               </div>
               <div className="re-q-m-kv-item">
+                <span className="re-q-m-kv-lbl">单价变化 (元/㎡)</span>
+                <span
+                  className={`re-q-m-kv-val ${quarterlyToneClass(item.priceDeltaYuan)}`}
+                >
+                  {formatSignedYuan(item.priceDeltaYuan)}
+                </span>
+              </div>
+              <div className="re-q-m-kv-item re-q-m-kv-item--full">
                 <span className="re-q-m-kv-lbl">面积占比变化</span>
                 <span className="re-q-m-kv-val">
-                  {formatSharePair(item.baseShare, item.curShare, item.shareDelta)}
+                  {formatSharePair(item.baseShare, item.curShare)}
                 </span>
               </div>
               <div className="re-q-m-kv-item">
@@ -319,25 +331,23 @@ export function CommunityQuarterlyDrilldown({
   onBack,
   onSwitchMode,
 }: CommunityQuarterlyDrilldownProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const onBackRef = useRef(onBack);
+  onBackRef.current = onBack;
 
   useEffect(() => {
     closeBtnRef.current?.focus({ preventScroll: true });
   }, []);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (
-        e.key === 'Escape' &&
-        !e.defaultPrevented &&
-        !document.querySelector('.ant-select-open')
-      ) {
-        onBack();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onBack]);
+  useEffect(
+    () =>
+      registerDrilldownEscHandler(
+        () => panelRef.current,
+        () => onBackRef.current()
+      ),
+    []
+  );
 
   const modeTitle = detail.mode === 'qoq' ? '环比拆解' : '同比拆解';
   const qoqDisabled = detail.mode !== 'qoq' && !detail.altModeAvailable;
@@ -346,6 +356,7 @@ export function CommunityQuarterlyDrilldown({
 
   return (
     <div
+      ref={panelRef}
       className="re-drill-panel"
       role="region"
       aria-label={`${detail.communityName} ${detail.quarter} ${modeTitle}`}

@@ -204,6 +204,12 @@ export function RealEstateDashboard() {
 
   if (!publicData) return null;
 
+  const hasQuarterlyCard =
+    authPhase === 'authenticated' && communityDeals.length > 0;
+  const visibleShortcuts = hasQuarterlyCard
+    ? SHORTCUT_ITEMS
+    : SHORTCUT_ITEMS.filter(item => item.id !== 'quarterlyHeading');
+
   return (
     <div className="re-shell">
       <header className="re-header">
@@ -214,7 +220,7 @@ export function RealEstateDashboard() {
           </p>
         </div>
         <nav className="re-shortcuts" aria-label="本页图表快捷入口">
-          {SHORTCUT_ITEMS.map((item) => (
+          {visibleShortcuts.map(item => (
             <a key={item.id} href={`#${item.id}`} className="re-shortcut-btn">
               {item.label}
             </a>

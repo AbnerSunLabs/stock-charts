@@ -6,6 +6,8 @@ import {
   getBaseQuarterKey,
   toQuarterKey,
 } from '@/lib/real-estate/community-quarterly';
+import { registerDrilldownEscHandler } from '@/lib/real-estate/drilldown-esc-stack';
+import { formatSharePair } from '@/components/real-estate/community-quarterly-drilldown';
 import type { CommunityDealRow } from '@/lib/real-estate/types';
 
 function makeDeal(
@@ -203,5 +205,45 @@ describe('community-quarterly', () => {
     expect(overview.rows).toHaveLength(1);
     expect(overview.rows[0].dealCount).toBe(1);
     expect(Math.round(overview.rows[0].avgPriceYuan ?? 0)).toBe(18000);
+  });
+
+  test('占比变化以 1 位小数和百分点展示，两端与括号差值严格自洽', () => {
+    // 复现 2026 Q3 同比 132㎡（27.6% → 27.3%）和 Q1 环比 118㎡（57.4% → 47.5%）
+    expect(formatSharePair(0.276, 0.273)).toBe('27.6% → 27.3% (−0.3 百分点)');
+    expect(formatSharePair(0.574, 0.475)).toBe('57.4% → 47.5% (−9.9 百分点)');
+    expect(formatSharePair(0.5, 0.5)).toBe('50.0% → 50.0% (0.0 百分点)');
+  });
+
+  test('共享 Esc 栈：同页多个下钻同时打开时，按一次 Esc 仅关闭当前活跃下钻', () => {
+    const firstPanel = document.createElement('div');
+    const secondPanel = document.createElement('div');
+    const firstBtn = document.createElement('button');
+    const secondBtn = document.createElement('button');
+    firstPanel.appendChild(firstBtn);
+    secondPanel.appendChild(secondBtn);
+    document.body.append(firstPanel, secondPanel);
+
+    const onFirstEsc = jest.fn();
+    const onSecondEsc = jest.fn();
+    const unregFirst = registerDrilldownEscHandler(() => firstPanel, onFirstEsc);
+    const unregSecond = registerDrilldownEscHandler(() => secondPanel, onSecondEsc);
+
+    try {
+      secondBtn.focus();
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+      expect(onSecondEsc).toHaveBeenCalledTimes(1);
+      expect(onFirstEsc).toHaveBeenCalledTimes(0);
+
+      // 焦点切回第一个下钻后按 Esc，仅关闭第一个
+      firstBtn.focus();
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+      expect(onFirstEsc).toHaveBeenCalledTimes(1);
+      expect(onSecondEsc).toHaveBeenCalledTimes(1);
+    } finally {
+      unregFirst();
+      unregSecond();
+      firstPanel.remove();
+      secondPanel.remove();
+    }
   });
 });
