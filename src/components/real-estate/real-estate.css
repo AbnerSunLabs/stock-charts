@@ -5,6 +5,7 @@
   --editorial-ink-2: #525866;
   --editorial-ink-3: #858c99;
   --editorial-hairline: #eceef2;
+  --editorial-frame: #e5e7eb;
   --editorial-border: #d9dde6;
   --editorial-zero: #333842;
   --editorial-accent: #3b5bdb;
@@ -16,7 +17,7 @@
   padding: 0 8px;
   display: flex;
   flex-direction: column;
-  gap: 0;
+  gap: 24px;
   color: var(--editorial-ink);
 }
 
@@ -32,6 +33,7 @@
   --editorial-ink-2: #cbd5e1;
   --editorial-ink-3: #94a3b8;
   --editorial-hairline: #1e293b;
+  --editorial-frame: #263042;
   --editorial-border: #334155;
   --editorial-zero: #94a3b8;
   --editorial-accent: #818cf8;
@@ -76,8 +78,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 0 0 28px;
-  border-bottom: 1px solid var(--editorial-hairline);
+  padding: 0 0 4px;
 }
 
 .re-title {
@@ -134,15 +135,10 @@
 }
 
 .re-surface {
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  padding: 40px 0 36px;
-  border-bottom: 1px solid var(--editorial-hairline);
-}
-
-.re-surface:last-of-type {
-  border-bottom: 0;
+  background: var(--bg-card);
+  border: 1px solid var(--editorial-frame);
+  border-radius: 12px;
+  padding: 28px 32px 24px;
 }
 
 .re-card-top {
@@ -192,10 +188,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   padding: 0;
-  border-radius: 4px;
+  border-radius: 6px;
   border: 1px solid var(--editorial-border);
   background: var(--bg-card);
   color: var(--editorial-ink-2);
@@ -219,15 +215,16 @@
 }
 
 .re-icon-btn--dark {
-  background: var(--bg-card);
-  border-color: var(--editorial-border);
-  color: var(--editorial-ink-2);
+  background: var(--editorial-ink);
+  border-color: var(--editorial-ink);
+  color: var(--bg-card);
 }
 
 .re-icon-btn--dark:hover:not(:disabled) {
-  background: var(--editorial-accent-bg);
-  border-color: var(--editorial-accent-border);
-  color: var(--editorial-accent);
+  opacity: 0.86;
+  background: var(--editorial-ink);
+  border-color: var(--editorial-ink);
+  color: var(--bg-card);
 }
 
 .re-icon-btn:disabled {
@@ -1297,8 +1294,14 @@
 }
 
 @media (max-width: 720px) {
+  .re-shell {
+    gap: 16px;
+    padding: 0;
+  }
+
   .re-surface {
-    padding: 28px 0 24px;
+    padding: 20px 16px 18px;
+    border-radius: 10px;
   }
 
   .re-card-title {
