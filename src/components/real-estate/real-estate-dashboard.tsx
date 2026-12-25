@@ -37,6 +37,7 @@ const SHORTCUT_ITEMS: Array<{ id: string; label: string }> = [
   { id: 'volHeading', label: '西安二手住宅网签' },
   { id: 'lprHeading', label: '5 年期以上 LPR' },
   { id: 'landHeading', label: '西安住宅用地出让' },
+  { id: 'quarterlyHeading', label: '季度结构拆解' },
   { id: 'archiveHeading', label: '小区成交价' },
   { id: 'dealHeading', label: '成交明细' },
 ];

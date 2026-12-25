@@ -246,7 +246,10 @@ test.describe('西安楼市数据看板', () => {
     await expect(notesBtn).toHaveAttribute('aria-expanded', 'true');
     await expect(firstCard.getByText(/70 城均值取各市二手住宅总指数的简单平均/)).toBeVisible();
 
-    // 仅小区成交价展示蒙层并可弹出登录框
+    // 仅小区成交价展示蒙层并可弹出登录框；未登录时不渲染季度均价与结构拆解卡片
+    await expect(
+      page.locator('section[aria-label="季度均价与结构拆解"]')
+    ).toHaveCount(0);
     const overlay = page.getByTestId('community-login-overlay');
     await expect(overlay).toBeVisible();
     await expect(overlay.getByText('登录后查看小区成交价')).toBeVisible();
@@ -254,6 +257,130 @@ test.describe('西安楼市数据看板', () => {
     const loginBtn = overlay.getByRole('button', { name: '使用 GitHub 登录' });
     await loginBtn.click();
     await expect(page.getByRole('dialog')).toBeVisible();
+  });
+
+  test('登录后可查看季度均价与结构拆解，并原地完成环比/同比下钻与焦点恢复', async ({
+    page,
+    context,
+  }) => {
+    await mockPublicRealEstateApis(page);
+
+    const supabaseHost = new URL(
+      process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'https://placeholder.supabase.co'
+    ).hostname.split('.')[0];
+    const fakeSession = {
+      access_token: 'e2e-fake-access-token',
+      refresh_token: 'e2e-fake-refresh-token',
+      token_type: 'bearer',
+      expires_in: 3600,
+      expires_at: 4_102_444_800,
+      user: {
+        id: 'e2e-user-1',
+        aud: 'authenticated',
+        role: 'authenticated',
+        email: 'e2e@example.com',
+      },
+    };
+    const encodedSession = `base64-${Buffer.from(JSON.stringify(fakeSession)).toString('base64url')}`;
+    await context.addCookies([
+      {
+        name: `sb-${supabaseHost}-auth-token`,
+        value: encodedSession,
+        domain: '127.0.0.1',
+        path: '/',
+      },
+    ]);
+
+    await page.route('**/auth/v1/user*', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(fakeSession.user),
+      })
+    );
+
+    const mockCommunityDeals = [
+      { id: 1, deal_date: '2026-10-25', ym: '2026-10', community_name: '天谷时代', area_sqm: 133, total_price_wan: 233, unit_price_yuan: 17500, unit_price_approx: true, layout: '3室2厅', source: '西安房小团' },
+      { id: 2, deal_date: '2026-10-20', ym: '2026-10', community_name: '天谷时代', area_sqm: 118, total_price_wan: 201, unit_price_yuan: 17100, unit_price_approx: true, layout: '3室2厅', source: '西安房小团' },
+      { id: 3, deal_date: '2026-10-10', ym: '2026-10', community_name: '天谷时代', area_sqm: 128, total_price_wan: 242, unit_price_yuan: 18800, unit_price_approx: true, layout: '3室2厅', source: '西安房小团' },
+      { id: 4, deal_date: '2026-10-08', ym: '2026-10', community_name: '天谷时代', area_sqm: 133, total_price_wan: 232, unit_price_yuan: 17400, unit_price_approx: true, layout: '3室2厅', source: '西安房小团' },
+      { id: 5, deal_date: '2026-10-01', ym: '2026-10', community_name: '天谷时代', area_sqm: 118, total_price_wan: 203, unit_price_yuan: 17200, unit_price_approx: true, layout: '3室2厅', source: '西安房小团' },
+      { id: 6, deal_date: '2026-09-27', ym: '2026-09', community_name: '天谷时代', area_sqm: 116, total_price_wan: 194, unit_price_yuan: 16600, unit_price_approx: true, layout: '3室2厅', source: '西安房小团' },
+      { id: 7, deal_date: '2026-09-13', ym: '2026-09', community_name: '天谷时代', area_sqm: 128, total_price_wan: 228, unit_price_yuan: 17700, unit_price_approx: true, layout: '3室2厅', source: '西安房小团' },
+      { id: 8, deal_date: '2026-08-23', ym: '2026-08', community_name: '天谷时代', area_sqm: 135, total_price_wan: 229, unit_price_yuan: 17000, unit_price_approx: true, layout: '3室2厅', source: '西安房小团' },
+      { id: 9, deal_date: '2026-06-30', ym: '2026-06', community_name: '天谷时代', area_sqm: 133, total_price_wan: 230, unit_price_yuan: 17200, unit_price_approx: true, layout: '3室2厅', source: '西安房小团' },
+      { id: 10, deal_date: '2026-06-01', ym: '2026-06', community_name: '天谷时代', area_sqm: 128, total_price_wan: 245, unit_price_yuan: 19100, unit_price_approx: true, layout: '3室2厅', source: '西安房小团' },
+      { id: 11, deal_date: '2026-03-03', ym: '2026-03', community_name: '天谷时代', area_sqm: 128, total_price_wan: 243, unit_price_yuan: 18900, unit_price_approx: true, layout: '3室2厅', source: '西安房小团' },
+      { id: 12, deal_date: '2026-03-01', ym: '2026-03', community_name: '天谷时代', area_sqm: 116, total_price_wan: 210, unit_price_yuan: 18000, unit_price_approx: true, layout: '3室2厅', source: '西安房小团' },
+      { id: 13, deal_date: '2025-06-25', ym: '2025-06', community_name: '天谷时代', area_sqm: 116, total_price_wan: 242, unit_price_yuan: 20700, unit_price_approx: true, layout: '3室2厅', source: '西安房小团' },
+      { id: 14, deal_date: '2026-11-15', ym: '2026-11', community_name: '中海学仕里', area_sqm: 115, total_price_wan: 251, unit_price_yuan: 21900, unit_price_approx: true, layout: '3室2厅', source: '西安房小团' },
+    ];
+
+    await page.route('**/rest/v1/real_estate_community_deals*', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockCommunityDeals),
+      })
+    );
+
+    await page.goto('/view/real-estate');
+
+    const quarterlyCard = page.locator('section[aria-label="季度均价与结构拆解"]');
+    await expect(quarterlyCard).toBeVisible();
+    const desktopTable = quarterlyCard.locator('.re-q-desktop-only');
+    await expect(desktopTable.getByText('2026-Q2')).toBeVisible();
+    await expect(desktopTable.getByText('18,132')).toBeVisible();
+
+    // 点击 2026-Q2 环比原地进入下钻，验证价格效应、结构效应与直白缺成交标签
+    const q2QoqBtn = desktopTable.getByRole('button', { name: '查看 2026-Q2 环比拆解' });
+    await q2QoqBtn.click();
+
+    const drillPanel = quarterlyCard.locator('.re-drill-panel');
+    await expect(drillPanel).toBeVisible();
+    await expect(drillPanel.getByText('中海天谷时代 · 2026-Q2 环比拆解')).toBeVisible();
+    await expect(drillPanel.getByText('+105').first()).toBeVisible();
+    await expect(drillPanel.getByText('−445').first()).toBeVisible();
+    await expect(drillPanel.getByText('本期无成交').first()).toBeVisible();
+    await expect(drillPanel.getByText('上期无成交').first()).toBeVisible();
+    await expect(drillPanel.getByText('两期无成交').first()).toBeVisible();
+
+    // 切换同比：2025-Q2 仅 118㎡，2026-Q2 仅 128/132㎡，应提示无共同成交户型
+    await drillPanel.getByRole('button', { name: '同比', exact: true }).click();
+    await expect(drillPanel.getByText(/这两期没有共同成交的户型/)).toBeVisible();
+
+    // 按 Esc 返回季度总览，并恢复焦点到触发按钮
+    await page.keyboard.press('Escape');
+    await expect(drillPanel).toHaveCount(0);
+    await expect(q2QoqBtn).toBeFocused();
+
+    // 下方「成交面积」筛选不影响上方季度拆解，而「成交小区」选具体小区会联动上方
+    const archiveCard = page.locator('section[aria-label="小区成交价"]');
+    await archiveCard.locator('.ant-select').nth(0).click();
+    await page.locator('.ant-select-item-option', { hasText: '133–134㎡' }).click();
+    await expect(desktopTable.getByText('18,132')).toBeVisible();
+
+    await archiveCard.locator('.ant-select').nth(1).click();
+    await page.locator('.ant-select-item-option', { hasText: '中海学仕里' }).click();
+    await expect(desktopTable.getByText('21,900')).toBeVisible();
+
+    // 切回中海天谷时代并校验手机端下钻无横向溢出
+    await archiveCard.locator('.ant-select').nth(1).click();
+    await page.locator('.ant-select-item-option', { hasText: '中海天谷时代' }).click();
+    await expect(desktopTable.getByText('18,132')).toBeVisible();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/view/real-estate');
+    await expect(quarterlyCard).toBeVisible();
+    await quarterlyCard.locator('.re-q-m-action-btn:not([disabled])').first().click();
+    await expect(quarterlyCard.locator('.re-drill-panel')).toBeVisible();
+    const overflow = await page.evaluate(() => {
+      const card = document.querySelector('section[aria-label="季度均价与结构拆解"]');
+      const pageOverflow = document.documentElement.scrollWidth > window.innerWidth;
+      const cardOverflow = card ? card.scrollWidth > card.clientWidth + 1 : false;
+      return pageOverflow || cardOverflow;
+    });
+    expect(overflow).toBe(false);
   });
 
   test('手机端访问西安楼市无横向溢出', async ({ page }) => {
