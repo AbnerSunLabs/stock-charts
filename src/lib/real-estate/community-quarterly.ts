@@ -430,15 +430,29 @@ function toChangeSummary(
   };
 }
 
-/** 根据年份筛选条件确定季度总览需要展示的季度顺序。 */
+/** 根据年份筛选条件确定季度总览需要展示的连续季度顺序（全部模式下补全首尾之间的无成交空季）。 */
 function resolveVisibleQuarters(
   map: Map<string, QuarterAggregate>,
   yearFilter: QuarterYearFilter
 ): string[] {
-  if (yearFilter === 'all') {
-    return Array.from(map.keys()).sort();
+  if (yearFilter !== 'all') {
+    return [`${yearFilter}-Q1`, `${yearFilter}-Q2`, `${yearFilter}-Q3`, `${yearFilter}-Q4`];
   }
-  return [`${yearFilter}-Q1`, `${yearFilter}-Q2`, `${yearFilter}-Q3`, `${yearFilter}-Q4`];
+  const sorted = Array.from(map.keys()).sort();
+  if (sorted.length <= 1) return sorted;
+  const startMatch = /^(\d{4})-Q([1-4])$/.exec(sorted[0]);
+  const endMatch = /^(\d{4})-Q([1-4])$/.exec(sorted[sorted.length - 1]);
+  if (!startMatch || !endMatch) return sorted;
+
+  const startIdx = Number(startMatch[1]) * 4 + (Number(startMatch[2]) - 1);
+  const endIdx = Number(endMatch[1]) * 4 + (Number(endMatch[2]) - 1);
+  const full: string[] = [];
+  for (let idx = startIdx; idx <= endIdx; idx += 1) {
+    const year = Math.floor(idx / 4);
+    const q = (idx % 4) + 1;
+    full.push(`${year}-Q${q}`);
+  }
+  return full;
 }
 
 /** 构建单个小区的季度均价与环比/同比总览数据。 */

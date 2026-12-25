@@ -1,6 +1,14 @@
 'use client';
 
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+} from 'react';
 
 import { EDITORIAL_DECOMPOSITION_PALETTE } from '@/lib/charts/sharp-chart-theme';
 import type {
@@ -26,6 +34,7 @@ interface HoverState {
   index: number;
   x: number;
   y: number;
+  source: 'mouse' | 'keyboard';
 }
 
 export interface CommunityQuarterlyChartProps {
@@ -125,13 +134,11 @@ function buildStackedRects(
 function QuarterlyHoverTooltip({
   row,
   mode,
-  selectedQuarter,
   x,
   y,
 }: {
   row: CommunityQuarterRow;
   mode: QuarterCompareMode;
-  selectedQuarter: string | null;
   x: number;
   y: number;
 }) {
@@ -140,7 +147,8 @@ function QuarterlyHoverTooltip({
   const modeWord = mode === 'qoq' ? '环比' : '同比';
   const hasMatched = summary.matchedPlanCount > 0;
   const left = typeof window !== 'undefined' && x + 250 > window.innerWidth ? x - 244 : x + 14;
-  const top = Math.max(12, y - 78);
+  const maxTop = typeof window !== 'undefined' ? Math.max(12, window.innerHeight - 176) : y;
+  const top = Math.max(12, Math.min(maxTop, y - 78));
 
   return (
     <div
@@ -203,11 +211,6 @@ function QuarterlyHoverTooltip({
           {formatSignedYuan(summary.structureEffectYuan)}元)
         </strong>
       </div>
-      <div className="re-q-hover-cta">
-        {selectedQuarter === row.quarter
-          ? '已展开下方户型拆解（再点收起）'
-          : '点击展开该季度分户型拆解'}
-      </div>
     </div>
   );
 }
@@ -226,14 +229,17 @@ export function CommunityQuarterlyChart({
   registerColumnRef,
 }: CommunityQuarterlyChartProps) {
   const stageRef = useRef<HTMLDivElement>(null);
+  const pointerDownRef = useRef(false);
   const [chartW, setChartW] = useState(DEFAULT_CHART_W);
   const [hover, setHover] = useState<HoverState | null>(null);
+  const [kbFocusQuarter, setKbFocusQuarter] = useState<string | null>(null);
   const modeWord = mode === 'qoq' ? '环比' : '同比';
   const validRows = rows.filter(r => (mode === 'qoq' ? r.qoq : r.yoy) !== null);
+  const hasValidRows = validRows.length > 0;
 
   useEffect(() => {
     const el = stageRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
+    if (!hasValidRows || !el || typeof ResizeObserver === 'undefined') return;
     const syncWidth = () => {
       const w = el.clientWidth;
       if (w > 0) setChartW(Math.round(Math.max(320, Math.min(DEFAULT_CHART_W, w))));
@@ -242,9 +248,9 @@ export function CommunityQuarterlyChart({
     const ro = new ResizeObserver(syncWidth);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [hasValidRows]);
 
-  if (validRows.length === 0) {
+  if (!hasValidRows) {
     return (
       <div className="re-q-chart-empty">
         {communityName} 当前范围暂无可计算的季度{modeWord}数据，可切换口径或年份查看。
@@ -258,17 +264,48 @@ export function CommunityQuarterlyChart({
   const plotW = chartW - padL - PAD_R;
   const plotH = chartH - PAD_T - PAD_B;
   const slotW = plotW / Math.max(1, rows.length);
-  const barW = Math.min(isCompact ? 24 : 34, Math.max(12, slotW * 0.28));
+  const barW = Math.min(isCompact ? 24 : 34, Math.max(10, slotW * 0.28));
   const { yMin, yMax, ticks } = computeYAxisScale(rows, mode);
   const xOf = (idx: number) => padL + slotW * (idx + 0.5);
   const yOf = (val: number) => PAD_T + ((yMax - val) / (yMax - yMin)) * plotH;
   const zeroY = yOf(0);
   const linePath = buildLinePath(rows, mode, xOf, yOf);
   const formatQuarterTick = (quarter: string) =>
-    isCompact && rows.length > 4 ? quarter.slice(2).replace('-', '') : quarter;
+    (isCompact && rows.length > 4) || rows.length > 8
+      ? quarter.slice(2).replace('-', '')
+      : quarter;
+
+  const handlePointerDown = (e: PointerEvent<SVGGElement>) => {
+    pointerDownRef.current = true;
+    if (e.pointerType === 'touch') {
+      setHover(null);
+    }
+  };
 
   const handleMouseMove = (idx: number, e: MouseEvent<SVGGElement>) => {
-    setHover({ index: idx, x: e.clientX, y: e.clientY });
+    setHover({ index: idx, x: e.clientX, y: e.clientY, source: 'mouse' });
+  };
+
+  const handleFocus = (idx: number, quarter: string, e: FocusEvent<SVGGElement>) => {
+    const isPointer = pointerDownRef.current;
+    pointerDownRef.current = false;
+    if (isPointer) {
+      setKbFocusQuarter(null);
+      return;
+    }
+    setKbFocusQuarter(quarter);
+    const rect = e.currentTarget.getBoundingClientRect();
+    setHover({
+      index: idx,
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2,
+      source: 'keyboard',
+    });
+  };
+
+  const handleBlur = () => {
+    setKbFocusQuarter(null);
+    setHover(prev => (prev?.source === 'keyboard' ? null : prev));
   };
 
   const handleKeyDown = (quarter: string, e: KeyboardEvent<SVGGElement>) => {
@@ -281,11 +318,15 @@ export function CommunityQuarterlyChart({
   const hoveredRow = hover !== null ? rows[hover.index] : undefined;
 
   return (
-    <div ref={stageRef} className="re-q-chart-stage" onMouseLeave={() => setHover(null)}>
+    <div
+      ref={stageRef}
+      className="re-q-chart-stage"
+      onMouseLeave={() => setHover(prev => (prev?.source === 'mouse' ? null : prev))}
+    >
       <svg
         className="re-q-svg"
         viewBox={`0 0 ${chartW} ${chartH}`}
-        role="img"
+        role="group"
         aria-label={`${communityName}季度${modeWord}结构拆解图`}
       >
         {ticks.map(v => {
@@ -406,19 +447,37 @@ export function CommunityQuarterlyChart({
           const cy = yOf(summary.deltaPct);
           const xLeft = padL + slotW * idx;
           const isSelected = selectedQuarter === row.quarter;
+          const isKbFocus = kbFocusQuarter === row.quarter;
+          const hasMatched = summary.matchedPlanCount > 0;
+          const accessibleSummary =
+            `查看 ${row.quarter} ${modeWord}拆解：` +
+            `均价 ${formatYuan(row.avgPriceYuan)} 元/㎡（${row.dealCount} 套），` +
+            `整体${modeWord} ${formatSignedQuarterPct(summary.deltaPct)}（${formatSignedYuan(summary.deltaYuan)} 元），` +
+            `价格效应 ${
+              hasMatched
+                ? `${formatSignedQuarterPct(summary.priceEffectPct)}（${formatSignedYuan(summary.priceEffectYuan)} 元）`
+                : '无共同户型'
+            }，` +
+            `结构效应 ${formatSignedQuarterPct(summary.structureEffectPct)}（${formatSignedYuan(summary.structureEffectYuan)} 元）`;
           return (
             <g
               key={`hit-${row.quarter}`}
               ref={el => registerColumnRef(row.quarter, el)}
-              className={`re-q-hit-col${isSelected ? ' is-selected' : ''}`}
+              className={`re-q-hit-col${isSelected ? ' is-selected' : ''}${
+                isKbFocus ? ' is-kb-focus' : ''
+              }`}
               tabIndex={0}
               role="button"
               aria-pressed={isSelected}
-              aria-label={`查看 ${row.quarter} ${modeWord}拆解`}
-              onMouseDown={e => e.preventDefault()}
+              aria-label={accessibleSummary}
+              onPointerDown={handlePointerDown}
+              onFocus={e => handleFocus(idx, row.quarter, e)}
+              onBlur={handleBlur}
               onClick={() => onSelectQuarter(row.quarter)}
               onMouseMove={e => handleMouseMove(idx, e)}
-              onMouseLeave={() => setHover(null)}
+              onMouseLeave={() =>
+                setHover(prev => (prev?.source === 'mouse' ? null : prev))
+              }
               onKeyDown={e => handleKeyDown(row.quarter, e)}
             >
               <rect
@@ -446,7 +505,6 @@ export function CommunityQuarterlyChart({
         <QuarterlyHoverTooltip
           row={hoveredRow}
           mode={mode}
-          selectedQuarter={selectedQuarter}
           x={hover.x}
           y={hover.y}
         />

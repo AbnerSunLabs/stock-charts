@@ -75,90 +75,110 @@ function getStatusTagLabel(
   return mode === 'yoy' ? '去年同季无成交' : '上期无成交';
 }
 
+/** 判断页面展示的元/㎡整数或 1 位小数百分比是否存在独立取整差（原始精度严格闭合）。 */
+export function hasDisplayRoundingDiff(detail: CommunityQuarterDecomposition): boolean {
+  if (detail.matchedPlanCount <= 0) return false;
+  const yuanDiff =
+    Math.round(detail.priceEffectYuan) + Math.round(detail.structureEffectYuan) !==
+    Math.round(detail.totalDeltaYuan);
+  const toTenths = (v: number) => Math.round(Number(v.toFixed(1)) * 10);
+  const pctDiff =
+    detail.totalDeltaPct !== null &&
+    detail.priceEffectPct !== null &&
+    detail.structureEffectPct !== null &&
+    toTenths(detail.priceEffectPct) + toTenths(detail.structureEffectPct) !==
+      toTenths(detail.totalDeltaPct);
+  return yuanDiff || pctDiff;
+}
+
 /** 刊物风单行印刷公式摘要条：整体均价变动 = 价格效应 + 结构效应。 */
 function EditorialEquationStrip({ detail }: { detail: CommunityQuarterDecomposition }) {
   const hasMatched = detail.matchedPlanCount > 0;
-  const eqSymbol =
-    hasMatched &&
-    Math.round(detail.priceEffectYuan) + Math.round(detail.structureEffectYuan) !==
-      Math.round(detail.totalDeltaYuan)
-      ? '≈'
-      : '=';
+  const hasRoundingDiff = hasDisplayRoundingDiff(detail);
+  const eqSymbol = hasRoundingDiff ? '≈' : '=';
   return (
-    <div className="re-q-eq-strip">
-      <div className="re-q-eq-metric">
-        <span className="re-q-eq-label">
-          <span>整体均价变动</span>
-          <HelpTooltip title={TOTAL_HELP} />
-        </span>
-        <span className={`re-q-eq-value ${quarterlyToneClass(detail.totalDeltaYuan)}`}>
-          {formatSignedYuan(detail.totalDeltaYuan)}
-          <span className="re-q-eq-unit">
-            {' '}
-            元/㎡ ({formatSignedQuarterPct(detail.totalDeltaPct)})
+    <div className="re-q-eq-wrap">
+      <div className="re-q-eq-strip">
+        <div className="re-q-eq-metric">
+          <span className="re-q-eq-label">
+            <span>整体均价变动</span>
+            <HelpTooltip title={TOTAL_HELP} />
           </span>
-        </span>
-      </div>
-
-      <span
-        className="re-q-eq-op"
-        aria-hidden="true"
-        title={eqSymbol === '≈' ? '分项各自四舍五入，可能与总变动相差 ±1 元' : undefined}
-      >
-        {eqSymbol}
-      </span>
-
-      <div className="re-q-eq-metric">
-        <span className="re-q-eq-label">
-          <span
-            className="re-q-swatch"
-            style={{ background: EDITORIAL_DECOMPOSITION_PALETTE.price }}
-          />
-          <span>
-            价格效应（{hasMatched ? `${detail.matchedPlanCount} 个共同户型` : '无共同户型'}）
+          <span className={`re-q-eq-value ${quarterlyToneClass(detail.totalDeltaYuan)}`}>
+            {formatSignedYuan(detail.totalDeltaYuan)}
+            <span className="re-q-eq-unit">
+              {' '}
+              元/㎡ ({formatSignedQuarterPct(detail.totalDeltaPct)})
+            </span>
           </span>
-          <HelpTooltip title={PRICE_HELP} />
-        </span>
+        </div>
+
         <span
-          className={`re-q-eq-value ${
-            hasMatched ? quarterlyToneClass(detail.priceEffectYuan) : 're-q-flat'
-          }`}
+          className="re-q-eq-op"
+          aria-hidden="true"
+          title={hasRoundingDiff ? '各项独立四舍五入，显示之和可能存在细微取整差' : undefined}
         >
-          {hasMatched ? (
-            <>
-              {formatSignedYuan(detail.priceEffectYuan)}
-              <span className="re-q-eq-unit">
-                {' '}
-                元/㎡ ({formatSignedQuarterPct(detail.priceEffectPct)})
-              </span>
-            </>
-          ) : (
-            '—'
-          )}
+          {eqSymbol}
         </span>
-      </div>
 
-      <span className="re-q-eq-op" aria-hidden="true">
-        +
-      </span>
-
-      <div className="re-q-eq-metric">
-        <span className="re-q-eq-label">
-          <span
-            className="re-q-swatch"
-            style={{ background: EDITORIAL_DECOMPOSITION_PALETTE.structure }}
-          />
-          <span>结构效应（占比与进出）</span>
-          <HelpTooltip title={STRUCTURE_HELP} />
-        </span>
-        <span className={`re-q-eq-value ${quarterlyToneClass(detail.structureEffectYuan)}`}>
-          {formatSignedYuan(detail.structureEffectYuan)}
-          <span className="re-q-eq-unit">
-            {' '}
-            元/㎡ ({formatSignedQuarterPct(detail.structureEffectPct)})
+        <div className="re-q-eq-metric">
+          <span className="re-q-eq-label">
+            <span
+              className="re-q-swatch"
+              style={{ background: EDITORIAL_DECOMPOSITION_PALETTE.price }}
+            />
+            <span>
+              价格效应（{hasMatched ? `${detail.matchedPlanCount} 个共同户型` : '无共同户型'}）
+            </span>
+            <HelpTooltip title={PRICE_HELP} />
           </span>
+          <span
+            className={`re-q-eq-value ${
+              hasMatched ? quarterlyToneClass(detail.priceEffectYuan) : 're-q-flat'
+            }`}
+          >
+            {hasMatched ? (
+              <>
+                {formatSignedYuan(detail.priceEffectYuan)}
+                <span className="re-q-eq-unit">
+                  {' '}
+                  元/㎡ ({formatSignedQuarterPct(detail.priceEffectPct)})
+                </span>
+              </>
+            ) : (
+              '—'
+            )}
+          </span>
+        </div>
+
+        <span className="re-q-eq-op" aria-hidden="true">
+          +
         </span>
+
+        <div className="re-q-eq-metric">
+          <span className="re-q-eq-label">
+            <span
+              className="re-q-swatch"
+              style={{ background: EDITORIAL_DECOMPOSITION_PALETTE.structure }}
+            />
+            <span>结构效应（占比与进出）</span>
+            <HelpTooltip title={STRUCTURE_HELP} />
+          </span>
+          <span className={`re-q-eq-value ${quarterlyToneClass(detail.structureEffectYuan)}`}>
+            {formatSignedYuan(detail.structureEffectYuan)}
+            <span className="re-q-eq-unit">
+              {' '}
+              元/㎡ ({formatSignedQuarterPct(detail.structureEffectPct)})
+            </span>
+          </span>
+        </div>
       </div>
+
+      {hasRoundingDiff ? (
+        <p className="re-q-rounding-hint">
+          注：各项独立四舍五入，显示之和与总变动存在细微取整差（原始精度严格闭合）。
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -371,25 +391,24 @@ export function CommunityQuarterlyDrilldown({
       aria-label={`${detail.communityName} ${detail.quarter} ${modeWord}拆解`}
     >
       <div className="re-q-drawer-head">
-        <div className="re-q-drawer-heading">
+        <div className="re-q-drawer-top">
           <h3 className="re-q-drawer-title">
             {detail.quarter} 分户型{modeWord}拆解
           </h3>
-          <span className="re-q-drawer-meta">
-            对比 {detail.baseQuarter}（{detail.baseDealCount} 套，均价{' '}
-            {formatYuan(detail.baseAvgPrice)} 元/㎡）→ {detail.quarter}（
-            {detail.curDealCount} 套，均价 {formatYuan(detail.curAvgPrice)} 元/㎡）
-          </span>
+          <button
+            type="button"
+            className="re-q-close-link"
+            data-export-ignore="true"
+            onClick={onBack}
+          >
+            收起明细
+          </button>
         </div>
-
-        <button
-          type="button"
-          className="re-q-close-link"
-          data-export-ignore="true"
-          onClick={onBack}
-        >
-          收起明细
-        </button>
+        <span className="re-q-drawer-meta">
+          对比 {detail.baseQuarter}（{detail.baseDealCount} 套，均价{' '}
+          {formatYuan(detail.baseAvgPrice)} 元/㎡）→ {detail.quarter}（
+          {detail.curDealCount} 套，均价 {formatYuan(detail.curAvgPrice)} 元/㎡）
+        </span>
       </div>
 
       <EditorialEquationStrip detail={detail} />

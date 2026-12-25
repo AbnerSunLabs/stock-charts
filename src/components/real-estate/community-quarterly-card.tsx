@@ -80,6 +80,25 @@ export function CommunityQuarterlyCard({
     }
   }, [selectedQuarter]);
 
+  const handleModeChange = useCallback(
+    (nextMode: QuarterCompareMode) => {
+      setMode(nextMode);
+      // 切换口径时若当前选中季度在新口径下无对比数据，立即清除选中态，避免切回旧口径时意外重开下钻
+      if (
+        selectedQuarter &&
+        !decomposeCommunityQuarterPair(
+          communityDeals,
+          selectedCommunity,
+          selectedQuarter,
+          nextMode
+        )
+      ) {
+        setSelectedQuarter(null);
+      }
+    },
+    [communityDeals, selectedCommunity, selectedQuarter]
+  );
+
   const handleSelectQuarter = useCallback((quarter: string) => {
     setSelectedQuarter(prev => (prev === quarter ? null : quarter));
   }, []);
@@ -103,7 +122,7 @@ export function CommunityQuarterlyCard({
     <RealEstateChartCard
       anchorId="quarterlyHeading"
       title="小区季度均价与结构拆解"
-      subtitle={`${selectedCommunity} · 黑线为整体均价${modeWord}，柱体拆分为价格效应与结构效应`}
+      subtitle={`${selectedCommunity} · 折线为整体均价${modeWord}，柱体拆分为价格效应与结构效应`}
       asOfDate={overview.latestDealDate ?? '暂无'}
       disableDownload={overview.totalDealCount === 0}
       controls={
@@ -121,7 +140,7 @@ export function CommunityQuarterlyCard({
               type="button"
               className="re-seg-btn"
               aria-pressed={mode === 'qoq'}
-              onClick={() => setMode('qoq')}
+              onClick={() => handleModeChange('qoq')}
             >
               环比
             </button>
@@ -129,7 +148,7 @@ export function CommunityQuarterlyCard({
               type="button"
               className="re-seg-btn"
               aria-pressed={mode === 'yoy'}
-              onClick={() => setMode('yoy')}
+              onClick={() => handleModeChange('yoy')}
             >
               同比
             </button>

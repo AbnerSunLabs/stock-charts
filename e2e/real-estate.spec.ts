@@ -333,17 +333,18 @@ test.describe('西安楼市数据看板', () => {
 
     // 校验小区下拉框仅展示纯小区名，不带「（X 条）」计数后缀
     await expect(quarterlyCard.locator('.ant-select-selection-item')).toHaveText('中海天谷时代');
-    const q2ColBtn = quarterlyCard.getByRole('button', { name: '查看 2026-Q2 环比拆解' });
+    const q2ColBtn = quarterlyCard.getByRole('button', { name: /查看 2026-Q2 环比拆解/ });
     await expect(q2ColBtn).toBeVisible();
 
-    // 先打开上方财政下钻，再点击 2026-Q2 柱点展开下方季度下钻，验证按一次 Esc 仅关闭当前季度下钻而不误关财政下钻
+    // 混合交互回归：先用键盘打开财政下钻（返回按钮自动获焦），再用鼠标点季度柱，按一次 Esc 必须先关闭季度下钻而不误关财政
     const fiscalSankey = page.getByRole('region', { name: '国家财政收支结构' });
-    await fiscalSankey
-      .locator('.re-sankey-node', { hasText: '土地与房产相关税' })
-      .click({ force: true });
+    const landNode = fiscalSankey.locator('.re-sankey-node', { hasText: '国有土地出让收入' });
+    await landNode.focus();
+    await page.keyboard.press('Enter');
     await expect(fiscalSankey.locator('.re-drill-panel')).toBeVisible();
+    await expect(fiscalSankey.getByRole('button', { name: '返回收支全景' })).toBeFocused();
 
-    // 点击 2026-Q2 季度柱点无缝展开下方三线表拆解，验证价格效应、结构效应、百分点单位与直白缺成交标签
+    // 用鼠标点击 2026-Q2 季度柱点无缝展开下方三线表拆解
     await q2ColBtn.click();
 
     const drillPanel = quarterlyCard.locator('.re-drill-panel');
@@ -357,7 +358,15 @@ test.describe('西安楼市数据看板', () => {
     await expect(drillPanel.getByText('上期无成交').first()).toBeVisible();
     await expect(drillPanel.getByText('两期无成交').first()).toBeVisible();
 
-    // 切换顶部「同比」：2025-Q2 仅 118㎡，2026-Q2 仅 128/132㎡，无缝刷新为同比拆解并提示无共同成交户型
+    // 紧接着直接按一次 Esc：焦点已随鼠标点击离开财政面板，故应仅关闭季度下钻、保留财政下钻
+    await page.keyboard.press('Escape');
+    await expect(drillPanel).toHaveCount(0);
+    await expect(q2ColBtn).toBeFocused();
+    await expect(fiscalSankey.locator('.re-drill-panel')).toBeVisible();
+
+    // 再次点开 2026-Q2 并切换顶部「同比」：2025-Q2 仅 118㎡，2026-Q2 仅 128/132㎡，无缝刷新为同比拆解并提示无共同成交户型
+    await q2ColBtn.click();
+    await expect(drillPanel).toBeVisible();
     await quarterlyCard.getByRole('button', { name: '同比', exact: true }).click();
     await expect(drillPanel.getByText('2026-Q2 分户型同比拆解')).toBeVisible();
     await expect(drillPanel.getByText(/这两期没有共同成交的户型/)).toBeVisible();
@@ -389,7 +398,7 @@ test.describe('西安楼市数据看板', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
 
     // 按一次 Esc 仅收起季度下钻并恢复焦点到对应季度柱点，后续长按重复事件不会误关上方财政下钻
-    const q2YoyBtn = quarterlyCard.getByRole('button', { name: '查看 2026-Q2 同比拆解' });
+    const q2YoyBtn = quarterlyCard.getByRole('button', { name: /查看 2026-Q2 同比拆解/ });
     await page.keyboard.press('Escape');
     await expect(drillPanel).toHaveCount(0);
     await expect(q2YoyBtn).toBeFocused();
@@ -401,8 +410,16 @@ test.describe('西安楼市数据看板', () => {
     await expect(fiscalSankey.locator('.re-drill-panel')).toBeVisible();
     await fiscalSankey.getByRole('button', { name: '返回收支全景' }).click();
 
-    // 切回环比后验证下方「成交面积」筛选不影响上方季度拆解，而「成交小区」选具体小区会联动上方
+    // 切回环比后验证：点开 2026-Q3（无同比数据），切「同比」后明细消失，再切回「环比」不会自动复活
     await quarterlyCard.getByRole('button', { name: '环比', exact: true }).click();
+    await quarterlyCard.getByRole('button', { name: /查看 2026-Q3 环比拆解/ }).click();
+    await expect(drillPanel).toBeVisible();
+    await quarterlyCard.getByRole('button', { name: '同比', exact: true }).click();
+    await expect(drillPanel).toHaveCount(0);
+    await quarterlyCard.getByRole('button', { name: '环比', exact: true }).click();
+    await expect(drillPanel).toHaveCount(0);
+
+    // 验证下方「成交面积」筛选不影响上方季度拆解，而「成交小区」选具体小区会联动上方
     const archiveCard = page.locator('section[aria-label="小区成交价"]');
     await archiveCard.locator('.ant-select').nth(0).click();
     await page.locator('.ant-select-item-option', { hasText: '133–134㎡' }).click();
@@ -422,7 +439,7 @@ test.describe('西安楼市数据看板', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/view/real-estate');
     await expect(quarterlyCard).toBeVisible();
-    await quarterlyCard.getByRole('button', { name: '查看 2026-Q2 环比拆解' }).click();
+    await quarterlyCard.getByRole('button', { name: /查看 2026-Q2 环比拆解/ }).click();
     const mobileDrill = quarterlyCard.locator('.re-drill-panel');
     await expect(mobileDrill).toBeVisible();
     const mobileList = mobileDrill.locator('.re-q-mobile-list');

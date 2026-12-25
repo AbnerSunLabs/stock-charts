@@ -7,7 +7,10 @@ import {
   toQuarterKey,
 } from '@/lib/real-estate/community-quarterly';
 import { registerDrilldownEscHandler } from '@/lib/real-estate/drilldown-esc-stack';
-import { formatSharePair } from '@/components/real-estate/community-quarterly-drilldown';
+import {
+  formatSharePair,
+  hasDisplayRoundingDiff,
+} from '@/components/real-estate/community-quarterly-drilldown';
 import type { CommunityDealRow } from '@/lib/real-estate/types';
 
 function makeDeal(
@@ -201,6 +204,43 @@ describe('community-quarterly', () => {
     expect(
       decomposeCommunityQuarterPair(sparseDeals, '中国铁建西派樘樾', '2025-Q3', 'qoq')
     ).toBeNull();
+  });
+
+  test('「全部」模式补全首尾之间的无成交空季，防止跨期等距压缩与误连线', () => {
+    const gapDeals = [
+      makeDeal(1, '中海天谷时代', '2024-05-10', 118, 20000),
+      makeDeal(2, '中海天谷时代', '2024-11-10', 118, 19500),
+      makeDeal(3, '中海天谷时代', '2025-05-10', 118, 19000),
+      makeDeal(4, '中海天谷时代', '2025-11-10', 118, 18500),
+    ];
+    const overview = buildCommunityQuarterlyOverview(gapDeals, '中海天谷时代', 'all');
+    expect(overview.rows.map(r => r.quarter)).toEqual([
+      '2024-Q2',
+      '2024-Q3',
+      '2024-Q4',
+      '2025-Q1',
+      '2025-Q2',
+      '2025-Q3',
+      '2025-Q4',
+    ]);
+    expect(overview.rows.map(r => r.dealCount)).toEqual([1, 0, 1, 0, 1, 0, 1]);
+    expect(overview.rows[4].yoy).not.toBeNull();
+    expect(overview.rows[5].yoy).toBeNull();
+    expect(overview.rows[6].yoy).not.toBeNull();
+  });
+
+  test('展示取整差检测同时覆盖元/㎡整数差与百分比 1 位小数差', () => {
+    // 2026-Q2 环比：-340 = +105 + (-445) 且 -1.8% = +0.6% + (-2.4%)，无取整差
+    const q2 = decomposeCommunityQuarterPair(TIANGU_28_DEALS, '中海天谷时代', '2026-Q2', 'qoq');
+    expect(q2 && hasDisplayRoundingDiff(q2)).toBe(false);
+
+    // 2026-Q4 环比：元值 -35 vs (-198 + 164 = -34)，存在 1 元取整差
+    const q4 = decomposeCommunityQuarterPair(TIANGU_28_DEALS, '中海天谷时代', '2026-Q4', 'qoq');
+    expect(q4 && hasDisplayRoundingDiff(q4)).toBe(true);
+
+    // 2025-Q4 环比：元值恰好闭合，但百分比 -3.6% vs (-4.0% + 0.3% = -3.7%) 存在 0.1% 取整差
+    const y25q4 = decomposeCommunityQuarterPair(TIANGU_28_DEALS, '中海天谷时代', '2025-Q4', 'qoq');
+    expect(y25q4 && hasDisplayRoundingDiff(y25q4)).toBe(true);
   });
 
   test('忽略异常面积或单价为非正数的脏记录，成交套数只统计有效记录', () => {

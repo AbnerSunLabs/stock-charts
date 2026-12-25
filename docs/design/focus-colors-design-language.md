@@ -1,6 +1,6 @@
 # 项目通用设计语言
 
-本规范适用于项目内所有新建或调整的页面，包括列表、表单、详情、工作台和数据展示页。目标是让不同功能共享同一种视觉风格，同时根据各自任务安排内容。
+本规范适用于项目内常规新建或调整的页面（列表、表单、详情、工作台与常规数据页）。投研观察看板（`/view/real-estate` 楼市观察、`/view/economy` 经济观察）及同类长文档图表分析页按 `rules/design-system-scope.md` 遵循本机单一真身「投研刊物白纸图表设计规范」（`~/Downloads/code/iSkills-manage/rules/editorial-chart-design-language.md`）。目标是让不同功能共享同一种视觉风格，同时根据各自任务安排内容。
 
 视觉基准来自 `output/index-levels-exploration/linked-demos/05-focus-colors.html`；这里只提取跨页面规则。配套参考样式见 [focus-colors-core.css](focus-colors-core.css)。本规范与该 CSS 是项目现役视觉依据；不代表全站已经完成迁移。
 
