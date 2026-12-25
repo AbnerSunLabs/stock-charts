@@ -1,0 +1,19 @@
+src/lib/charts/sharp-chart-theme.ts
+  s_0827449fdd886f::t_d89f4b67494862 36-42,70,73-74,78,80-81,84,87,92,95,97,99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "03933e382652b459dc95edee6a36ce4ec4bba55a",
+  "prompts": {},
+  "sessions": {
+    "s_0827449fdd886f": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "4e1fef7d-3468-49b2-b218-e24169629156",
+        "model": "grok-4.7"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
