@@ -320,4 +320,92 @@ describe('community-quarterly UI components', () => {
     });
     expect(container.querySelector('.re-q-drawer')).toBeNull();
   });
+
+  test('同一已获焦季度连续点击两次后再按 Tab，新聚焦季度仍正常显示键盘高亮与数值浮层', () => {
+    const overview = buildCommunityQuarterlyOverview(SAMPLE_DEALS, '中海天谷时代', '2026');
+    const onSelectQuarter = jest.fn();
+
+    act(() => {
+      root.render(
+        createElement(CommunityQuarterlyChart, {
+          communityName: '中海天谷时代',
+          mode: 'qoq',
+          rows: overview.rows,
+          selectedQuarter: null,
+          onSelectQuarter,
+          registerColumnRef: jest.fn(),
+        })
+      );
+    });
+
+    const q2Col = container.querySelector(
+      '[role="button"][aria-label^="查看 2026-Q2 环比拆解"]'
+    ) as SVGGElement | null;
+    const q3Col = container.querySelector(
+      '[role="button"][aria-label^="查看 2026-Q3 环比拆解"]'
+    ) as SVGGElement | null;
+    expect(q2Col).not.toBeNull();
+    expect(q3Col).not.toBeNull();
+
+    // 第 1 次点击 Q2（触发 pointerdown + focus + click）
+    act(() => {
+      q2Col?.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      q2Col?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      q2Col?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(q2Col?.classList.contains('is-kb-focus')).toBe(false);
+
+    // 第 2 次点击已获焦的 Q2（仅触发 pointerdown + click，不再触发 focus）
+    act(() => {
+      q2Col?.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      q2Col?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
+    // 接着按 Tab 切到相邻的 Q3
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+      q3Col?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    });
+    expect(q3Col?.classList.contains('is-kb-focus')).toBe(true);
+    const tip = container.querySelector('.re-q-hover-tip');
+    expect(tip).not.toBeNull();
+    expect(tip?.textContent).toContain('2026-Q3');
+  });
+
+  test('触屏轻点派发兼容 mousemove 后不残留悬浮浮层，且正常展开下方明细', () => {
+    act(() => {
+      root.render(
+        createElement(CommunityQuarterlyCard, {
+          communityDeals: SAMPLE_DEALS,
+          estates: ['中海天谷时代'],
+          selectedCommunity: '中海天谷时代',
+          onSelectCommunity: jest.fn(),
+        })
+      );
+    });
+
+    const q2Col = container.querySelector(
+      '[role="button"][aria-label^="查看 2026-Q2 环比拆解"]'
+    ) as SVGGElement | null;
+    expect(q2Col).not.toBeNull();
+
+    const makeTouchPointerEvent = (type: string) => {
+      const ev = new Event(type, { bubbles: true });
+      Object.defineProperty(ev, 'pointerType', { value: 'touch' });
+      return ev;
+    };
+
+    // 复现 Chromium 触屏轻点事件序：pointerdown(touch) → pointermove(touch) → pointerup(touch) → mousemove → focusin → click
+    act(() => {
+      q2Col?.dispatchEvent(makeTouchPointerEvent('pointerdown'));
+      q2Col?.dispatchEvent(makeTouchPointerEvent('pointermove'));
+      q2Col?.dispatchEvent(makeTouchPointerEvent('pointerup'));
+      q2Col?.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 120, clientY: 160 }));
+      q2Col?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      q2Col?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
+    expect(container.querySelector('.re-q-drawer')).not.toBeNull();
+    expect(container.querySelector('.re-q-hover-tip')).toBeNull();
+  });
 });

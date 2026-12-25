@@ -6,7 +6,6 @@ import {
   useState,
   type FocusEvent,
   type KeyboardEvent,
-  type MouseEvent,
   type PointerEvent,
 } from 'react';
 
@@ -229,13 +228,29 @@ export function CommunityQuarterlyChart({
   registerColumnRef,
 }: CommunityQuarterlyChartProps) {
   const stageRef = useRef<HTMLDivElement>(null);
-  const pointerDownRef = useRef(false);
+  // 捕获阶段跟踪最近一次输入方式：任何键盘事件切为 true，任何指针按下切为 false，彻底避免重复点击残留状态
+  const lastInputWasKeyboardRef = useRef(true);
   const [chartW, setChartW] = useState(DEFAULT_CHART_W);
   const [hover, setHover] = useState<HoverState | null>(null);
   const [kbFocusQuarter, setKbFocusQuarter] = useState<string | null>(null);
   const modeWord = mode === 'qoq' ? '环比' : '同比';
   const validRows = rows.filter(r => (mode === 'qoq' ? r.qoq : r.yoy) !== null);
   const hasValidRows = validRows.length > 0;
+
+  useEffect(() => {
+    const onGlobalKeyDown = () => {
+      lastInputWasKeyboardRef.current = true;
+    };
+    const onGlobalPointerDown = () => {
+      lastInputWasKeyboardRef.current = false;
+    };
+    window.addEventListener('keydown', onGlobalKeyDown, true);
+    window.addEventListener('pointerdown', onGlobalPointerDown, true);
+    return () => {
+      window.removeEventListener('keydown', onGlobalKeyDown, true);
+      window.removeEventListener('pointerdown', onGlobalPointerDown, true);
+    };
+  }, []);
 
   useEffect(() => {
     const el = stageRef.current;
@@ -276,20 +291,25 @@ export function CommunityQuarterlyChart({
       : quarter;
 
   const handlePointerDown = (e: PointerEvent<SVGGElement>) => {
-    pointerDownRef.current = true;
-    if (e.pointerType === 'touch') {
+    lastInputWasKeyboardRef.current = false;
+    if (e.pointerType !== 'mouse') {
       setHover(null);
     }
   };
 
-  const handleMouseMove = (idx: number, e: MouseEvent<SVGGElement>) => {
+  // 仅响应支持真实悬停的鼠标指针移动，屏蔽触屏轻点后浏览器派发的兼容 mousemove 事件
+  const handlePointerMove = (idx: number, e: PointerEvent<SVGGElement>) => {
+    if (e.pointerType !== 'mouse') return;
     setHover({ index: idx, x: e.clientX, y: e.clientY, source: 'mouse' });
   };
 
+  const handlePointerLeave = (e: PointerEvent<SVGGElement | HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse') return;
+    setHover(prev => (prev?.source === 'mouse' ? null : prev));
+  };
+
   const handleFocus = (idx: number, quarter: string, e: FocusEvent<SVGGElement>) => {
-    const isPointer = pointerDownRef.current;
-    pointerDownRef.current = false;
-    if (isPointer) {
+    if (!lastInputWasKeyboardRef.current) {
       setKbFocusQuarter(null);
       return;
     }
@@ -321,7 +341,7 @@ export function CommunityQuarterlyChart({
     <div
       ref={stageRef}
       className="re-q-chart-stage"
-      onMouseLeave={() => setHover(prev => (prev?.source === 'mouse' ? null : prev))}
+      onPointerLeave={handlePointerLeave}
     >
       <svg
         className="re-q-svg"
@@ -471,13 +491,11 @@ export function CommunityQuarterlyChart({
               aria-pressed={isSelected}
               aria-label={accessibleSummary}
               onPointerDown={handlePointerDown}
+              onPointerMove={e => handlePointerMove(idx, e)}
+              onPointerLeave={handlePointerLeave}
               onFocus={e => handleFocus(idx, row.quarter, e)}
               onBlur={handleBlur}
               onClick={() => onSelectQuarter(row.quarter)}
-              onMouseMove={e => handleMouseMove(idx, e)}
-              onMouseLeave={() =>
-                setHover(prev => (prev?.source === 'mouse' ? null : prev))
-              }
               onKeyDown={e => handleKeyDown(row.quarter, e)}
             >
               <rect

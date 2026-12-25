@@ -419,6 +419,18 @@ test.describe('西安楼市数据看板', () => {
     await quarterlyCard.getByRole('button', { name: '环比', exact: true }).click();
     await expect(drillPanel).toHaveCount(0);
 
+    // 连续点击同一个已获焦季度（展开再收起）后按 Tab，下一个季度必须恢复键盘高亮并展示数值浮层
+    await q2ColBtn.click();
+    await expect(drillPanel).toBeVisible();
+    await q2ColBtn.click();
+    await expect(drillPanel).toHaveCount(0);
+    await page.keyboard.press('Tab');
+    const q3ColBtn = quarterlyCard.getByRole('button', { name: /查看 2026-Q3 环比拆解/ });
+    await expect(q3ColBtn).toBeFocused();
+    await expect(q3ColBtn).toHaveClass(/is-kb-focus/);
+    await expect(quarterlyCard.locator('.re-q-hover-tip')).toBeVisible();
+    await expect(quarterlyCard.locator('.re-q-hover-tip')).toContainText('2026-Q3');
+
     // 验证下方「成交面积」筛选不影响上方季度拆解，而「成交小区」选具体小区会联动上方
     const archiveCard = page.locator('section[aria-label="小区成交价"]');
     await archiveCard.locator('.ant-select').nth(0).click();
@@ -436,22 +448,57 @@ test.describe('西安楼市数据看板', () => {
     await page.locator('.ant-select-item-option', { hasText: '中海天谷时代' }).click();
     await expect(q2ColBtn).toBeVisible();
 
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/view/real-estate');
-    await expect(quarterlyCard).toBeVisible();
-    await quarterlyCard.getByRole('button', { name: /查看 2026-Q2 环比拆解/ }).click();
-    const mobileDrill = quarterlyCard.locator('.re-drill-panel');
-    await expect(mobileDrill).toBeVisible();
-    const mobileList = mobileDrill.locator('.re-q-mobile-list');
-    await expect(mobileList.getByText('单价变化 (元/㎡)').first()).toBeVisible();
-    await expect(mobileList.getByText('+200')).toBeVisible();
-    const overflow = await page.evaluate(() => {
-      const card = document.querySelector('section[aria-label="小区季度均价与结构拆解"]');
-      const pageOverflow = document.documentElement.scrollWidth > window.innerWidth;
-      const cardOverflow = card ? card.scrollWidth > card.clientWidth + 1 : false;
-      return pageOverflow || cardOverflow;
+    const touchContext = await page.context().browser()!.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
     });
-    expect(overflow).toBe(false);
+    try {
+      await touchContext.addCookies([
+        {
+          name: `sb-${supabaseHost}-auth-token`,
+          value: encodedSession,
+          domain: '127.0.0.1',
+          path: '/',
+        },
+      ]);
+      const mobilePage = await touchContext.newPage();
+      await mockPublicRealEstateApis(mobilePage);
+      await mobilePage.route('**/auth/v1/user*', (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(fakeSession.user),
+        })
+      );
+      await mobilePage.route('**/rest/v1/real_estate_community_deals*', (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(mockCommunityDeals),
+        })
+      );
+      await mobilePage.goto('/view/real-estate');
+      const mobileCard = mobilePage.locator('section[aria-label="小区季度均价与结构拆解"]');
+      await expect(mobileCard).toBeVisible();
+      // 用真实触屏 tap 点击季度柱点：应展开下方明细且不残留任何固定定位浮层
+      await mobileCard.getByRole('button', { name: /查看 2026-Q2 环比拆解/ }).tap();
+      const mobileDrill = mobileCard.locator('.re-drill-panel');
+      await expect(mobileDrill).toBeVisible();
+      await expect(mobileCard.locator('.re-q-hover-tip')).toHaveCount(0);
+      const mobileList = mobileDrill.locator('.re-q-mobile-list');
+      await expect(mobileList.getByText('单价变化 (元/㎡)').first()).toBeVisible();
+      await expect(mobileList.getByText('+200')).toBeVisible();
+      const overflow = await mobilePage.evaluate(() => {
+        const card = document.querySelector('section[aria-label="小区季度均价与结构拆解"]');
+        const pageOverflow = document.documentElement.scrollWidth > window.innerWidth;
+        const cardOverflow = card ? card.scrollWidth > card.clientWidth + 1 : false;
+        return pageOverflow || cardOverflow;
+      });
+      expect(overflow).toBe(false);
+    } finally {
+      await touchContext.close();
+    }
   });
 
   test('手机端访问西安楼市无横向溢出', async ({ page }) => {
