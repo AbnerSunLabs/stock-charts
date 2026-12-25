@@ -234,7 +234,14 @@ describe('community-quarterly', () => {
       expect(onSecondEsc).toHaveBeenCalledTimes(1);
       expect(onFirstEsc).toHaveBeenCalledTimes(0);
 
-      // 焦点切回第一个下钻后按 Esc，仅关闭第一个
+      // 按住 Esc 不放触发的 repeat 事件不应误关下层仍打开的面板
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', repeat: true, cancelable: true })
+      );
+      expect(onFirstEsc).toHaveBeenCalledTimes(0);
+      expect(onSecondEsc).toHaveBeenCalledTimes(1);
+
+      // 松手后聚焦第一个下钻再独立按 Esc，仅关闭第一个
       firstBtn.focus();
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
       expect(onFirstEsc).toHaveBeenCalledTimes(1);

@@ -30,6 +30,7 @@ function resolveTargetEntry(): DrilldownEscEntry | null {
 function handleWindowKeyDown(e: KeyboardEvent): void {
   if (
     e.key !== 'Escape' ||
+    e.repeat ||
     e.defaultPrevented ||
     document.querySelector('.ant-select-open')
   ) {

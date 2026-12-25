@@ -377,10 +377,15 @@ test.describe('西安楼市数据看板', () => {
     expect(narrowScrollCheck).toEqual({ overflowX: 'auto', reachedEnd: true });
     await page.setViewportSize({ width: 1280, height: 800 });
 
-    // 按一次 Esc 仅返回季度总览并恢复焦点，上方财政下钻仍保持展开
+    // 按一次 Esc 仅返回季度总览并恢复焦点，后续长按重复事件不会误关上方财政下钻
     await page.keyboard.press('Escape');
     await expect(drillPanel).toHaveCount(0);
     await expect(q2QoqBtn).toBeFocused();
+    await page.evaluate(() => {
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', repeat: true, cancelable: true })
+      );
+    });
     await expect(fiscalSankey.locator('.re-drill-panel')).toBeVisible();
     await fiscalSankey.getByRole('button', { name: '返回收支全景' }).click();
 
