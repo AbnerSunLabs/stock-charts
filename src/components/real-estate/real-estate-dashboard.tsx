@@ -37,6 +37,7 @@ const SHORTCUT_ITEMS: Array<{ id: string; label: string }> = [
   { id: 'volHeading', label: '西安二手住宅网签' },
   { id: 'lprHeading', label: '5 年期以上 LPR' },
   { id: 'landHeading', label: '西安住宅用地出让' },
+  { id: 'quarterlyHeading', label: '季度结构拆解' },
   { id: 'archiveHeading', label: '小区成交价' },
   { id: 'dealHeading', label: '成交明细' },
 ];
@@ -203,6 +204,12 @@ export function RealEstateDashboard() {
 
   if (!publicData) return null;
 
+  const hasQuarterlyCard =
+    authPhase === 'authenticated' && communityDeals.length > 0;
+  const visibleShortcuts = hasQuarterlyCard
+    ? SHORTCUT_ITEMS
+    : SHORTCUT_ITEMS.filter(item => item.id !== 'quarterlyHeading');
+
   return (
     <div className="re-shell">
       <header className="re-header">
@@ -213,7 +220,7 @@ export function RealEstateDashboard() {
           </p>
         </div>
         <nav className="re-shortcuts" aria-label="本页图表快捷入口">
-          {SHORTCUT_ITEMS.map((item) => (
+          {visibleShortcuts.map(item => (
             <a key={item.id} href={`#${item.id}`} className="re-shortcut-btn">
               {item.label}
             </a>

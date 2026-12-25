@@ -329,9 +329,22 @@
 }
 
 .research-content:has(.index-levels),
-.research-content:has(.sunburst-page),
-.research-content:has(.re-shell) {
+.research-content:has(.sunburst-page) {
   padding-top: 16px;
+}
+
+/* 投研观察看板（楼市观察 / 经济观察）采用刊物白纸风：右侧主画布纯白无缝铺开 */
+.research-stage:has(.re-shell, .eco-shell) {
+  background: var(--bg-card);
+}
+
+[data-theme='dark'] .research-stage:has(.re-shell, .eco-shell) {
+  background: #141923;
+}
+
+.research-content:has(.re-shell, .eco-shell) {
+  padding-top: 28px;
+  padding-bottom: 56px;
 }
 
 .research-stage:has(.grid-shell) {

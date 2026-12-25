@@ -26,6 +26,7 @@ import {
   sharpHollowDot,
 } from '@/lib/charts/sharp-chart-theme';
 import { toSafeExternalUrl } from '@/lib/real-estate/analytics';
+import { registerDrilldownEscHandler } from '@/lib/real-estate/drilldown-esc-stack';
 import type {
   FiscalDrilldownDetail,
   FiscalDrilldownHistoryPoint,
@@ -66,7 +67,10 @@ export function FiscalDrilldownPanel({
   onBack,
   onSelectYear,
 }: FiscalDrilldownPanelProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
   const backBtnRef = useRef<HTMLButtonElement>(null);
+  const onBackRef = useRef(onBack);
+  onBackRef.current = onBack;
 
   useEffect(() => {
     if (autoFocusClose) {
@@ -74,19 +78,14 @@ export function FiscalDrilldownPanel({
     }
   }, [autoFocusClose]);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (
-        e.key === 'Escape' &&
-        !e.defaultPrevented &&
-        !document.querySelector('.ant-select-open')
-      ) {
-        onBack();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onBack]);
+  useEffect(
+    () =>
+      registerDrilldownEscHandler(
+        () => panelRef.current,
+        () => onBackRef.current()
+      ),
+    []
+  );
 
   const safeSourceUrl = toSafeExternalUrl(detail.sourceUrl);
   const isPeakYear =
@@ -98,6 +97,7 @@ export function FiscalDrilldownPanel({
 
   return (
     <div
+      ref={panelRef}
       className="re-drill-panel"
       role="region"
       aria-label={`${detail.name}下钻详情`}

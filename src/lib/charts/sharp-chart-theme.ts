@@ -33,6 +33,13 @@ export const SHARP_PALETTE = {
   barMuted: 'var(--chart-bar-muted)',
 } as const;
 
+/** 结构拆解类图表专用配色（价格/主项效应蓝柱 + 结构/次项效应琥珀柱 + 总量墨黑折线）。 */
+export const EDITORIAL_DECOMPOSITION_PALETTE = {
+  price: '#4263eb',
+  structure: '#e89f1c',
+  totalLine: 'var(--editorial-ink, #1a1a1a)',
+} as const;
+
 /** 70 城多城市高亮色板（最多 8 城，前 6 默认城色相最大间距分离）。 */
 export const SHARP_CITY_PALETTE: readonly string[] = [
   SHARP_PALETTE.cobalt,
@@ -60,36 +67,36 @@ export const SHARP_STROKE = {
 /** 柱状图顶部微倒角，彻底告别充气大圆角。 */
 export const SHARP_BAR_RADIUS: [number, number, number, number] = [1, 1, 0, 0];
 
-/** 网格线：仅保留极细横向参考线，去噪不抢戏。 */
+/** 网格线：仅保留极淡水平发丝参考线，去噪不抢戏（对齐刊物白纸风规范）。 */
 export const SHARP_GRID_PROPS = {
   vertical: false,
-  stroke: 'var(--border-subtle)',
-  strokeOpacity: 0.8,
+  stroke: 'var(--editorial-hairline, #eceef2)',
+  strokeOpacity: 1,
   strokeWidth: 1,
 } as const;
 
-/** X 轴：保留 1px 清晰底线与 4px 精密短刻度。 */
+/** X 轴：保留极轻 1px 底线与 4px 精密短刻度。 */
 export const SHARP_X_AXIS_PROPS = {
-  axisLine: { stroke: 'var(--border-muted)', strokeWidth: 1 },
-  tickLine: { stroke: 'var(--border-muted)', strokeWidth: 1 },
+  axisLine: { stroke: 'var(--editorial-border, #d9dde6)', strokeWidth: 1 },
+  tickLine: { stroke: 'var(--editorial-border, #d9dde6)', strokeWidth: 1 },
   tickSize: 4,
   tickMargin: 6,
-  tick: { fontSize: 11, fill: 'var(--text-muted)' },
+  tick: { fontSize: 11, fill: 'var(--editorial-ink-3, #858c99)' },
 } as const;
 
-/** Y 轴：去掉两侧竖框与刻度须，采用开放式投研排版。 */
+/** Y 轴：去掉两侧竖框与刻度须，采用开放式刊物排版。 */
 export const SHARP_Y_AXIS_PROPS = {
   axisLine: false,
   tickLine: false,
   tickMargin: 6,
-  tick: { fontSize: 11, fill: 'var(--text-muted)' },
+  tick: { fontSize: 11, fill: 'var(--editorial-ink-3, #858c99)' },
 } as const;
 
-/** 0 轴 / 正负分界实线（较虚线更利落）。 */
+/** 0 轴 / 正负分界实线（干脆利落的 1px 深墨色实线）。 */
 export const SHARP_ZERO_LINE_PROPS = {
-  stroke: 'var(--text-muted)',
+  stroke: 'var(--editorial-zero, #333842)',
   strokeWidth: 1,
-  strokeOpacity: 0.65,
+  strokeOpacity: 1,
 } as const;
 
 /** 基准参考虚线（如定基 100 线、周期起点 T=0 竖线）。 */

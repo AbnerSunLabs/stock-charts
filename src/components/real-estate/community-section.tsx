@@ -24,11 +24,13 @@ import {
   buildCommunityScatter,
   type CommunityScatterPoint,
 } from '@/lib/real-estate/analytics';
+import { DEFAULT_QUARTERLY_COMMUNITY } from '@/lib/real-estate/community-quarterly';
 import type {
   CommunityDealRow,
   CommunitySizeOption,
 } from '@/lib/real-estate/types';
 
+import { CommunityQuarterlyCard } from './community-quarterly-card';
 import { RealEstateChartCard } from './real-estate-chart-card';
 import { RealEstateTooltipCard } from './tooltip-card';
 
@@ -61,15 +63,44 @@ export function CommunitySection({
   const [sizeRange, setSizeRange] = useState<CommunitySizeOption>('all');
   const [estate, setEstate] = useState<string>('');
   const [month, setMonth] = useState<string>('');
+  const [quarterlyCommunity, setQuarterlyCommunity] = useState<string>(
+    DEFAULT_QUARTERLY_COMMUNITY
+  );
 
-  const estates = useMemo(
-    () => Array.from(new Set(communityDeals.map((d) => d.community_name))),
-    [communityDeals]
-  );
+  const estates = useMemo(() => {
+    const unique = Array.from(new Set(communityDeals.map(d => d.community_name)));
+    const priority = Object.keys(COMMUNITY_COLORS);
+    return unique.sort((a, b) => {
+      const ia = priority.indexOf(a);
+      const ib = priority.indexOf(b);
+      if (ia >= 0 && ib >= 0) return ia - ib;
+      if (ia >= 0) return -1;
+      if (ib >= 0) return 1;
+      return a.localeCompare(b, 'zh-CN');
+    });
+  }, [communityDeals]);
+
+  const activeQuarterlyCommunity = useMemo(() => {
+    if (estates.length === 0) return '';
+    if (estates.includes(quarterlyCommunity)) return quarterlyCommunity;
+    if (estates.includes(DEFAULT_QUARTERLY_COMMUNITY)) {
+      return DEFAULT_QUARTERLY_COMMUNITY;
+    }
+    return estates[0];
+  }, [estates, quarterlyCommunity]);
+
   const months = useMemo(
-    () => Array.from(new Set(communityDeals.map((d) => d.ym))).sort().reverse(),
+    () => Array.from(new Set(communityDeals.map(d => d.ym))).sort().reverse(),
     [communityDeals]
   );
+
+  const handleEstateFilterChange = (val: string) => {
+    setEstate(val);
+    // 下方选中具体小区时同步联动上方季度拆解；选回「全部小区」时上方保留当前单小区，避免跨小区混算
+    if (val) {
+      setQuarterlyCommunity(val);
+    }
+  };
 
   const { rows, points, ticks } = useMemo(
     () => buildCommunityScatter(communityDeals, sizeRange, estate, month),
@@ -82,50 +113,60 @@ export function CommunitySection({
     : '登录后查看';
 
   return (
-    <RealEstateChartCard
-      anchorId="archiveHeading"
-      title="小区成交价"
-      subtitle="重点关注小区二手房成交单价散点分布与逐笔成交明细"
-      asOfDate={latestCommunityDate}
-      disableDownload={!isAuthenticated || communityDeals.length === 0}
-      controls={
-        isAuthenticated ? (
-          <>
-            <Select<CommunitySizeOption>
-              aria-label="成交面积"
-              value={sizeRange}
-              style={{ width: 118 }}
-              options={[
-                { value: 'all', label: '全部面积' },
-                { value: 'near', label: '125–144㎡' },
-                { value: 'exact', label: '133–134㎡' },
-              ]}
-              onChange={(val) => setSizeRange(val)}
-            />
-            <Select<string>
-              aria-label="成交小区"
-              value={estate}
-              style={{ width: 184 }}
-              popupMatchSelectWidth={false}
-              options={[
-                { value: '', label: '全部小区' },
-                ...estates.map((name) => ({ value: name, label: name })),
-              ]}
-              onChange={(val) => setEstate(val)}
-            />
-            <Select<string>
-              aria-label="成交月份"
-              value={month}
-              style={{ width: 118 }}
-              options={[
-                { value: '', label: '全部月份' },
-                ...months.map((m) => ({ value: m, label: m })),
-              ]}
-              onChange={(val) => setMonth(val)}
-            />
-          </>
-        ) : undefined
-      }
+    <>
+      {isAuthenticated && activeQuarterlyCommunity ? (
+        <CommunityQuarterlyCard
+          communityDeals={communityDeals}
+          estates={estates}
+          selectedCommunity={activeQuarterlyCommunity}
+          onSelectCommunity={setQuarterlyCommunity}
+        />
+      ) : null}
+
+      <RealEstateChartCard
+        anchorId="archiveHeading"
+        title="小区成交价"
+        subtitle="重点关注小区二手房成交单价散点分布与逐笔成交明细"
+        asOfDate={latestCommunityDate}
+        disableDownload={!isAuthenticated || communityDeals.length === 0}
+        controls={
+          isAuthenticated ? (
+            <>
+              <Select<CommunitySizeOption>
+                aria-label="成交面积"
+                value={sizeRange}
+                style={{ width: 118 }}
+                options={[
+                  { value: 'all', label: '全部面积' },
+                  { value: 'near', label: '125–144㎡' },
+                  { value: 'exact', label: '133–134㎡' },
+                ]}
+                onChange={val => setSizeRange(val)}
+              />
+              <Select<string>
+                aria-label="成交小区"
+                value={estate}
+                style={{ width: 184 }}
+                popupMatchSelectWidth={false}
+                options={[
+                  { value: '', label: '全部小区' },
+                  ...estates.map(name => ({ value: name, label: name })),
+                ]}
+                onChange={handleEstateFilterChange}
+              />
+              <Select<string>
+                aria-label="成交月份"
+                value={month}
+                style={{ width: 118 }}
+                options={[
+                  { value: '', label: '全部月份' },
+                  ...months.map(m => ({ value: m, label: m })),
+                ]}
+                onChange={val => setMonth(val)}
+              />
+            </>
+          ) : undefined
+        }
       notes={
         <>
           <p>
@@ -332,5 +373,6 @@ export function CommunitySection({
         </>
       )}
     </RealEstateChartCard>
+    </>
   );
 }
