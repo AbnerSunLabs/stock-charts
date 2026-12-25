@@ -1,0 +1,23 @@
+__tests__/real-estate/community-quarterly.test.ts
+  s_9827b5d65c1407::t_b032395cac8c9d 237-244
+e2e/real-estate.spec.ts
+  s_9827b5d65c1407::t_a685a61a287f06 380,384-388
+src/lib/real-estate/drilldown-esc-stack.ts
+  s_9827b5d65c1407::t_f6efbae7d3efc1 33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "f0b996534874175fd915956e5a7efb6d0dea4021",
+  "prompts": {},
+  "sessions": {
+    "s_9827b5d65c1407": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ac2f-85ac-7853-b90e-27d7e2aff52d",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
