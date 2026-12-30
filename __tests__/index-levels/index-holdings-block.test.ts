@@ -167,7 +167,7 @@ describe('前十大持仓区块', () => {
     expect(body()?.dataset.callouts).toBe('true');
   });
 
-  it.each(['HSI.HI', 'HSHCI.HI', 'SPX.OTH', 'USDCNH.OTH'])(
+  it.each(['HSI.HI', 'HSHCI.HI', 'USDCNH.OTH'])(
     '%s 不在持仓名单里：不发请求，接口出错也不出区块',
     async (code) => {
       mockedFetch.mockRejectedValue(new Error('PostgrestError'));

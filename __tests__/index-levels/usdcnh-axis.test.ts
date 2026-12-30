@@ -15,6 +15,6 @@ describe('美元兑人民币纵轴', () => {
   });
 
   it('其他 .OTH 指数仍从 0 起', () => {
-    expect(domainOf([{ tradeDate: '2024-01-02', close: 5200 }], 'SPX.OTH')[0]).toBe(0);
+    expect(domainOf([{ tradeDate: '2024-01-02', close: 5200 }], 'OTHER.OTH')[0]).toBe(0);
   });
 });

@@ -65,7 +65,7 @@ const round2 = (value: number): number => Math.round(value * 100) / 100;
 /**
  * 点位跟踪页的「前十大持仓」：读共享表里最新一个数据日的十大权重，
  * 画成环形图、图例和「结构观察」卡片。
- * 不在持仓名单里的指数（恒生、标普、汇率）不发请求；名单里的指数还没有行时也不出这一块。
+ * 不在持仓名单里的指数（恒生、汇率）不发请求；名单里的指数还没有行时也不出这一块。
  */
 export function IndexHoldingsBlock({ code }: { code: string }) {
   const supported = hasIndexHoldings(code);

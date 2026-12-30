@@ -101,10 +101,10 @@
   - `src/lib/supabase/index-daily-repository.ts`
   - `src/lib/market/ashare-close.ts`（`isSettledAshareClose`）
 - **现状与背景**：
-  - 当前 `index-daily-repository.ts` 对 `index_daily_metrics` 中所有指数统一套用上海时间 15:00 已收盘规则，覆盖了非 A 股标的：`HSI.HI`、`HSHCI.HI`（港股 16:00 收盘）、`SPX.OTH`（美股次日凌晨收盘）、`USDCNH.OTH`（外汇）。
+  - 当前 `index-daily-repository.ts` 对 `index_daily_metrics` 中所有指数统一套用上海时间 15:00 已收盘规则，覆盖了非 A 股标的：`HSI.HI`、`HSHCI.HI`（港股 16:00 收盘）、`USDCNH.OTH`（外汇）。
 - **备选方案**：
   - **方案 A**：维持统一口径（前提：`scheduled-tasks` 仅在各市场收盘后才写入当日正式收盘行，不会在盘中写入未定稿值）。
-  - **方案 B**：核对 `scheduled-tasks` 各市场写入节奏后，在 `src/lib/market/` 按市场类型区分已收盘判定规则（A 股 15:00 / 港股 16:00 / 美股美东 16:00）。
+  - **方案 B**：核对 `scheduled-tasks` 各市场写入节奏后，在 `src/lib/market/` 按市场类型区分已收盘判定规则（A 股 15:00 / 港股 16:00）。
 - **决策结果**：`[ ] 方案 A` / `[ ] 方案 B`
 
 ---

@@ -579,20 +579,6 @@ export const INDEX_WATCHES: IndexWatch[] = [
     ],
   },
   {
-    code: 'SPX.OTH',
-    name: '标普500',
-    levels: [{ name: '建仓', point: 3000, label: '3000以下' }],
-    quotes: [
-      {
-        postId: 4878889685354817,
-        date: '2023-03-13',
-        level: '建仓 3000以下',
-        text: '个人认为，如果标普500能因为这次银行的问题打到3000点以下，应该是是非常好的建仓区间。\n越低越好。\n等吧。',
-        url: 'https://weibo.com/7519797263/Mx6hqmt21',
-      },
-    ],
-  },
-  {
     code: 'USDCNH.OTH',
     name: '美元兑人民币',
     chartBankFx: true,

@@ -21,7 +21,7 @@ export interface PeHoverStats {
   tenYearGap: number;
 }
 
-/** 中证官网用的指数代码。恒生、标普、汇率不在这套接口里。 */
+/** 中证官网用的指数代码。恒生、汇率不在这套接口里。 */
 export function csindexSymbol(code: string): string | null {
   const match = /^([0-9A-Z]+)\.(SH|SZ|CSI)$/.exec(code);
   return match?.[1] ?? null;

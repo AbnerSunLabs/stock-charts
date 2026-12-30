@@ -187,9 +187,10 @@ describe('持仓名单', () => {
     }
   });
 
-  it('恒生、恒生医疗、标普500、美元兑人民币、创业板指不在名单里', () => {
-    ['HSI.HI', 'HSHCI.HI', 'SPX.OTH', 'USDCNH.OTH', ...Array.from(SAME_CONSTITUENTS.keys())].forEach((code) => {
+  it('恒生、恒生医疗、美元兑人民币、创业板指不在名单里，且标普500已从跟踪名单移除', () => {
+    ['HSI.HI', 'HSHCI.HI', 'USDCNH.OTH', ...Array.from(SAME_CONSTITUENTS.keys())].forEach((code) => {
       expect(hasIndexHoldings(code)).toBe(false);
     });
+    expect(INDEX_WATCHES.some((item) => item.code === 'SPX.OTH')).toBe(false);
   });
 });

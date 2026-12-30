@@ -113,7 +113,7 @@
    - `lib/index-levels/gauge.ts`（0 生产引用且与 `index-level-gauge.tsx` 几何不兼容）。
    - 本次尊重 `docs/motion-system.md` 边界保留已声明组件（仅修复其跨层违规），确认彻底废弃后可安全删除。
 5. **[产品/域名决策] `isSettledAshareClose` 应用于非 A 股指数**：
-   - `index-daily-repository.ts` 目前对 `index_daily_metrics` 中所有指数统一套用上海 15:00 收盘规则（含 `HSI.HI`、`HSHCI.HI`、`SPX.OTH`、`USDCNH.OTH`）。若改为按市场分别判定收盘时间（港股 16:00、美股次日凌晨等），需确认 `scheduled-tasks` 写入口径后联合调整。
+   - `index-daily-repository.ts` 目前对 `index_daily_metrics` 中所有指数统一套用上海 15:00 收盘规则（含 `HSI.HI`、`HSHCI.HI`、`USDCNH.OTH`）。若改为按市场分别判定收盘时间（港股 16:00 等），需确认 `scheduled-tasks` 写入口径后联合调整。
 6. **[安全/运维] 站内公开 API 路由（`/api/index-levels/*`）的分布式速率限制**：
    - `CLAUDE.md` 要求 API 有速率限制，但 Vercel Serverless 环境下进程内存限流不可靠，生产级限流需接入 Upstash/Vercel Edge Rate Limit 等基础设施决策。
 7. **[产品体验] `/?auth_error=...` 错误反馈展示**：
