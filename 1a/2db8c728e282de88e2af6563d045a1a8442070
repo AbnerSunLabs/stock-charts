@@ -1,7 +1,7 @@
 src/components/family/family-ledger-page.tsx
-  s_121fa477b646b5::t_a73fc39a25ec25 218,220,488-494
+  s_121fa477b646b5::t_6ad0bba70a8c45 218,220,488-494
 src/components/index-levels/index-essay-rail.tsx
-  s_121fa477b646b5::t_4ef19b9712f1ac 24,32-39,47-49,60
+  s_121fa477b646b5::t_22a33d17d7ef46 24,32-39,47-49,60
 ---
 {
   "schema_version": "authorship/3.0.0",
