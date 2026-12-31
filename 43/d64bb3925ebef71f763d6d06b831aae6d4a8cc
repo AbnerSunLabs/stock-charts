@@ -1,7 +1,19 @@
+src/components/home/home-final-b.tsx
+  s_f0b90bc1063809::t_f7df6788784283 10-13,112-113,120
 ---
 {
   "schema_version": "authorship/3.0.0",
   "git_ai_version": "1.6.14",
   "base_commit_sha": "43d64bb3925ebef71f763d6d06b831aae6d4a8cc",
-  "prompts": {}
+  "prompts": {},
+  "sessions": {
+    "s_f0b90bc1063809": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "f6d87aff-a2b3-4786-9729-29e407d54f17",
+        "model": "grok-4.7"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
 }
