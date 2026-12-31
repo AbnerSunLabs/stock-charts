@@ -154,9 +154,9 @@ export function MortgageSchedulePanel({
     {
       title: '月份',
       dataIndex: 'ym',
-      width: 140,
+      width: 210,
       render: (ym: string, row) => (
-        <Space size={4} wrap>
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
           <span className="font-mono font-medium text-slate-800">{ym}</span>
           {ym === currentYM ? (
             <Tag color="blue" className="m-0">
@@ -173,7 +173,7 @@ export function MortgageSchedulePanel({
               调息
             </Tag>
           ) : null}
-        </Space>
+        </span>
       ),
     },
     {
@@ -206,22 +206,24 @@ export function MortgageSchedulePanel({
     {
       title: '期次',
       dataIndex: 'period',
-      width: 72,
+      width: 96,
       render: (v: number, row) =>
         row.type === 'prepayment' ? (
           <Tag color="gold" className="m-0">
             {row.isPayoff ? '结清' : '提前还'}
           </Tag>
         ) : (
-          <span className="font-mono text-slate-500">第 {v} 期</span>
+          <span className="font-mono whitespace-nowrap text-slate-500">
+            第 {v} 期
+          </span>
         ),
     },
     {
       title: '日期',
       dataIndex: 'date',
-      width: 148,
+      width: 210,
       render: (date: string, row) => (
-        <Space size={4} wrap>
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
           <span className="font-mono font-medium text-slate-800">{date}</span>
           {row.ym === currentYM && row.type === 'payment' ? (
             <Tag color="blue" className="m-0">
@@ -233,7 +235,7 @@ export function MortgageSchedulePanel({
               调息
             </Tag>
           ) : null}
-        </Space>
+        </span>
       ),
     },
     {

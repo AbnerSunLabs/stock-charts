@@ -240,7 +240,7 @@ export function MortgageComparisonChart({
       : null;
 
   return (
-    <div className="mt-4 rounded-xl border border-slate-200/80 bg-white p-4">
+    <div className="mt-4 rounded-xl border border-slate-200/80 bg-white p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h4 className="m-0 text-sm font-semibold text-slate-800">
@@ -253,7 +253,6 @@ export function MortgageComparisonChart({
           </span>
         </div>
         <Segmented
-          size="small"
           value={metric}
           onChange={v => setMetric(v as ChartMetric)}
           options={[

@@ -1121,6 +1121,18 @@ body::after {
   width: 100%;
 }
 
+.family-finance-page.family-mortgage-page .ant-segmented {
+  padding: 3px;
+}
+
+.family-finance-page.family-mortgage-page .ant-segmented .ant-segmented-item-label {
+  padding: 2px 12px;
+}
+
+.family-finance-page.family-mortgage-page .ant-segmented-sm .ant-segmented-item-label {
+  padding: 2px 10px;
+}
+
 .family-finance-page.family-mortgage-page .mortgage-field-req {
   color: #ef4444;
   font-weight: 700;
