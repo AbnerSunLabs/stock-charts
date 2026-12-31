@@ -1,0 +1,29 @@
+src/app/(research)/view/grid/grid.css
+  s_121fa477b646b5::t_97a456b49da069 305,665-666
+src/components/shared/help-tooltip.tsx
+  s_f0b90bc1063809::t_a51ed62ec615a3 109-113
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "b46a6ef3d000a929078a75e3d68f1185f146450d",
+  "prompts": {},
+  "sessions": {
+    "s_121fa477b646b5": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "af47c19f-7793-4824-bebb-29adf27a1a79",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    },
+    "s_f0b90bc1063809": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "f6d87aff-a2b3-4786-9729-29e407d54f17",
+        "model": "grok-4.7"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
