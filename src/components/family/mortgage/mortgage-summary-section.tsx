@@ -1,6 +1,6 @@
 'use client';
 
-import { Card, Progress, Tag } from 'antd';
+import { Card, Tag } from 'antd';
 import type {
   LoanMode,
   PortfolioSimulation,
@@ -11,6 +11,7 @@ import { formatYMCN, monthsDiff, ymKey } from '@/lib/family-finance/mortgage-dat
 import { useFamilyAmountVisibility } from '@/components/family/family-amount-visibility';
 import { FamilyAmountText } from '@/components/family/family-amount-text';
 import { formatWanExactText } from './mortgage-field-controls';
+import { MortgageWaffleProgressCard } from './mortgage-waffle-progress-card';
 
 interface MortgageSummarySectionProps {
   loanMode: LoanMode;
@@ -176,48 +177,18 @@ export function MortgageSummarySection({
         </Card>
       </div>
 
-      <Card className="family-finance-section-card" size="small">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-sm font-semibold text-slate-800">本金偿还进度</span>
-          <span className="text-xs font-medium text-indigo-600 tabular-nums">
-            已还 {progressPct.toFixed(1)}%
-          </span>
-        </div>
-        <Progress
-          percent={progressPct}
-          showInfo={false}
-          strokeColor="#6366f1"
-          trailColor="#eef2f7"
-          size={{ height: 8 }}
-          className="my-2"
-        />
-        <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs text-slate-600 sm:grid-cols-4">
-          <div>
-            <span className="text-slate-400">累计已还本金 </span>
-            <strong className="text-slate-800">
-              <FamilyAmountText amount={snapshot.paidPrincipal} />
-            </strong>
-          </div>
-          <div>
-            <span className="text-slate-400">累计已还利息 </span>
-            <strong className="text-slate-800">
-              <FamilyAmountText amount={snapshot.paidInterest} />
-            </strong>
-          </div>
-          <div>
-            <span className="text-slate-400">剩余待还利息 </span>
-            <strong className="text-slate-800">
-              <FamilyAmountText amount={snapshot.remainingInterest} />
-            </strong>
-          </div>
-          <div>
-            <span className="text-slate-400">贷款合同本金 </span>
-            <strong className="text-slate-800">
-              <FamilyAmountText amount={totalContractPrincipal} />
-            </strong>
-          </div>
-        </div>
-      </Card>
+      <MortgageWaffleProgressCard
+        paidPrincipal={snapshot.paidPrincipal}
+        remainingPrincipal={Math.max(
+          0,
+          totalContractPrincipal - snapshot.paidPrincipal
+        )}
+        paidInterest={snapshot.paidInterest}
+        remainingInterest={snapshot.remainingInterest}
+        contractPrincipal={totalContractPrincipal}
+        progressPct={progressPct}
+        isPaidOff={snapshot.isPaidOff}
+      />
     </div>
   );
 }

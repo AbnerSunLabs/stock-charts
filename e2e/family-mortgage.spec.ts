@@ -126,6 +126,10 @@ test.describe('家庭财务 · 房贷计算器 E2E', () => {
     await expect(activeNav).toHaveText('房贷计算');
     await expect(page.getByRole('heading', { name: '房贷计算器' })).toBeVisible();
     await expect(page.getByTestId('kpi-current-monthly')).toBeVisible();
+    await expect(page.locator('.mortgage-waffle-cell')).toHaveCount(100);
+    await page.getByTestId('waffle-mode-segmented').getByText('仅看本金').click();
+    await expect(page.locator('.mortgage-waffle-cell')).toHaveCount(100);
+    await page.getByTestId('waffle-mode-segmented').getByText('本息全景').click();
     await expect(page.getByRole('button', { name: '5万', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /采用/ })).toHaveCount(0);
 
