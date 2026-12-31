@@ -1248,6 +1248,58 @@ body::after {
   }
 }
 
+/* 三方案对比折线图 Tooltip：对齐楼市观察刊物白纸风 .re-tooltip 样式 */
+.family-finance-page.family-mortgage-page .mortgage-editorial-tooltip {
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 9px 11px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
+  min-width: 192px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #30334b;
+}
+
+.family-finance-page.family-mortgage-page .mortgage-editorial-tooltip__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid #e2e8f0;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.family-finance-page.family-mortgage-page .mortgage-editorial-tooltip__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 1.5px 0;
+}
+
+.family-finance-page.family-mortgage-page .mortgage-editorial-tooltip__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #4b526c;
+}
+
+.family-finance-page.family-mortgage-page .mortgage-editorial-tooltip__chip {
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
+  flex: none;
+}
+
+.family-finance-page.family-mortgage-page .mortgage-editorial-tooltip__val {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 /* 可点控件的按压：缩放走 token，减少动态效果时 token 为 1，看起来不动。
    首页大卡片有自己的按压语言，不在这里再缩一整张。 */
 :where(button, .ant-btn, .ant-segmented-item, [aria-label='查看说明']):not(.feature-panel):active:not(:disabled):not(.ant-segmented-item-disabled) {

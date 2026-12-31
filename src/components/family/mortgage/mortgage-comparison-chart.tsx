@@ -1,8 +1,16 @@
 'use client';
 
-import dynamic from 'next/dynamic';
-import { useEffect, useMemo, useState } from 'react';
-import { Empty, Segmented, Slider } from 'antd';
+import { useMemo, useState } from 'react';
+import { Empty, Segmented } from 'antd';
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import type {
   CombinedMonthlyRow,
   PortfolioSimulation,
@@ -21,23 +29,19 @@ import {
   buildComparisonMonthLookup,
   type ComparisonMonthLookupEntry,
 } from '@/lib/family-finance/mortgage-engine';
+import {
+  SHARP_CROSSHAIR_CURSOR,
+  SHARP_GRID_PROPS,
+  SHARP_PALETTE,
+  SHARP_STROKE,
+  SHARP_X_AXIS_PROPS,
+  SHARP_Y_AXIS_PROPS,
+  sharpActiveDot,
+} from '@/lib/charts/sharp-chart-theme';
 import { useFamilyAmountVisibility } from '@/components/family/family-amount-visibility';
 import { FamilyChartAmountFade } from '@/components/family/family-chart-amount-fade';
-import { useFamilyChartAnimate } from '@/components/family/family-motion';
-
-const Line = dynamic(() => import('@ant-design/charts').then(mod => mod.Line), {
-  ssr: false,
-  loading: () => <div className="motion-skeleton h-[260px] rounded-lg" />,
-});
 
 type ChartMetric = 'monthly' | 'remaining';
-
-interface SeriesPoint {
-  monthIdx: number;
-  ym: string;
-  value: number;
-  series: string;
-}
 
 interface MortgageComparisonChartProps {
   prepayDate: string;
@@ -49,112 +53,179 @@ interface MortgageComparisonChartProps {
   shortenRows: CombinedMonthlyRow[];
 }
 
-const SERIES_LABELS = ['不提前还', '减少月供', '缩短期限'] as const;
-const SERIES_COLORS = ['#94a3b8', '#6366f1', '#10b981'] as const;
+const CHART_SERIES = [
+  {
+    key: 'base' as const,
+    label: '不提前还',
+    color: SHARP_PALETTE.slate,
+    strokeWidth: SHARP_STROKE.reference,
+    dashed: true,
+  },
+  {
+    key: 'reduce' as const,
+    label: '减少月供',
+    color: '#4f46e5',
+    strokeWidth: SHARP_STROKE.primary,
+    dashed: false,
+  },
+  {
+    key: 'shorten' as const,
+    label: '缩短期限',
+    color: SHARP_PALETTE.teal,
+    strokeWidth: SHARP_STROKE.primary,
+    dashed: false,
+  },
+] as const;
 
-/** 对超长序列抽样渲染，强制保留首月、末月及所有提前还款/调息事件月（配合数值横轴不扭曲时间间距）。 */
-function downsampleEntries(
-  entries: ComparisonMonthLookupEntry[],
-  maxPoints = 96
-): ComparisonMonthLookupEntry[] {
-  if (entries.length <= maxPoints) return entries;
-  const keepIdx = new Set<number>([0, entries.length - 1]);
-  entries.forEach((entry, idx) => {
-    if (entry.isEventMonth) keepIdx.add(idx);
-  });
-  const step = (entries.length - 1) / (maxPoints - 1);
-  for (let i = 0; i < maxPoints; i++) {
-    keepIdx.add(Math.round(i * step));
+/** 计算横轴均匀年份刻度（对齐楼市观察锐利投研风 X 轴节奏）。 */
+function buildYearTicks(entries: readonly ComparisonMonthLookupEntry[]): number[] {
+  if (entries.length === 0) return [];
+  const lastIdx = entries[entries.length - 1].monthIdx;
+  if (lastIdx <= 12) {
+    return entries.map(e => e.monthIdx);
   }
-  return Array.from(keepIdx)
-    .sort((a, b) => a - b)
-    .map(i => entries[i]);
+  const totalYears = Math.max(1, Math.ceil(lastIdx / 12));
+  const yearStep = totalYears <= 8 ? 1 : totalYears <= 16 ? 2 : totalYears <= 25 ? 4 : 5;
+
+  const ticks: number[] = [];
+  for (const entry of entries) {
+    const year = Number(entry.ym.slice(0, 4));
+    const month = entry.ym.slice(5, 7);
+    if (entry.monthIdx === 0 || (month === '01' && year % yearStep === 0)) {
+      if (ticks.length === 0 || entry.monthIdx - ticks[ticks.length - 1] >= Math.max(6, yearStep * 6)) {
+        ticks.push(entry.monthIdx);
+      }
+    }
+  }
+  if (ticks.length === 0) ticks.push(0);
+  return ticks;
 }
 
-/** 折线本体：使用连续数值横轴 monthIdx 避免非均匀采样扭曲时间距离，隐藏瞬间同步关闭 tooltip。 */
-function ComparisonLineBody({
-  data,
-  startYM,
+/** 锐利投研风 Tooltip（对齐楼市观察 .re-tooltip 样式，隐藏态立即返回 null 不泄露金额）。 */
+function MortgageChartTooltip({
+  active,
+  payload,
+  metric,
   liveVisible,
 }: {
-  data: SeriesPoint[];
-  startYM: string;
+  active?: boolean;
+  payload?: ReadonlyArray<{ payload?: ComparisonMonthLookupEntry }>;
+  metric: ChartMetric;
   liveVisible: boolean;
 }) {
-  const fadedVisible = useFamilyAmountVisibility();
-  const chartAnimate = useFamilyChartAnimate();
+  if (!active || !liveVisible) return null;
+  const entry = payload?.[0]?.payload;
+  if (!entry) return null;
 
   return (
-    <Line
-      data={data}
-      xField="monthIdx"
-      yField="value"
-      seriesField="series"
-      colorField="series"
-      height={260}
-      autoFit
-      animate={chartAnimate}
-      paddingLeft={64}
-      paddingRight={20}
-      scale={{
-        x: { type: 'linear', nice: false },
-        y: { nice: true },
-        color: {
-          domain: [...SERIES_LABELS],
-          range: [...SERIES_COLORS],
-        },
-      }}
-      axis={{
-        x: {
-          title: false,
-          labelAutoHide: true,
-          labelFormatter: (v: number) => {
-            const idx = Math.round(Number(v));
-            return Number.isFinite(idx)
-              ? addMonthsYM(startYM, idx).slice(0, 4)
-              : '';
-          },
-        },
-        y: {
-          title: false,
-          labelFormatter: (v: number) =>
-            formatCompactCny(Number(v), {
-              visible: fadedVisible && liveVisible,
-            }),
-        },
-      }}
-      style={{
-        lineWidth: 2,
-        lineDash: (datum: SeriesPoint) =>
-          datum.series === '不提前还' ? [4, 4] : undefined,
-      }}
-      legend={{
-        color: {
-          position: 'top',
-          layout: { justifyContent: 'flex-start' },
-        },
-      }}
-      tooltip={
-        liveVisible
-          ? {
-              title: (datum: SeriesPoint) =>
-                formatYMCN(
-                  datum.ym || addMonthsYM(startYM, Math.round(datum.monthIdx))
-                ),
-              items: [
-                (datum: SeriesPoint) => ({
-                  name: datum.series,
-                  value: liveVisible ? formatCny(datum.value) : MASKED_AMOUNT,
-                }),
-              ],
-            }
-          : false
-      }
-    />
+    <div className="mortgage-editorial-tooltip" role="status" aria-live="polite" aria-atomic="true">
+      <div className="mortgage-editorial-tooltip__head">
+        <span>{metric === 'monthly' ? '月供对比' : '剩余本金对比'}</span>
+        <span>{formatYMCN(entry.ym)}</span>
+      </div>
+      {CHART_SERIES.map(item => (
+        <div key={item.key} className="mortgage-editorial-tooltip__row">
+          <span className="mortgage-editorial-tooltip__label">
+            <span
+              className="mortgage-editorial-tooltip__chip"
+              style={{ backgroundColor: item.color }}
+              aria-hidden="true"
+            />
+            {item.label}
+          </span>
+          <span className="mortgage-editorial-tooltip__val">
+            {liveVisible ? formatCny(entry[item.key]) : MASKED_AMOUNT}
+          </span>
+        </div>
+      ))}
+    </div>
   );
 }
 
-/** 三方案双视角对比折线图 + 键盘/触屏连续全量月份查数器。 */
+/** 折线本体：完全复用楼市观察 Recharts + sharp-chart-theme 视觉规范。 */
+function ComparisonLineBody({
+  entries,
+  startYM,
+  metric,
+  liveVisible,
+}: {
+  entries: readonly ComparisonMonthLookupEntry[];
+  startYM: string;
+  metric: ChartMetric;
+  liveVisible: boolean;
+}) {
+  const fadedVisible = useFamilyAmountVisibility();
+  const xTicks = useMemo(() => buildYearTicks(entries), [entries]);
+  const lastMonthIdx = entries.length > 0 ? entries[entries.length - 1].monthIdx : 0;
+
+  return (
+    <div className="h-[268px] w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart
+          data={entries as ComparisonMonthLookupEntry[]}
+          margin={{ top: 10, right: 14, left: 4, bottom: 4 }}
+        >
+          <CartesianGrid {...SHARP_GRID_PROPS} />
+          <XAxis
+            dataKey="monthIdx"
+            type="number"
+            domain={[0, Math.max(1, lastMonthIdx)]}
+            ticks={xTicks}
+            allowDecimals={false}
+            {...SHARP_X_AXIS_PROPS}
+            tickFormatter={(v: number) => {
+              const idx = Math.round(Number(v));
+              return Number.isFinite(idx)
+                ? addMonthsYM(startYM, idx).slice(0, 4)
+                : '';
+            }}
+          />
+          <YAxis
+            width={62}
+            domain={[0, 'auto']}
+            {...SHARP_Y_AXIS_PROPS}
+            tickFormatter={(v: number) =>
+              formatCompactCny(Number(v), {
+                visible: fadedVisible && liveVisible,
+              })
+            }
+          />
+          <Tooltip
+            cursor={liveVisible ? SHARP_CROSSHAIR_CURSOR : false}
+            content={props => (
+              <MortgageChartTooltip
+                active={props.active}
+                payload={props.payload as ReadonlyArray<{ payload?: ComparisonMonthLookupEntry }> | undefined}
+                metric={metric}
+                liveVisible={liveVisible}
+              />
+            )}
+          />
+          {CHART_SERIES.map(item => (
+            <Line
+              key={item.key}
+              type="linear"
+              dataKey={item.key}
+              name={item.label}
+              stroke={item.color}
+              strokeWidth={item.strokeWidth}
+              strokeDasharray={item.dashed ? '4 3' : undefined}
+              dot={false}
+              activeDot={
+                liveVisible
+                  ? sharpActiveDot(item.color, item.dashed ? 3 : 3.5)
+                  : false
+              }
+              isAnimationActive={false}
+            />
+          ))}
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/** 三方案双视角对比折线图（遵循楼市观察刊物白纸风图表样式）。 */
 export function MortgageComparisonChart({
   prepayDate,
   basePortfolio,
@@ -166,7 +237,6 @@ export function MortgageComparisonChart({
 }: MortgageComparisonChartProps) {
   const amountsVisible = useFamilyAmountVisibility();
   const [metric, setMetric] = useState<ChartMetric>('monthly');
-  const [inspectIdx, setInspectIdx] = useState<number | null>(null);
   const startYM = ymKey(prepayDate);
 
   const fullLookup = useMemo(
@@ -193,65 +263,20 @@ export function MortgageComparisonChart({
     ]
   );
 
-  // 金额隐藏时立刻收起查数读数，防止任何旧明文残留
-  useEffect(() => {
-    if (!amountsVisible) setInspectIdx(null);
-  }, [amountsVisible]);
-
-  // 序列长度变化时安全裁剪查数下标
-  useEffect(() => {
-    if (inspectIdx !== null && inspectIdx >= fullLookup.length) {
-      setInspectIdx(fullLookup.length > 0 ? fullLookup.length - 1 : null);
-    }
-  }, [fullLookup.length, inspectIdx]);
-
-  const seriesData = useMemo<SeriesPoint[]>(() => {
-    const sampled = downsampleEntries(fullLookup);
-    const points: SeriesPoint[] = [];
-    for (const item of sampled) {
-      points.push(
-        {
-          monthIdx: item.monthIdx,
-          ym: item.ym,
-          value: item.base,
-          series: '不提前还',
-        },
-        {
-          monthIdx: item.monthIdx,
-          ym: item.ym,
-          value: item.reduce,
-          series: '减少月供',
-        },
-        {
-          monthIdx: item.monthIdx,
-          ym: item.ym,
-          value: item.shorten,
-          series: '缩短期限',
-        }
-      );
-    }
-    return points;
-  }, [fullLookup]);
-
-  const effectiveIdx = fullLookup.length === 1 ? 0 : inspectIdx;
-  const activeEntry =
-    effectiveIdx !== null && fullLookup[effectiveIdx]
-      ? fullLookup[effectiveIdx]
-      : null;
-
   return (
-    <div className="mt-4 rounded-xl border border-slate-200/80 bg-white p-5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <div className="mt-4 rounded-xl border border-slate-200/80 bg-white px-6 py-5">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h4 className="m-0 text-sm font-semibold text-slate-800">
+          <h4 className="m-0 text-base font-bold tracking-tight text-slate-900">
             三方案走势对比
           </h4>
-          <span className="text-xs text-slate-500">
+          <p className="mt-1 mb-0 text-xs text-slate-500">
             {metric === 'monthly'
               ? '按连续自然月展示后续合计常规月供变化'
               : '按连续自然月展示剩余总本金下降轨迹'}
-          </span>
+          </p>
         </div>
+
         <Segmented
           value={metric}
           onChange={v => setMetric(v as ChartMetric)}
@@ -262,79 +287,39 @@ export function MortgageComparisonChart({
         />
       </div>
 
-      {fullLookup.length === 0 ? (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无后续走势数据" />
-      ) : (
-        <>
-          <div className="h-[260px] w-full">
-            <FamilyChartAmountFade>
-              <ComparisonLineBody
-                data={seriesData}
-                startYM={startYM}
-                liveVisible={amountsVisible}
-              />
-            </FamilyChartAmountFade>
-          </div>
+      {/* 无框单行图例：对齐楼市观察刊物白纸风 */}
+      <div className="mb-2 flex flex-wrap items-center justify-end gap-4 text-xs text-slate-600">
+        {CHART_SERIES.map(item => (
+          <span key={item.key} className="inline-flex items-center gap-1.5 font-medium">
+            <span
+              className="inline-block h-2 w-2 rounded-[1.5px]"
+              style={{
+                backgroundColor: item.dashed ? 'transparent' : item.color,
+                borderTop: item.dashed ? `2px dashed ${item.color}` : undefined,
+                height: item.dashed ? 2 : 8,
+                width: item.dashed ? 12 : 8,
+              }}
+              aria-hidden="true"
+            />
+            {item.label}
+          </span>
+        ))}
+      </div>
 
-          <div className="mt-3 border-t border-slate-100 pt-3">
-            {!amountsVisible ? (
-              <div className="text-xs text-slate-400">
-                金额已隐藏，点击页头眼睛按钮恢复明文后可按月精确查数。
-              </div>
-            ) : (
-              <>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                  <span>全量月份精确查数（支持拖动与方向键）</span>
-                  <span className="font-mono text-slate-700">
-                    {activeEntry
-                      ? formatYMCN(activeEntry.ym)
-                      : `${formatYMCN(fullLookup[0].ym)} — ${formatYMCN(fullLookup[fullLookup.length - 1].ym)}`}
-                  </span>
-                </div>
-                {fullLookup.length > 1 ? (
-                  <Slider
-                    min={0}
-                    max={fullLookup.length - 1}
-                    value={inspectIdx ?? 0}
-                    onChange={val => setInspectIdx(val)}
-                    tooltip={{
-                      formatter: idx =>
-                        idx !== undefined && fullLookup[idx]
-                          ? formatYMCN(fullLookup[idx].ym)
-                          : '',
-                    }}
-                    aria-label="选择对比月份"
-                    className="my-1"
-                  />
-                ) : null}
-                {activeEntry ? (
-                  <div
-                    data-testid="chart-inspect-readout"
-                    className="mt-1 flex flex-wrap gap-x-5 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 text-xs tabular-nums"
-                  >
-                    <span className="font-semibold text-slate-700">
-                      {formatYMCN(activeEntry.ym)}
-                    </span>
-                    <span className="text-slate-500">
-                      不提前还：
-                      <strong className="text-slate-700">
-                        {formatCny(activeEntry.base)}
-                      </strong>
-                    </span>
-                    <span className="text-indigo-600">
-                      减少月供：
-                      <strong>{formatCny(activeEntry.reduce)}</strong>
-                    </span>
-                    <span className="text-emerald-600">
-                      缩短期限：
-                      <strong>{formatCny(activeEntry.shorten)}</strong>
-                    </span>
-                  </div>
-                ) : null}
-              </>
-            )}
-          </div>
-        </>
+      {fullLookup.length === 0 ? (
+        <Empty
+          image={Empty.PRESENTED_IMAGE_SIMPLE}
+          description="所选日期后已无剩余期次可绘制走势"
+        />
+      ) : (
+        <FamilyChartAmountFade>
+          <ComparisonLineBody
+            entries={fullLookup}
+            startYM={startYM}
+            metric={metric}
+            liveVisible={amountsVisible}
+          />
+        </FamilyChartAmountFade>
       )}
     </div>
   );
