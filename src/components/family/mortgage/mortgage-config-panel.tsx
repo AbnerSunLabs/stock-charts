@@ -702,7 +702,7 @@ function PrepaymentsCard({
       title={
         <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
           提前还款记录
-          <HelpTooltip title="「历史已还」受右上角开关控制，可随时对比未提前还的基准；「计划试算」来自右侧采用方案，始终参与推演" />
+          <HelpTooltip title="录入已发生或计划中的提前还款记录；可随时用右上角「计入历史」开关对比未提前还时的基准" />
         </span>
       }
       extra={

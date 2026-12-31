@@ -258,7 +258,6 @@ describe('mortgage-engine 核心算法与 PRD §6.1 确定性账单核验', () =
     expect(revC.fundYuan).toBe(83333.83);
     expect(revC.settleInterest).toBe(2519.53);
     expect(revC.scopeResultPayoffYM <= '2038-12').toBe(true);
-    expect(revC.roundedScopePayoffYM <= '2038-12').toBe(true);
 
     const combined = buildCombinedMonthlyRows(basePort);
     expect(combined[combined.length - 1].remainingPrincipal).toBe(0);

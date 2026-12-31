@@ -114,24 +114,27 @@ async function setupMockedMortgageAuth(
 }
 
 test.describe('家庭财务 · 房贷计算器 E2E', () => {
-  test('完整流程：三模式试算、精确转场、采用与撤销、金额脱敏防漏、保存失败留草稿与站内离开拦截', async ({
+  test('完整流程：纯只读三模式试算、精确转场、删除撤销、金额脱敏防漏、保存失败留草稿与站内离开拦截', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 960 });
     const mock = await setupMockedMortgageAuth(page, { failNextSave: true });
     await page.goto('/view/family/mortgage');
 
-    // 1. 顶栏导航与主标题
+    // 1. 顶栏导航、主标题与纯测算定位（无快捷筹码，无「采用」写入按钮）
     const activeNav = page.locator('.family-shell-subnav a[aria-current="page"]');
     await expect(activeNav).toHaveText('房贷计算');
     await expect(page.getByRole('heading', { name: '房贷计算器' })).toBeVisible();
     await expect(page.getByTestId('kpi-current-monthly')).toBeVisible();
     await expect(page.getByRole('button', { name: '5万', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /采用/ })).toHaveCount(0);
 
-    // 2. 「降低月供」按每月少还金额反推 → 转到比较方案核对精确金额无截断
+    // 2. 「降低月供」按每月少还金额反推（仅展示精确方案，无万元建议与采用按钮）→ 转到比较方案核对精确金额无截断
     await page.getByTestId('simulator-mode-segmented').getByText('降低月供').click();
     await expect(page.getByTestId('sim-reduce-delta')).toBeVisible();
     await expect(page.getByTestId('reduce-target-preview')).toContainText('基准');
+    await expect(page.getByRole('button', { name: /采用/ })).toHaveCount(0);
+    await expect(page.getByText('银行万元起还建议')).toHaveCount(0);
     const exactReduceText = (
       await page.getByTestId('reverse-reduce-exact-principal').innerText()
     ).trim();
@@ -156,21 +159,24 @@ test.describe('家庭财务 · 房贷计算器 E2E', () => {
     await expect(page.getByTestId('quick-tier-masked')).toBeVisible();
     await page.getByRole('button', { name: '显示金额' }).click();
 
-    // 4. 「早点还清」采用精确方案 → 验证出现计划记录 → 点击撤销确认移除
+    // 4. 「早点还清」仅展示精确测算结果与转到比较方案按钮，不修改左侧记录
     await page.getByTestId('simulator-mode-segmented').getByText('早点还清').click();
     await expect(page.getByTestId('reverse-payoff-exact-principal')).toBeVisible();
-    await page.getByTestId('adopt-reverse-payoff-exact').click();
-    await expect(page.getByTestId('prepay-row-planned')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: /采用/ })).toHaveCount(0);
+    await expect(page.getByText('银行万元起还建议')).toHaveCount(0);
+    await expect(page.getByTestId('transfer-payoff-to-compare')).toBeVisible();
+
+    // 5. 左侧删除一条提前还款记录 → 5 秒撤销恢复原记录
+    const prepayRows = page.getByTestId('prepay-row-history');
+    const beforeCount = await prepayRows.count();
+    expect(beforeCount).toBeGreaterThan(0);
+    await prepayRows.first().getByRole('button', { name: '删除' }).click();
+    await expect(prepayRows).toHaveCount(beforeCount - 1);
     await expect(page.getByTestId('mortgage-unsaved-badge')).toBeVisible();
-
     await page.locator('.ant-notification-notice').getByRole('button', { name: '撤销' }).click();
-    await expect(page.getByTestId('prepay-row-planned')).toHaveCount(0);
+    await expect(prepayRows).toHaveCount(beforeCount);
 
-    // 再次采用以验证保存容错
-    await page.getByTestId('adopt-reverse-payoff').click();
-    await expect(page.getByTestId('prepay-row-planned')).toHaveCount(1);
-
-    // 5. 首次保存模拟 500 失败 → 出现错误提示且保留「未保存」；二次重试成功 → 清除「未保存」
+    // 6. 修改参数后首次保存模拟 500 失败 → 出现错误提示且保留「未保存」；二次重试成功 → 清除「未保存」
     await page.getByTestId('mortgage-save-btn').click();
     await expect(page.getByText('保存房贷方案失败，本地草稿已保留，请重试')).toBeVisible();
     expect(mock.getSaveAttempts()).toBe(1);

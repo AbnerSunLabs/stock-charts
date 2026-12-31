@@ -5,9 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Alert, App, Badge, Button, Card, Skeleton, Space } from 'antd';
 import type {
   FamilyMortgagePlanPayload,
-  LoanTrackKind,
   MortgagePrepayment,
-  PrepaymentStrategy,
 } from '@/types/family-mortgage';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { FamilyFinanceRepository } from '@/lib/supabase/family-finance-repository';
@@ -494,66 +492,6 @@ export function FamilyMortgagePage() {
     [markDraftMutated, notification]
   );
 
-  /** 采用试算方案（仅追加 planned 记录，不改动「计入历史」开关，5 秒撤销绑定草稿代际）。 */
-  const handleAdopt = useCallback(
-    (
-      items: Array<{
-        track: LoanTrackKind;
-        date: string;
-        amountWan: number;
-        strategy: PrepaymentStrategy;
-      }>,
-      label: string
-    ) => {
-      if (items.length === 0) return;
-      const now = Date.now();
-      const capturedEpoch = draftEpochRef.current;
-      const created: MortgagePrepayment[] = items.map((item, idx) => ({
-        id: `pp_plan_${now}_${idx}`,
-        track: item.track,
-        date: item.date,
-        amountWan: item.amountWan,
-        strategy: item.strategy,
-        source: 'planned',
-      }));
-      registerPrepayRanks(created, false);
-      const createdIds = new Set(created.map(c => c.id));
-      markDraftMutated(prev => ({
-        ...prev,
-        prepayments: [...prev.prepayments, ...created],
-      }));
-      const key = `undo-adopt-${now}-${capturedEpoch}`;
-      notification.success({
-        key,
-        message: `已采用「${label}」`,
-        description: '已加入左侧计划试算记录并完成重算，点击保存可写入云端。',
-        duration: 5,
-        btn: (
-          <Button
-            size="small"
-            type="link"
-            onClick={() => {
-              if (draftEpochRef.current !== capturedEpoch) {
-                notification.destroy(key);
-                return;
-              }
-              markDraftMutated(prev => ({
-                ...prev,
-                prepayments: prev.prepayments.filter(
-                  p => !createdIds.has(p.id)
-                ),
-              }));
-              notification.destroy(key);
-            }}
-          >
-            撤销
-          </Button>
-        ),
-      });
-    },
-    [markDraftMutated, notification, registerPrepayRanks]
-  );
-
   /** 重置示例草稿（失效旧撤销通知、关闭子表单、不删除云端存档、保留金额显隐偏好）。 */
   const handleReset = useCallback(() => {
     const doReset = () => {
@@ -787,7 +725,6 @@ export function FamilyMortgagePage() {
                   basePortfolio={portfolio}
                   baseSnapshot={snapshot}
                   todayDate={todayDate}
-                  onAdopt={handleAdopt}
                 />
                 <MortgageSchedulePanel
                   loanMode={activePayload.loanMode}

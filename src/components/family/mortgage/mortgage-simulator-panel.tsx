@@ -52,7 +52,6 @@ import { useFamilyAmountVisibility } from '@/components/family/family-amount-vis
 import { FamilyAmountText } from '@/components/family/family-amount-text';
 import { MortgageComparisonChart } from './mortgage-comparison-chart';
 import {
-  formatWanExactText,
   MaskedAmountInput,
   MortgageFieldLabel,
   parseDayjsValue,
@@ -61,19 +60,11 @@ import {
 
 type SimTab = 'compare' | 'reduce' | 'payoff';
 
-export interface AdoptPayloadItem {
-  track: LoanTrackKind;
-  date: string;
-  amountWan: number;
-  strategy: PrepaymentStrategy;
-}
-
 interface MortgageSimulatorPanelProps {
   plan: FamilyMortgagePlanPayload;
   basePortfolio: PortfolioSimulation;
   baseSnapshot: PortfolioSnapshot;
   todayDate: string;
-  onAdopt: (items: AdoptPayloadItem[], label: string) => void;
 }
 
 interface QuickTierRow {
@@ -81,35 +72,7 @@ interface QuickTierRow {
   deltaYuan: number;
   targetMonthly: number;
   exactPrincipalYuan: number | null;
-  roundedTotalYuan: number | null;
   errorText?: string;
-}
-
-/** 根据双轨金额生成保留分精度的拟采用提前还款列表。 */
-function buildAdoptItems(
-  date: string,
-  commYuan: number,
-  fundYuan: number,
-  strategy: PrepaymentStrategy
-): AdoptPayloadItem[] {
-  const list: AdoptPayloadItem[] = [];
-  if (commYuan > 0.005) {
-    list.push({
-      track: 'commercial',
-      date,
-      amountWan: yuanToExactWan(commYuan),
-      strategy,
-    });
-  }
-  if (fundYuan > 0.005) {
-    list.push({
-      track: 'provident',
-      date,
-      amountWan: yuanToExactWan(fundYuan),
-      strategy,
-    });
-  }
-  return list;
 }
 
 /** 格式化提前还月数差（如「提前 5 年 3 个月」）。 */
@@ -156,13 +119,12 @@ function maskInlineCny(text: string, visible: boolean): string {
   return text.replace(/¥[\d,]+(?:\.\d{1,2})?/g, MASKED_AMOUNT);
 }
 
-/** 右侧提前还款试算工作台（比较方案 / 降低月供 / 早点还清，全 antd 组件，无快捷筹码）。 */
+/** 右侧提前还款试算工作台（纯只读测算：比较方案 / 降低月供 / 早点还清，不写入左侧还款记录）。 */
 export function MortgageSimulatorPanel({
   plan,
   basePortfolio,
   baseSnapshot,
   todayDate,
-  onAdopt,
 }: MortgageSimulatorPanelProps) {
   const visible = useFamilyAmountVisibility();
   const [tab, setTab] = useState<SimTab>('compare');
@@ -418,7 +380,6 @@ export function MortgageSimulatorPanel({
           deltaYuan: delta,
           targetMonthly: 0,
           exactPrincipalYuan: null,
-          roundedTotalYuan: null,
           errorText: '超过基准月供',
         };
       }
@@ -436,7 +397,6 @@ export function MortgageSimulatorPanel({
           deltaYuan: delta,
           targetMonthly: target,
           exactPrincipalYuan: null,
-          roundedTotalYuan: null,
           errorText: '超出所选范围上限',
         };
       }
@@ -445,7 +405,6 @@ export function MortgageSimulatorPanel({
         deltaYuan: delta,
         targetMonthly: target,
         exactPrincipalYuan: res.totalExactYuan,
-        roundedTotalYuan: res.roundedTotalYuan,
       };
     });
   }, [tab, dateError, reduceRefInfo, plan, basePortfolio, simDate, reverseOrder]);
@@ -482,19 +441,6 @@ export function MortgageSimulatorPanel({
           <FamilyAmountText amount={v} className="font-semibold text-indigo-600" />
         ),
     },
-    {
-      title: '银行万元建议',
-      dataIndex: 'roundedTotalYuan',
-      align: 'right',
-      render: (v: number | null) =>
-        v === null ? (
-          <span className="text-xs text-slate-400">—</span>
-        ) : (
-          <span className="tabular-nums text-slate-600">
-            {formatWanExactText(v, visible)}
-          </span>
-        ),
-    },
   ];
 
   // ==================== 模式 C：早点还清（仅当前页签为 payoff 时计算） ====================
@@ -529,7 +475,7 @@ export function MortgageSimulatorPanel({
         <div>
           <div className="text-base font-semibold text-slate-800">提前还款试算</div>
           <div className="text-xs font-normal text-slate-400">
-            基于当前生效方案推演，不主动改动左侧参数
+            仅作测算参考，不会改动左侧提前还款记录
           </div>
         </div>
       }
@@ -812,25 +758,6 @@ export function MortgageSimulatorPanel({
                       />
                     </div>
                   </div>
-                  <Button
-                    block
-                    size="small"
-                    className="mt-3"
-                    data-testid="adopt-compare-reduce"
-                    onClick={() =>
-                      onAdopt(
-                        buildAdoptItems(
-                          simDate,
-                          compareResult.alloc.commYuan,
-                          compareResult.alloc.fundYuan,
-                          'reduce_payment'
-                        ),
-                        '减少月供方案'
-                      )
-                    }
-                  >
-                    采用此方案
-                  </Button>
                 </div>
 
                 {/* 方案 3：缩短期限 */}
@@ -887,26 +814,6 @@ export function MortgageSimulatorPanel({
                       </div>
                     ) : null}
                   </div>
-                  <Button
-                    block
-                    type="primary"
-                    size="small"
-                    className="mt-3"
-                    data-testid="adopt-compare-shorten"
-                    onClick={() =>
-                      onAdopt(
-                        buildAdoptItems(
-                          simDate,
-                          compareResult.alloc.commYuan,
-                          compareResult.alloc.fundYuan,
-                          'shorten_term'
-                        ),
-                        '缩短期限方案'
-                      )
-                    }
-                  >
-                    采用此方案
-                  </Button>
                 </div>
               </div>
 
@@ -1056,60 +963,7 @@ export function MortgageSimulatorPanel({
                   </div>
                 ) : null}
 
-                <div className="mt-3 rounded-lg border border-indigo-100 bg-white px-3.5 py-2.5 text-xs text-slate-600">
-                  <div className="font-semibold text-slate-800">
-                    银行万元起还建议：
-                    {formatWanExactText(reduceResult.roundedTotalYuan, visible)}
-                  </div>
-                  <div className="mt-1 tabular-nums">
-                    {plan.loanMode === 'combo'
-                      ? `商贷 ${formatWanExactText(reduceResult.roundedCommYuan, visible)} + 公积金 ${formatWanExactText(reduceResult.roundedFundYuan, visible)} · `
-                      : ''}
-                    预计实扣{' '}
-                    {formatCny(reduceResult.roundedCashOut, { visible })} ·{' '}
-                    {formatYMCN(reduceResult.refYM)} 月供降至{' '}
-                    <strong className="text-indigo-600">
-                      {formatCny(reduceResult.roundedMonthly, { visible })}
-                    </strong>
-                  </div>
-                </div>
-
                 <Space className="mt-3" wrap>
-                  <Button
-                    type="primary"
-                    size="small"
-                    data-testid="adopt-reverse-reduce-exact"
-                    onClick={() =>
-                      onAdopt(
-                        buildAdoptItems(
-                          simDate,
-                          reduceResult.commYuan,
-                          reduceResult.fundYuan,
-                          'reduce_payment'
-                        ),
-                        '降低月供（精确）方案'
-                      )
-                    }
-                  >
-                    采用精确方案
-                  </Button>
-                  <Button
-                    size="small"
-                    data-testid="adopt-reverse-reduce"
-                    onClick={() =>
-                      onAdopt(
-                        buildAdoptItems(
-                          simDate,
-                          reduceResult.roundedCommYuan,
-                          reduceResult.roundedFundYuan,
-                          'reduce_payment'
-                        ),
-                        '降低月供（万元建议）方案'
-                      )
-                    }
-                  >
-                    采用万元建议方案
-                  </Button>
                   <Button
                     size="small"
                     data-testid="transfer-reduce-to-compare"
@@ -1268,61 +1122,7 @@ export function MortgageSimulatorPanel({
                 />
               </div>
 
-              <div className="mt-3 rounded-lg border border-emerald-100 bg-white px-3.5 py-2.5 text-xs text-slate-600">
-                <div className="font-semibold text-slate-800">
-                  银行万元起还建议：
-                  {formatWanExactText(payoffResult.roundedTotalYuan, visible)}
-                </div>
-                <div className="mt-1 tabular-nums">
-                  {plan.loanMode === 'combo'
-                    ? `商贷 ${formatWanExactText(payoffResult.roundedCommYuan, visible)} + 公积金 ${formatWanExactText(payoffResult.roundedFundYuan, visible)} · `
-                    : ''}
-                  预计实扣{' '}
-                  {formatCny(payoffResult.roundedCashOut, { visible })} ·{' '}
-                  {payoffResult.scopeLabel}预计{' '}
-                  <strong className="text-emerald-700">
-                    {formatYMCN(payoffResult.roundedScopePayoffYM)}
-                  </strong>{' '}
-                  还清
-                </div>
-              </div>
-
               <Space className="mt-3" wrap>
-                <Button
-                  type="primary"
-                  size="small"
-                  data-testid="adopt-reverse-payoff-exact"
-                  onClick={() =>
-                    onAdopt(
-                      buildAdoptItems(
-                        simDate,
-                        payoffResult.commYuan,
-                        payoffResult.fundYuan,
-                        'shorten_term'
-                      ),
-                      '早点还清（精确）方案'
-                    )
-                  }
-                >
-                  采用精确方案
-                </Button>
-                <Button
-                  size="small"
-                  data-testid="adopt-reverse-payoff"
-                  onClick={() =>
-                    onAdopt(
-                      buildAdoptItems(
-                        simDate,
-                        payoffResult.roundedCommYuan,
-                        payoffResult.roundedFundYuan,
-                        'shorten_term'
-                      ),
-                      '早点还清（万元建议）方案'
-                    )
-                  }
-                >
-                  采用万元建议方案
-                </Button>
                 <Button
                   size="small"
                   data-testid="transfer-payoff-to-compare"

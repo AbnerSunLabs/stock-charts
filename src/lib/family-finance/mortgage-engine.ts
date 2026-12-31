@@ -131,12 +131,6 @@ function buildExtraPrepays(
   return list;
 }
 
-/** 逐轨万元向上取整且不超过当日可还余额。 */
-function roundTrackAmountToTenThousand(amountYuan: number, remYuan: number): number {
-  if (amountYuan <= 0.005) return 0;
-  return round2(Math.min(remYuan, Math.ceil(amountYuan / 10000) * 10000));
-}
-
 /** 对整个房贷方案（单轨或组合贷）执行双轨独立推演。 */
 export function runMortgagePortfolio(
   plan: FamilyMortgagePlanPayload,
@@ -766,13 +760,6 @@ function reduceErrorResult(error: string, refYM: string): ReverseReduceResult {
     actualCashOut: 0,
     exactMonthly: 0,
     exactInterestSaved: 0,
-    roundedCommYuan: 0,
-    roundedFundYuan: 0,
-    roundedTotalYuan: 0,
-    roundedSettleInterest: 0,
-    roundedCashOut: 0,
-    roundedMonthly: 0,
-    roundedInterestSaved: 0,
     hasEqualPrincipal: false,
   };
 }
@@ -954,26 +941,6 @@ export function solveReverseReduceMonthly(
   );
   const commRem = snap.comm?.eligibleForPrepay ? snap.comm.remainingPrincipal : 0;
   const fundRem = snap.fund?.eligibleForPrepay ? snap.fund.remainingPrincipal : 0;
-  const roundedCommYuan = roundTrackAmountToTenThousand(alloc.commercial, commRem);
-  const roundedFundYuan = roundTrackAmountToTenThousand(alloc.provident, fundRem);
-  const extraRounded = buildExtraPrepays(
-    'rnd',
-    prepayDate,
-    roundedCommYuan,
-    roundedFundYuan,
-    'reduce_payment'
-  );
-  const roundedPort = runMortgagePortfolio(plan, extraRounded);
-  const roundedSnap = getPortfolioSnapshot(roundedPort, prepayDate);
-  const roundedMonthly = round2(
-    getTrackRegularPaymentInYM(roundedPort.commSim, refYM) +
-      getTrackRegularPaymentInYM(roundedPort.fundSim, refYM)
-  );
-  const roundedSettleInterest = getExtraSettleInterest(
-    roundedPort,
-    extraRounded.map(x => x.id)
-  );
-  const roundedTotalYuan = round2(roundedCommYuan + roundedFundYuan);
 
   return {
     refYM,
@@ -988,13 +955,6 @@ export function solveReverseReduceMonthly(
     exactMonthly,
     // 保留带符号的实际利息差额（负值表示因按日分段计息导致总利息增加）
     exactInterestSaved: round2(snap.totalInterest - exactSnap.totalInterest),
-    roundedCommYuan,
-    roundedFundYuan,
-    roundedTotalYuan,
-    roundedSettleInterest,
-    roundedCashOut: round2(roundedTotalYuan + roundedSettleInterest),
-    roundedMonthly,
-    roundedInterestSaved: round2(snap.totalInterest - roundedSnap.totalInterest),
     hasEqualPrincipal: Boolean(
       basePortfolio.commSim?.method === 'equal_principal' ||
         basePortfolio.fundSim?.method === 'equal_principal'
@@ -1020,13 +980,6 @@ function payoffErrorResult(
     interestSaved: 0,
     scopeResultPayoffYM: '',
     allResultPayoffYM: '',
-    roundedCommYuan: 0,
-    roundedFundYuan: 0,
-    roundedTotalYuan: 0,
-    roundedSettleInterest: 0,
-    roundedCashOut: 0,
-    roundedScopePayoffYM: '',
-    roundedInterestSaved: 0,
   };
 }
 
@@ -1190,24 +1143,6 @@ export function solveReverseEarlyPayoff(
     extraExact.map(x => x.id)
   );
   const totalExactYuan = round2(alloc.commercial + alloc.provident);
-  const commRem = snap.comm?.eligibleForPrepay ? snap.comm.remainingPrincipal : 0;
-  const fundRem = snap.fund?.eligibleForPrepay ? snap.fund.remainingPrincipal : 0;
-  const roundedCommYuan = roundTrackAmountToTenThousand(alloc.commercial, commRem);
-  const roundedFundYuan = roundTrackAmountToTenThousand(alloc.provident, fundRem);
-  const extraRounded = buildExtraPrepays(
-    'epr',
-    prepayDate,
-    roundedCommYuan,
-    roundedFundYuan,
-    'shorten_term'
-  );
-  const roundedPort = runMortgagePortfolio(plan, extraRounded);
-  const roundedSnap = getPortfolioSnapshot(roundedPort, prepayDate);
-  const roundedSettleInterest = getExtraSettleInterest(
-    roundedPort,
-    extraRounded.map(x => x.id)
-  );
-  const roundedTotalYuan = round2(roundedCommYuan + roundedFundYuan);
 
   return {
     scopeLabel,
@@ -1220,13 +1155,6 @@ export function solveReverseEarlyPayoff(
     interestSaved: round2(snap.totalInterest - exactSnap.totalInterest),
     scopeResultPayoffYM,
     allResultPayoffYM: getPortfolioActualPayoffYM(exactPort) ?? prepayYM,
-    roundedCommYuan,
-    roundedFundYuan,
-    roundedTotalYuan,
-    roundedSettleInterest,
-    roundedCashOut: round2(roundedTotalYuan + roundedSettleInterest),
-    roundedScopePayoffYM: maxPayoffYMForScope(roundedPort, scopeTracks, prepayYM),
-    roundedInterestSaved: round2(snap.totalInterest - roundedSnap.totalInterest),
   };
 }
 

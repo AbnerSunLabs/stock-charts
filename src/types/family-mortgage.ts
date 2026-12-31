@@ -208,13 +208,6 @@ export interface ReverseReduceResult {
   actualCashOut: number;
   exactMonthly: number;
   exactInterestSaved: number;
-  roundedCommYuan: number;
-  roundedFundYuan: number;
-  roundedTotalYuan: number;
-  roundedSettleInterest: number;
-  roundedCashOut: number;
-  roundedMonthly: number;
-  roundedInterestSaved: number;
   hasEqualPrincipal: boolean;
 }
 
@@ -231,11 +224,4 @@ export interface ReversePayoffResult {
   interestSaved: number;
   scopeResultPayoffYM: string;
   allResultPayoffYM: string;
-  roundedCommYuan: number;
-  roundedFundYuan: number;
-  roundedTotalYuan: number;
-  roundedSettleInterest: number;
-  roundedCashOut: number;
-  roundedScopePayoffYM: string;
-  roundedInterestSaved: number;
 }
