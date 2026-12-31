@@ -1,0 +1,21 @@
+__tests__/index-levels/index-level-tooltip.test.ts
+  s_121fa477b646b5::t_0d7e38a72bf87d 5,299-377
+src/components/index-levels/index-level-chart.tsx
+  s_121fa477b646b5::t_008d053d475040 31-34,205,245-249,360-363,378,394
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "411c6629099056398e095cf4ee1482d10e8ebffb",
+  "prompts": {},
+  "sessions": {
+    "s_121fa477b646b5": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "af47c19f-7793-4824-bebb-29adf27a1a79",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
