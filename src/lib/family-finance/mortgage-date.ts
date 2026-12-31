@@ -4,16 +4,23 @@
 
 const MS_PER_DAY = 86_400_000;
 
-/** 金额四舍五入至分（0.01 元），使用对称 1e-12 容差消除二进制浮点半分偏差（如 2.015 -> 2.02）。 */
+/**
+ * 金额四舍五入至分（0.01 元）。
+ * 先放大 100 倍再加按量级缩放的相对容差，避免大额半分（如 32,768.005）被二进制浮点误差吞掉。
+ */
 export function round2(value: number): number {
   if (!Number.isFinite(value) || value === 0) return 0;
-  return Math.round((value + Math.sign(value) * 1e-12) * 100) / 100;
+  const scaled = value * 100;
+  const eps = Math.max(1e-9, Math.abs(scaled) * 1e-12);
+  return Math.round(scaled + Math.sign(scaled) * eps) / 100;
 }
 
 /** 利率保留最多 3 位小数（用于精确核账展示 3.124% 等三位有效利率）。 */
 export function roundRate3(value: number): number {
   if (!Number.isFinite(value) || value === 0) return 0;
-  return Math.round((value + Math.sign(value) * 1e-12) * 1000) / 1000;
+  const scaled = value * 1000;
+  const eps = Math.max(1e-9, Math.abs(scaled) * 1e-12);
+  return Math.round(scaled + Math.sign(scaled) * eps) / 1000;
 }
 
 /** 格式化年利率展示：两位起，若第三位小数非零则展示三位（如 3.15% / 3.124%）。 */

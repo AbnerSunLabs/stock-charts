@@ -11,6 +11,7 @@ import type {
 } from '@/types/family-mortgage';
 import { buildCombinedMonthlyRows } from '@/lib/family-finance/mortgage-engine';
 import { formatRatePct, ymKey } from '@/lib/family-finance/mortgage-date';
+import { HelpTooltip } from '@/components/shared/help-tooltip';
 import { FamilyAmountText } from '@/components/family/family-amount-text';
 
 type ScheduleView = 'combined' | 'commercial' | 'provident';
@@ -48,7 +49,7 @@ function CombinedExpandedDetail({ row }: { row: CombinedMonthlyRow }) {
               <span className="text-slate-400">第 {entry.item.period} 期</span>
             )}
             <span className="text-slate-500">
-              计息利率 {formatRatePct(entry.item.ratePct)}
+              期末利率 {formatRatePct(entry.item.ratePct)}
             </span>
           </Space>
           <Space size={16} wrap className="tabular-nums text-slate-700">
@@ -236,10 +237,15 @@ export function MortgageSchedulePanel({
       ),
     },
     {
-      title: '计息利率',
+      title: (
+        <span className="inline-flex items-center gap-1">
+          期末利率
+          <HelpTooltip title="展示该期扣款时的执行利率；若当期发生期中调息，调息日前后各段已按实际天数分别计息" />
+        </span>
+      ),
       dataIndex: 'ratePct',
       align: 'right',
-      width: 94,
+      width: 108,
       render: (v: number) => <span className="tabular-nums">{formatRatePct(v)}</span>,
     },
     {

@@ -222,13 +222,14 @@ export function MortgageSimulatorPanel({
     return list;
   }, [basePortfolio]);
 
+  const maxBudgetWan = plan.loanMode === 'combo' ? 10000 : 5000;
   const dateError = !isValidISODate(simDate) ? '请选择提前还款日期' : null;
   const budgetError =
     budgetWan === null ||
     !Number.isFinite(budgetWan) ||
-    budgetWan <= 0 ||
-    budgetWan > 5000
-      ? '请输入 0–5,000 万元之间的提前还本金额'
+    budgetWan < 0.000001 ||
+    budgetWan > maxBudgetWan
+      ? `请输入 0.01 元–${maxBudgetWan.toLocaleString('zh-CN')} 万元之间的提前还本金额`
       : null;
 
   /** 转场到「比较方案」并严格保留分精度逐轨金额。 */
@@ -332,6 +333,8 @@ export function MortgageSimulatorPanel({
       baseRows: buildCombinedMonthlyRows(basePortfolio),
       reduceRows: buildCombinedMonthlyRows(reducePort),
       shortenRows: buildCombinedMonthlyRows(shortenPort),
+      reducePortfolio: reducePort,
+      shortenPortfolio: shortenPort,
     } as const;
   }, [
     tab,
@@ -571,8 +574,8 @@ export function MortgageSimulatorPanel({
                 testId="sim-compare-amount"
                 value={budgetWan}
                 onChange={setBudgetWan}
-                min={0.0001}
-                max={5000}
+                min={0.000001}
+                max={maxBudgetWan}
                 step={1}
                 precision={6}
                 suffix="万元"
@@ -639,13 +642,13 @@ export function MortgageSimulatorPanel({
                 </div>
                 <Slider
                   min={0}
-                  max={budgetWan}
-                  step={0.1}
-                  value={effectiveCustomCommWan}
-                  onChange={v => setCustomCommWan(v)}
+                  max={Math.max(1, Math.round(budgetWan * 1_000_000))}
+                  step={1}
+                  value={Math.round(effectiveCustomCommWan * 1_000_000)}
+                  onChange={cents => setCustomCommWan(cents / 1_000_000)}
                   tooltip={{
-                    formatter: v =>
-                      v !== undefined ? `商贷 ${formatCny(round2(v * 10000))}` : '',
+                    formatter: cents =>
+                      cents !== undefined ? `商贷 ${formatCny(cents / 100)}` : '',
                   }}
                 />
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -913,6 +916,8 @@ export function MortgageSimulatorPanel({
               <MortgageComparisonChart
                 prepayDate={simDate}
                 basePortfolio={basePortfolio}
+                reducePortfolio={compareResult.reducePortfolio}
+                shortenPortfolio={compareResult.shortenPortfolio}
                 baseRows={compareResult.baseRows}
                 reduceRows={compareResult.reduceRows}
                 shortenRows={compareResult.shortenRows}

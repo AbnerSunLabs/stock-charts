@@ -2,6 +2,7 @@ import type { FamilyMortgagePlanPayload } from '@/types/family-mortgage';
 import {
   allocatePrepayBudget,
   buildCombinedMonthlyRows,
+  buildComparisonMonthLookup,
   createDefaultMortgagePlanPayload,
   getPortfolioSnapshot,
   runMortgagePortfolio,
@@ -552,5 +553,214 @@ describe('mortgage-engine 首轮审查边界回归测试', () => {
     });
     const errs = validateMortgagePlanPayload(invalid);
     expect(errs.length).toBeGreaterThanOrEqual(6);
+  });
+});
+
+describe('mortgage-engine 第 2 轮复审边界回归测试', () => {
+  it('回归（R2 阻断 2）：等额本金期中缩期遇扣款日升息，后续每期本金保持原 10,000 元不被改写', () => {
+    const sim = simulateTrack(
+      {
+        principalYuan: 120_000,
+        years: 1,
+        initialRatePct: 6.0,
+        method: 'equal_principal',
+        firstPaymentDate: '2026-02-15',
+      },
+      [{ id: 'rc_up', track: 'commercial', date: '2026-02-15', ratePct: 7.0 }],
+      [{ id: 'pp_s', date: '2026-02-01', amountYuan: 15_000, strategy: 'shorten_term' }]
+    );
+    const payments = sim.rows.filter(r => r.type === 'payment');
+    expect(payments[0].principal).toBe(10000);
+    expect(payments[1].principal).toBe(10000);
+    expect(payments[1].payment).toBe(10554.17);
+    expect(sim.totalInterest).toBe(3501.67);
+    expect(payments[payments.length - 1].remainingPrincipal).toBe(0);
+  });
+
+  it('回归（R2 重要 5）：大额半分利息 6,553,601 × 6% / 12 = 32,768.005 严格进位至 32,768.01', () => {
+    const sim = simulateTrack(
+      {
+        principalYuan: 6_553_601,
+        years: 1,
+        initialRatePct: 6.0,
+        method: 'equal_principal',
+        firstPaymentDate: '2026-02-15',
+      },
+      [],
+      []
+    );
+    expect(sim.rows[0].interest).toBe(32768.01);
+  });
+
+  it('回归（R2 重要 6）：仅选在参考月已结清轨道要求少还 0.01 元，严格报错绝不报假成功', () => {
+    const plan = makePlan({
+      loanMode: 'combo',
+      commercialConfig: {
+        principalWan: 10,
+        years: 1,
+        ratePct: 3.6,
+        method: 'equal_principal',
+        firstPaymentDate: '2026-02-15',
+      },
+      providentConfig: {
+        principalWan: 120,
+        years: 10,
+        ratePct: 3.0,
+        method: 'equal_principal',
+        firstPaymentDate: '2026-02-15',
+      },
+      prepayments: [
+        {
+          id: 'pp_clear_comm',
+          track: 'commercial',
+          date: '2026-02-10',
+          amountWan: 10,
+          strategy: 'reduce_payment',
+          source: 'planned',
+        },
+      ],
+    });
+    const basePort = runMortgagePortfolio(plan, [], '2026-02-01');
+    const res = solveReverseReduceMonthly(
+      plan,
+      basePort,
+      '2026-02-01',
+      12999.99,
+      'commercial_only'
+    );
+    expect(res.error).toBeDefined();
+  });
+
+  it('回归（R2 重要 9 + 过渡月供）：等额本金缩期可当期结清后再减供不延期；减供后微额缩期保持过渡月供', () => {
+    // 12万/12期/6% 等额本金，先缩期还 11.5万（首期 5,000 即清），再减供还 100 元 → 仍首期结清
+    const simEp = simulateTrack(
+      {
+        principalYuan: 120_000,
+        years: 1,
+        initialRatePct: 6.0,
+        method: 'equal_principal',
+        firstPaymentDate: '2026-02-15',
+      },
+      [],
+      [
+        { id: 's1', date: '2026-02-01', amountYuan: 115_000, strategy: 'shorten_term' },
+        { id: 'r1', date: '2026-02-05', amountYuan: 100, strategy: 'reduce_payment' },
+      ]
+    );
+    const epPays = simEp.rows.filter(r => r.type === 'payment');
+    expect(epPays).toHaveLength(1);
+    expect(epPays[0].principal).toBe(4900);
+    expect(epPays[0].remainingPrincipal).toBe(0);
+
+    // 100万/20年/3.6% 等额本息，2 月 13 日减供 20万 后 2 月 14 日缩期 0.01 元，首期与次期过渡月供一致
+    const simMix = simulateTrack(
+      {
+        principalYuan: 1_000_000,
+        years: 20,
+        initialRatePct: 3.6,
+        method: 'equal_payment',
+        firstPaymentDate: '2026-02-15',
+      },
+      [],
+      [
+        { id: 'r20', date: '2026-02-13', amountYuan: 200_000, strategy: 'reduce_payment' },
+        { id: 's001', date: '2026-02-14', amountYuan: 0.01, strategy: 'shorten_term' },
+      ]
+    );
+    const mixPays = simMix.rows.filter(r => r.type === 'payment');
+    expect(Math.abs(mixPays[0].payment - 4684.75)).toBeLessThanOrEqual(0.02);
+    expect(Math.abs(mixPays[1].payment - mixPays[0].payment)).toBeLessThanOrEqual(0.02);
+  });
+
+  it('回归（R2 枚举校验与 3 位利率归一化）：拒绝未知枚举值，且初始与调息 4 位小数利率归一化一致', () => {
+    const badEnum = makePlan({
+      prepayments: [
+        {
+          id: 'bad1',
+          track: 'unknown' as unknown as 'commercial',
+          date: '2025-01-01',
+          amountWan: 10,
+          strategy: 'reduce_payment',
+          source: 'history',
+        },
+      ],
+    });
+    expect(validateMortgagePlanPayload(badEnum).length).toBeGreaterThan(0);
+
+    const sim1 = simulateTrack(
+      {
+        principalYuan: 1_000_000,
+        years: 20,
+        initialRatePct: 3.1244,
+        method: 'equal_payment',
+        firstPaymentDate: '2026-02-15',
+      },
+      [],
+      []
+    );
+    const sim2 = simulateTrack(
+      {
+        principalYuan: 1_000_000,
+        years: 20,
+        initialRatePct: 3.124,
+        method: 'equal_payment',
+        firstPaymentDate: '2026-02-15',
+      },
+      [{ id: 'rc4', track: 'commercial', date: '2026-02-15', ratePct: 3.1244 }],
+      []
+    );
+    expect(sim1.totalInterest).toBe(sim2.totalInterest);
+  });
+
+  it('回归（R2 重要 7）：对比图连续生成空月且单轨提前结清后，另一轨放款未首扣月准确显示实际余本', () => {
+    const plan = makePlan({
+      loanMode: 'combo',
+      commercialConfig: {
+        principalWan: 12,
+        years: 1,
+        ratePct: 3.6,
+        method: 'equal_principal',
+        firstPaymentDate: '2026-02-15',
+      },
+      providentConfig: {
+        principalWan: 5,
+        years: 1,
+        ratePct: 3.0,
+        method: 'equal_principal',
+        firstPaymentDate: '2026-07-15',
+      },
+    });
+    const basePort = runMortgagePortfolio(plan, [], '2026-02-01');
+    const shortenPort = runMortgagePortfolio(
+      plan,
+      [
+        {
+          id: '__sim_s',
+          track: 'commercial',
+          date: '2026-02-01',
+          amountWan: 10,
+          strategy: 'shorten_term',
+          source: 'planned',
+        },
+      ],
+      '2026-02-01'
+    );
+    const lookup = buildComparisonMonthLookup(
+      '2026-02-01',
+      'remaining',
+      basePort,
+      basePort,
+      shortenPort,
+      buildCombinedMonthlyRows(basePort),
+      buildCombinedMonthlyRows(basePort),
+      buildCombinedMonthlyRows(shortenPort)
+    );
+    // 2026-06 公积金已放款（7 月首扣），商贷缩期后 3 月已结清，缩期方案 6 月剩余本金应为 50,000 而非 0
+    const june = lookup.find(x => x.ym === '2026-06')!;
+    expect(june).toBeDefined();
+    expect(june.shorten).toBe(50000);
+    // 中间 4 月、5 月均连续存在于查数表中
+    expect(lookup.some(x => x.ym === '2026-04')).toBe(true);
+    expect(lookup.some(x => x.ym === '2026-05')).toBe(true);
   });
 });

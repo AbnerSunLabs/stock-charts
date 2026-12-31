@@ -213,6 +213,39 @@ test.describe('家庭财务 · 房贷计算器 E2E', () => {
     expect(overflowDesktop).toBe(false);
   });
 
+  test('保存后再编辑时浏览器返回拦截：取消留页、确认一次返回上一页不叠加历史栈', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await setupMockedMortgageAuth(page);
+    // 先访问首页再跳房贷页，形成明确的上一页历史栈
+    await page.goto('/');
+    await page.goto('/view/family/mortgage');
+    await expect(page.getByRole('heading', { name: '房贷计算器' })).toBeVisible();
+
+    // 第 1 次编辑 → 保存（应自动回收哨兵，不残留重复历史项）
+    await page.getByTestId('mortgage-commercial-principal').fill('160');
+    await expect(page.getByTestId('mortgage-unsaved-badge')).toBeVisible();
+    await page.getByTestId('mortgage-save-btn').click();
+    await expect(page.getByTestId('mortgage-unsaved-badge')).toHaveCount(0);
+
+    // 第 2 次编辑 → 浏览器返回 → 点「继续编辑」仍留在本页且保留未保存标记
+    await page.getByTestId('mortgage-commercial-principal').fill('170');
+    await expect(page.getByTestId('mortgage-unsaved-badge')).toBeVisible();
+    await page.goBack();
+    await expect(page.locator('.ant-modal-confirm-title')).toHaveText('放弃未保存的修改？');
+    await page.getByRole('button', { name: '继续编辑' }).click();
+    await expect(page.locator('.ant-modal-confirm-title')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/view\/family\/mortgage/);
+    await expect(page.getByTestId('mortgage-unsaved-badge')).toBeVisible();
+
+    // 再次浏览器返回 → 点「放弃修改」一次回到上一页（首页），不再滞留房贷页
+    await page.goBack();
+    await expect(page.locator('.ant-modal-confirm-title')).toHaveText('放弃未保存的修改？');
+    await page.getByRole('button', { name: '放弃修改' }).click();
+    await expect(page).toHaveURL(/\/$/);
+  });
+
   test('移动端 390px 视口无横向溢出且核心交互正常', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await setupMockedMortgageAuth(page);

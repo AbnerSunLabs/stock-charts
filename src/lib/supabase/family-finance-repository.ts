@@ -14,7 +14,9 @@ import type {
 } from '@/types/family-mortgage';
 import {
   getMortgagePlan,
+  getMortgagePlanSession,
   upsertMortgagePlan,
+  type MortgagePlanSessionResult,
   type UpsertMortgagePlanOptions,
 } from './family-finance/mortgage';
 import {
@@ -132,6 +134,10 @@ export class FamilyFinanceRepository {
 
   getMortgagePlan(): Promise<FamilyMortgagePlan | null> {
     return getMortgagePlan(this.client);
+  }
+
+  getMortgagePlanSession(): Promise<MortgagePlanSessionResult> {
+    return getMortgagePlanSession(this.client);
   }
 
   upsertMortgagePlan(

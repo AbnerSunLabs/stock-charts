@@ -141,6 +141,62 @@ describe('FamilyFinanceRepository mortgage', () => {
     expect(client.from).not.toHaveBeenCalled();
   });
 
+  it('未保存过方案时 getMortgagePlanSession 仍返回已认证 userId 供首存绑定', async () => {
+    const { client, eqGet } = createMortgageClient({ selectRow: null });
+    const repo = new FamilyFinanceRepository(client);
+
+    const sessionRes = await repo.getMortgagePlanSession();
+    expect(sessionRes.userId).toBe('user-1');
+    expect(sessionRes.plan).toBeNull();
+    expect(eqGet).toHaveBeenCalledWith('user_id', 'user-1');
+
+    // 传入空 expectedUserId 必须拒绝保存（不可跳过账号比较）
+    await expect(
+      repo.upsertMortgagePlan(createDefaultMortgagePlanPayload(), {
+        expectedUpdatedAt: null,
+        expectedUserId: '',
+      })
+    ).rejects.toThrow('登录账号已切换或尚未绑定');
+  });
+
+  it('读取到布尔值/数组等非数字金额时拒绝隐式强转并抛出 CorruptMortgagePlanError', async () => {
+    const { client: boolAmtClient } = createMortgageClient({
+      selectRow: makeValidRow({
+        prepayments: [
+          {
+            id: 'bool_amt',
+            track: 'commercial',
+            date: '2025-01-01',
+            amountWan: true,
+            strategy: 'reduce_payment',
+            source: 'history',
+          },
+        ],
+      }),
+    });
+    await expect(
+      new FamilyFinanceRepository(boolAmtClient).getMortgagePlan()
+    ).rejects.toThrow(CorruptMortgagePlanError);
+
+    const { client: arrAmtClient } = createMortgageClient({
+      selectRow: makeValidRow({
+        prepayments: [
+          {
+            id: 'arr_amt',
+            track: 'commercial',
+            date: '2025-01-01',
+            amountWan: [1],
+            strategy: 'reduce_payment',
+            source: 'history',
+          },
+        ],
+      }),
+    });
+    await expect(
+      new FamilyFinanceRepository(arrAmtClient).getMortgagePlan()
+    ).rejects.toThrow(CorruptMortgagePlanError);
+  });
+
   it('读取到残缺 JSON、重复 ID 或更高版本方案时抛出 CorruptMortgagePlanError，绝不静默回退示例', async () => {
     const { client: badConfigClient } = createMortgageClient({
       selectRow: makeValidRow({

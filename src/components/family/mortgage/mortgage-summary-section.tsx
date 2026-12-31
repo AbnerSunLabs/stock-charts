@@ -89,9 +89,9 @@ export function MortgageSummarySection({
           )
         )
       : 0;
-  // 尚有未还本金时进度上限显示 99.9%，避免误导以为已还清
+  // 尚有未结清轨道（含未放款）时进度上限显示 99.9%，避免误导以为全部还清
   const progressPct =
-    !snapshot.isPaidOff && snapshot.totalRemaining > 0.005 && rawProgressPct >= 100
+    !snapshot.isPaidOff && rawProgressPct >= 100
       ? 99.9
       : rawProgressPct;
 

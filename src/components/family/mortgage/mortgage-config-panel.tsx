@@ -572,7 +572,7 @@ interface PrepaymentsCardProps {
   resetCounter: number;
   onToggleHistory: (next: boolean) => void;
   onSavePrepayment: (item: MortgagePrepayment, isEdit: boolean) => void;
-  onDeletePrepayment: (item: MortgagePrepayment, index: number) => void;
+  onDeletePrepayment: (item: MortgagePrepayment) => void;
 }
 
 interface PrepayFormDraft {
@@ -806,7 +806,7 @@ function PrepaymentsCard({
                       danger
                       onClick={() => {
                         if (formDraft?.editingId === item.id) closeForm();
-                        onDeletePrepayment(item, rawIndex);
+                        onDeletePrepayment(item);
                       }}
                     >
                       删除
@@ -878,7 +878,7 @@ function PrepaymentsCard({
               <MaskedAmountInput
                 value={formDraft.amountWan}
                 onChange={v => setFormDraft({ ...formDraft, amountWan: v })}
-                min={0.0001}
+                min={0.000001}
                 max={5000}
                 step={1}
                 precision={6}
@@ -932,7 +932,7 @@ interface MortgageConfigPanelProps {
   resetCounter: number;
   onChange: (next: MortgagePlanDraft) => void;
   onSavePrepayment: (item: MortgagePrepayment, isEdit: boolean) => void;
-  onDeletePrepayment: (item: MortgagePrepayment, index: number) => void;
+  onDeletePrepayment: (item: MortgagePrepayment) => void;
 }
 
 /** 左侧参数配置总栏：贷款模式切换 + 商贷/公积金卡片 + 调息记录 + 提前还款记录。 */

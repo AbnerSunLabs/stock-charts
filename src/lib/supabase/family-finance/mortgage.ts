@@ -1,5 +1,5 @@
 /**
- * 家庭房贷计算方案 Supabase 持久化读写（单用户唯一主方案，支持云端异常检测与跨标签页并发冲突保护）。
+ * 家庭房贷计算方案 Supabase 持久化读写（单用户唯一主方案，强类型校验、首存账号绑定与跨标签页并发保护）。
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -45,15 +45,26 @@ export class MortgagePlanConflictError extends Error {
   }
 }
 
+export interface MortgagePlanSessionResult {
+  /** 执行本次读取的已认证账号 ID（即使尚未存档也会返回，供首次保存强绑定防跨号污染） */
+  userId: string;
+  plan: FamilyMortgagePlan | null;
+}
+
 export interface UpsertMortgagePlanOptions {
-  /** 已知上次读取/保存的云端 updated_at；传入时启用乐观并发检查，防多标签页互相覆盖。 */
+  /** 已知上次读取/保存的云端 updated_at；传入 null 表示首次新建，传入字符串表示乐观并发更新。 */
   expectedUpdatedAt?: string | null;
-  /** 已知当前页面加载时绑定的账号 ID；若提交瞬间会话已切换到另一账号，立即拦截防跨号污染。 */
-  expectedUserId?: string | null;
+  /** 页面读取阶段绑定的账号 ID；传入此字段时必须非空且与当前会话一致，否则拦截保存。 */
+  expectedUserId?: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** 严格数值检查：拒绝 boolean / string / array / null 被 Number() 隐式强转。 */
+function isStrictFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
 }
 
 function parseStrictTrackConfig(
@@ -63,20 +74,17 @@ function parseStrictTrackConfig(
   if (!isRecord(raw)) {
     throw new CorruptMortgagePlanError(`云端存档中的${label}配置结构异常`);
   }
-  const principalWan = Number(raw.principalWan);
-  const years = Number(raw.years);
-  const ratePct = Number(raw.ratePct);
-  const method = raw.method;
-  const firstPaymentDate = raw.firstPaymentDate;
+  const { principalWan, years, ratePct, method, firstPaymentDate } = raw;
   if (
     (method !== 'equal_payment' && method !== 'equal_principal') ||
     typeof firstPaymentDate !== 'string' ||
     !isValidISODate(firstPaymentDate) ||
-    !Number.isFinite(principalWan) ||
+    !isStrictFiniteNumber(principalWan) ||
+    !isStrictFiniteNumber(years) ||
     !Number.isInteger(years) ||
-    !Number.isFinite(ratePct)
+    !isStrictFiniteNumber(ratePct)
   ) {
-    throw new CorruptMortgagePlanError(`云端存档中的${label}参数残缺或格式非法`);
+    throw new CorruptMortgagePlanError(`云端存档中的${label}参数残缺或类型非法`);
   }
   return {
     principalWan,
@@ -95,24 +103,26 @@ function parseStrictRateChanges(raw: unknown): MortgageRateChange[] {
     if (!isRecord(item)) {
       throw new CorruptMortgagePlanError('云端存档中的利率调整记录包含非法项');
     }
-    const track = item.track;
-    const ratePct = Number(item.ratePct);
+    const { track, id, date, ratePct, note } = item;
     if (
       (track !== 'commercial' && track !== 'provident') ||
-      typeof item.id !== 'string' ||
-      !item.id ||
-      typeof item.date !== 'string' ||
-      !isValidISODate(item.date) ||
-      !Number.isFinite(ratePct)
+      typeof id !== 'string' ||
+      !id ||
+      typeof date !== 'string' ||
+      !isValidISODate(date) ||
+      !isStrictFiniteNumber(ratePct)
     ) {
-      throw new CorruptMortgagePlanError('云端存档中的利率调整记录字段残缺');
+      throw new CorruptMortgagePlanError('云端存档中的利率调整记录字段残缺或类型非法');
+    }
+    if (note !== undefined && typeof note !== 'string') {
+      throw new CorruptMortgagePlanError('云端存档中的利率调整备注类型非法');
     }
     return {
-      id: item.id,
+      id,
       track: track as LoanTrackKind,
-      date: item.date,
+      date,
       ratePct,
-      note: typeof item.note === 'string' ? item.note.slice(0, 60) : undefined,
+      note: typeof note === 'string' ? note.slice(0, 60) : undefined,
     };
   });
 }
@@ -125,26 +135,23 @@ function parseStrictPrepayments(raw: unknown): MortgagePrepayment[] {
     if (!isRecord(item)) {
       throw new CorruptMortgagePlanError('云端存档中的提前还款记录包含非法项');
     }
-    const track = item.track;
-    const amountWan = Number(item.amountWan);
-    const strategy = item.strategy;
-    const source = item.source;
+    const { track, id, date, amountWan, strategy, source } = item;
     if (
       (track !== 'commercial' && track !== 'provident') ||
-      typeof item.id !== 'string' ||
-      !item.id ||
-      typeof item.date !== 'string' ||
-      !isValidISODate(item.date) ||
-      !Number.isFinite(amountWan) ||
+      typeof id !== 'string' ||
+      !id ||
+      typeof date !== 'string' ||
+      !isValidISODate(date) ||
+      !isStrictFiniteNumber(amountWan) ||
       (strategy !== 'reduce_payment' && strategy !== 'shorten_term') ||
       (source !== 'history' && source !== 'planned')
     ) {
-      throw new CorruptMortgagePlanError('云端存档中的提前还款记录字段残缺');
+      throw new CorruptMortgagePlanError('云端存档中的提前还款记录字段残缺或类型非法');
     }
     return {
-      id: item.id,
+      id,
       track: track as LoanTrackKind,
-      date: item.date,
+      date,
       amountWan,
       strategy: strategy as PrepaymentStrategy,
       source: source as PrepaymentSource,
@@ -155,20 +162,23 @@ function parseStrictPrepayments(raw: unknown): MortgagePrepayment[] {
 function parseStrictMortgagePlanRow(
   row: Record<string, unknown>
 ): FamilyMortgagePlan {
-  const schemaVersion = Number(row.schema_version);
-  if (!Number.isInteger(schemaVersion) || schemaVersion < 1) {
+  const { schema_version, loan_mode, include_history_prepayments } = row;
+  if (
+    !isStrictFiniteNumber(schema_version) ||
+    !Number.isInteger(schema_version) ||
+    schema_version < 1
+  ) {
     throw new CorruptMortgagePlanError('云端房贷方案版本号异常，已暂停覆盖保护原数据');
   }
-  if (schemaVersion > MORTGAGE_SCHEMA_VERSION) {
+  if (schema_version > MORTGAGE_SCHEMA_VERSION) {
     throw new CorruptMortgagePlanError(
-      `云端房贷方案版本（v${schemaVersion}）高于当前页面支持版本，请刷新页面获取最新版后再编辑`
+      `云端房贷方案版本（v${schema_version}）高于当前页面支持版本，请刷新页面获取最新版后再编辑`
     );
   }
-  const loanMode = row.loan_mode;
-  if (loanMode !== 'combo' && loanMode !== 'commercial' && loanMode !== 'provident') {
+  if (loan_mode !== 'combo' && loan_mode !== 'commercial' && loan_mode !== 'provident') {
     throw new CorruptMortgagePlanError('云端房贷方案的贷款类型非法');
   }
-  if (typeof row.include_history_prepayments !== 'boolean') {
+  if (typeof include_history_prepayments !== 'boolean') {
     throw new CorruptMortgagePlanError('云端房贷方案的历史开关字段异常');
   }
 
@@ -180,17 +190,17 @@ function parseStrictMortgagePlanRow(
   const plan: FamilyMortgagePlan = {
     id: String(row.id ?? ''),
     userId: String(row.user_id ?? ''),
-    schemaVersion,
+    schemaVersion: schema_version,
     name:
       typeof row.name === 'string' && row.name.trim()
         ? row.name.trim().slice(0, 60)
         : '默认房贷方案',
-    loanMode: loanMode as LoanMode,
+    loanMode: loan_mode as LoanMode,
     commercialConfig,
     providentConfig,
     rateChanges,
     prepayments,
-    includeHistoryPrepayments: row.include_history_prepayments,
+    includeHistoryPrepayments: include_history_prepayments,
     createdAt: String(row.created_at ?? ''),
     updatedAt: String(row.updated_at ?? ''),
   };
@@ -202,10 +212,10 @@ function parseStrictMortgagePlanRow(
   return plan;
 }
 
-/** 读取当前登录用户的唯一房贷主方案；未保存过时返回 null，结构异常时抛出 CorruptMortgagePlanError。 */
-export async function getMortgagePlan(
+/** 读取当前登录账号及其唯一房贷主方案（未存档时同样返回已认证 userId，供首存强绑定）。 */
+export async function getMortgagePlanSession(
   client: SupabaseClient
-): Promise<FamilyMortgagePlan | null> {
+): Promise<MortgagePlanSessionResult> {
   const userId = await requireAuthenticatedUserId(client, '未登录，无法读取房贷方案');
   const { data, error } = await client
     .from(TABLE_NAME)
@@ -220,17 +230,27 @@ export async function getMortgagePlan(
       fallback: '读取房贷方案失败，请稍后重试',
     });
   }
-  if (!data) return null;
+  if (!data) return { userId, plan: null };
   if (!isRecord(data)) {
     throw new CorruptMortgagePlanError('云端返回了无法识别的房贷方案结构');
   }
-  return parseStrictMortgagePlanRow(data);
+  return { userId, plan: parseStrictMortgagePlanRow(data) };
+}
+
+/** 兼容入口：仅返回当前登录用户的房贷方案或 null。 */
+export async function getMortgagePlan(
+  client: SupabaseClient
+): Promise<FamilyMortgagePlan | null> {
+  const res = await getMortgagePlanSession(client);
+  return res.plan;
 }
 
 /**
  * 写入/更新当前登录用户的唯一房贷主方案：
- * - 首次保存（expectedUpdatedAt 为空）：原子 INSERT（或基于 user_id 的首次写入），若并发已有存档则报冲突防静默覆盖；
- * - 已有存档（传入 expectedUpdatedAt）：带 `eq('updated_at', expectedUpdatedAt)` 条件更新，若另一标签页已修改则报冲突。
+ * - 强制校验 expectedUserId（若传入），防止切换账号瞬间将旧草稿误写入新账号；
+ * - 写入前与读取侧复用同一严格校验，绝不写入本客户端无法读回的载荷；
+ * - 首次保存（expectedUpdatedAt === null）走 INSERT 防跨标签页首存覆盖；
+ * - 已有存档（expectedUpdatedAt 为字符串）走条件 UPDATE 防跨标签页后写覆盖。
  */
 export async function upsertMortgagePlan(
   client: SupabaseClient,
@@ -238,8 +258,17 @@ export async function upsertMortgagePlan(
   options?: UpsertMortgagePlanOptions
 ): Promise<FamilyMortgagePlan> {
   const userId = await requireAuthenticatedUserId(client, '未登录，无法保存房贷方案');
-  if (options?.expectedUserId && options.expectedUserId !== userId) {
-    throw new Error('登录账号已切换，已拦截保存，请刷新页面后再试');
+  if (
+    options &&
+    'expectedUserId' in options &&
+    (!options.expectedUserId || options.expectedUserId !== userId)
+  ) {
+    throw new Error('登录账号已切换或尚未绑定，已拦截保存，请刷新页面后再试');
+  }
+
+  const schemaVersion = payload.schemaVersion || MORTGAGE_SCHEMA_VERSION;
+  if (!Number.isInteger(schemaVersion) || schemaVersion < 1 || schemaVersion > MORTGAGE_SCHEMA_VERSION) {
+    throw new Error('房贷方案版本号不受支持');
   }
   const errors = validateMortgagePlanPayload(payload);
   if (errors.length > 0) {
@@ -249,7 +278,7 @@ export async function upsertMortgagePlan(
   const trimmedName = (payload.name ?? '').trim().slice(0, 60) || '默认房贷方案';
   const rowPayload = {
     user_id: userId,
-    schema_version: payload.schemaVersion || MORTGAGE_SCHEMA_VERSION,
+    schema_version: schemaVersion,
     name: trimmedName,
     loan_mode: payload.loanMode,
     commercial_config: payload.commercialConfig,
@@ -282,7 +311,6 @@ export async function upsertMortgagePlan(
     return parseStrictMortgagePlanRow(data);
   }
 
-  // 明确传入 expectedUpdatedAt: null 表示首次新建，使用 INSERT 配合 user_id 唯一约束拦截双标签页并发首存覆盖
   if (expectedUpdatedAt === null) {
     const { data, error } = await client
       .from(TABLE_NAME)

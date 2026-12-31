@@ -25,6 +25,7 @@ import {
   formatYMCN,
   isValidISODate,
   isValidYM,
+  monthsDiff,
   round2,
   ymKey,
 } from './mortgage-date';
@@ -413,6 +414,118 @@ export function buildCombinedMonthlyRows(
   });
 }
 
+/** 连续自然月对比图查数条目。 */
+export interface ComparisonMonthLookupEntry {
+  monthIdx: number;
+  ym: string;
+  base: number;
+  reduce: number;
+  shorten: number;
+  isEventMonth: boolean;
+}
+
+/** 计算单轨在某自然月月末的精确剩余本金（未放款为 0，已放款无交易月承接合同本金或上期余额）。 */
+export function getTrackMonthEndRemaining(
+  sim: TrackSimulation | null,
+  ym: string
+): number {
+  if (!sim) return 0;
+  const disbYM = ymKey(sim.disburseDate);
+  if (ym < disbYM) return 0;
+  const orig = sim.rows.length
+    ? round2(sim.rows[0].remainingPrincipal + sim.rows[0].principal)
+    : 0;
+  let rem = orig;
+  for (const r of sim.rows) {
+    if (r.ym <= ym) rem = r.remainingPrincipal;
+    else break;
+  }
+  return rem;
+}
+
+/** 计算组合在某自然月月末的精确合计剩余本金。 */
+export function getPortfolioMonthEndRemaining(
+  portfolio: PortfolioSimulation,
+  ym: string
+): number {
+  return round2(
+    getTrackMonthEndRemaining(portfolio.commSim, ym) +
+      getTrackMonthEndRemaining(portfolio.fundSim, ym)
+  );
+}
+
+/** 构建连续自然月三方案对比查数表（不遗漏空交易月，余额按各方案各轨真实放款日与期末余额取数）。 */
+export function buildComparisonMonthLookup(
+  prepayDate: string,
+  metric: 'monthly' | 'remaining',
+  basePortfolio: PortfolioSimulation,
+  reducePortfolio: PortfolioSimulation,
+  shortenPortfolio: PortfolioSimulation,
+  baseRows: CombinedMonthlyRow[],
+  reduceRows: CombinedMonthlyRow[],
+  shortenRows: CombinedMonthlyRow[]
+): ComparisonMonthLookupEntry[] {
+  const startYM = ymKey(prepayDate);
+  const toMap = (rows: CombinedMonthlyRow[]) => {
+    const map = new Map<string, CombinedMonthlyRow>();
+    rows.forEach(r => {
+      if (r.ym >= startYM) map.set(r.ym, r);
+    });
+    return map;
+  };
+  const bMap = toMap(baseRows);
+  const rMap = toMap(reduceRows);
+  const sMap = toMap(shortenRows);
+
+  const allEndYMs = [
+    basePortfolio.commSim?.payoffYM,
+    basePortfolio.fundSim?.payoffYM,
+    reducePortfolio.commSim?.payoffYM,
+    reducePortfolio.fundSim?.payoffYM,
+    shortenPortfolio.commSim?.payoffYM,
+    shortenPortfolio.fundSim?.payoffYM,
+  ].filter((v): v is string => Boolean(v && v >= startYM));
+
+  if (allEndYMs.length === 0) return [];
+  allEndYMs.sort();
+  const endYM = allEndYMs[allEndYMs.length - 1];
+  const totalMonths = Math.max(0, monthsDiff(startYM, endYM));
+
+  const out: ComparisonMonthLookupEntry[] = [];
+  for (let i = 0; i <= totalMonths; i++) {
+    const ym = addMonthsYM(startYM, i);
+    const br = bMap.get(ym);
+    const rr = rMap.get(ym);
+    const sr = sMap.get(ym);
+
+    out.push({
+      monthIdx: i,
+      ym,
+      base:
+        metric === 'monthly'
+          ? (br?.regularPayment ?? 0)
+          : getPortfolioMonthEndRemaining(basePortfolio, ym),
+      reduce:
+        metric === 'monthly'
+          ? (rr?.regularPayment ?? 0)
+          : getPortfolioMonthEndRemaining(reducePortfolio, ym),
+      shorten:
+        metric === 'monthly'
+          ? (sr?.regularPayment ?? 0)
+          : getPortfolioMonthEndRemaining(shortenPortfolio, ym),
+      isEventMonth: Boolean(
+        br?.hasPrepay ||
+          br?.hasRateChange ||
+          rr?.hasPrepay ||
+          rr?.hasRateChange ||
+          sr?.hasPrepay ||
+          sr?.hasRateChange
+      ),
+    });
+  }
+  return out;
+}
+
 /** 统一范围解析（单贷模式始终优先于组合贷筛选选项）。 */
 export function resolveReverseOrder(
   loanMode: LoanMode,
@@ -787,7 +900,7 @@ export function solveReverseReduceMonthly(
     )
   );
   const needReduction = round2(baseTotalInRef - targetMonthlyYuan);
-  if (needReduction > maxReducible + 0.01) {
+  if (maxReducible <= 0.005 || needReduction > maxReducible + 0.0001) {
     const label =
       eligibleOrder.length === 1
         ? eligibleOrder[0] === 'commercial'
@@ -822,7 +935,12 @@ export function solveReverseReduceMonthly(
     getTrackRegularPaymentInYM(exactPort.commSim, refYM) +
       getTrackRegularPaymentInYM(exactPort.fundSim, refYM)
   );
-  if (exactMonthly > targetMonthlyYuan + 0.01) {
+  const totalExactYuan = round2(alloc.commercial + alloc.provident);
+  if (
+    totalExactYuan <= 0.005 ||
+    exactMonthly > targetMonthlyYuan + 0.0001 ||
+    exactMonthly >= baseTotalInRef - 0.0001
+  ) {
     return reduceErrorResult(
       `经回代校验，${formatYMCN(refYM)} 合计月供仍为 ${fmt(exactMonthly)}，未能降至 ${fmt(targetMonthlyYuan)}。`,
       refYM
@@ -834,7 +952,6 @@ export function solveReverseReduceMonthly(
     exactPort,
     extraExact.map(x => x.id)
   );
-  const totalExactYuan = round2(alloc.commercial + alloc.provident);
   const commRem = snap.comm?.eligibleForPrepay ? snap.comm.remainingPrincipal : 0;
   const fundRem = snap.fund?.eligibleForPrepay ? snap.fund.remainingPrincipal : 0;
   const roundedCommYuan = roundTrackAmountToTenThousand(alloc.commercial, commRem);
@@ -1113,41 +1230,79 @@ export function solveReverseEarlyPayoff(
   };
 }
 
-/** 校验房贷方案全部字段合法性（读写共用，覆盖合同参数、调息、提前还款与唯一 ID）。 */
+/** 校验房贷方案全部字段合法性（读写完全对称，严格校验枚举、两轨结构与唯一 ID）。 */
 export function validateMortgagePlanPayload(
   plan: FamilyMortgagePlanPayload
 ): string[] {
   const errors: string[] = [];
+  if (
+    plan.loanMode !== 'combo' &&
+    plan.loanMode !== 'commercial' &&
+    plan.loanMode !== 'provident'
+  ) {
+    errors.push('贷款类型非法');
+  }
+
   const checkTrack = (
     label: string,
     t: FamilyMortgagePlanPayload['commercialConfig']
   ): void => {
-    if (!Number.isFinite(t.principalWan) || t.principalWan <= 0 || t.principalWan > 5000) {
+    if (
+      typeof t.principalWan !== 'number' ||
+      !Number.isFinite(t.principalWan) ||
+      t.principalWan <= 0 ||
+      t.principalWan > 5000
+    ) {
       errors.push(`${label}贷款金额须在 0–5,000 万元之间`);
     }
-    if (!Number.isInteger(t.years) || t.years < 1 || t.years > 30) {
+    if (
+      typeof t.years !== 'number' ||
+      !Number.isInteger(t.years) ||
+      t.years < 1 ||
+      t.years > 30
+    ) {
       errors.push(`${label}贷款年限须为 1–30 年整数`);
     }
-    if (!Number.isFinite(t.ratePct) || t.ratePct < 0.1 || t.ratePct > 15) {
+    if (
+      typeof t.ratePct !== 'number' ||
+      !Number.isFinite(t.ratePct) ||
+      t.ratePct < 0.1 ||
+      t.ratePct > 15
+    ) {
       errors.push(`${label}初始年利率须在 0.10%–15.00% 之间`);
     }
-    if (!isValidISODate(t.firstPaymentDate)) {
+    if (t.method !== 'equal_payment' && t.method !== 'equal_principal') {
+      errors.push(`${label}还款方式非法`);
+    }
+    if (typeof t.firstPaymentDate !== 'string' || !isValidISODate(t.firstPaymentDate)) {
       errors.push(`请选择${label}首次扣款日`);
     }
   };
 
-  if (plan.loanMode !== 'provident') checkTrack('商业贷款', plan.commercialConfig);
-  if (plan.loanMode !== 'commercial') checkTrack('公积金贷款', plan.providentConfig);
+  // 两套轨道配置均须保持结构合法，确保写入库后的记录总能被本客户端严格读回
+  checkTrack('商业贷款', plan.commercialConfig);
+  checkTrack('公积金贷款', plan.providentConfig);
 
   const rcIds = new Set<string>();
   const rcTrackDates = new Set<string>();
   for (const rc of plan.rateChanges) {
-    if (!rc.id || rcIds.has(rc.id)) {
+    if (rc.track !== 'commercial' && rc.track !== 'provident') {
+      errors.push('利率调整记录包含未知贷款类型');
+      break;
+    }
+    if (typeof rc.id !== 'string' || !rc.id || rcIds.has(rc.id)) {
       errors.push('利率调整记录存在缺失或重复的标识');
       break;
     }
     rcIds.add(rc.id);
-    if (!isValidISODate(rc.date) || !Number.isFinite(rc.ratePct) || rc.ratePct < 0.1 || rc.ratePct > 15) {
+    if (
+      typeof rc.date !== 'string' ||
+      !isValidISODate(rc.date) ||
+      typeof rc.ratePct !== 'number' ||
+      !Number.isFinite(rc.ratePct) ||
+      rc.ratePct < 0.1 ||
+      rc.ratePct > 15
+    ) {
       errors.push('利率调整记录包含非法日期或超出 0.10%–15.00% 范围的利率');
       break;
     }
@@ -1161,12 +1316,31 @@ export function validateMortgagePlanPayload(
 
   const ppIds = new Set<string>();
   for (const pp of plan.prepayments) {
-    if (!pp.id || ppIds.has(pp.id) || pp.id.startsWith('__sim_')) {
+    if (pp.track !== 'commercial' && pp.track !== 'provident') {
+      errors.push('提前还款记录包含未知贷款类型');
+      break;
+    }
+    if (pp.strategy !== 'reduce_payment' && pp.strategy !== 'shorten_term') {
+      errors.push('提前还款记录包含未知还后方式');
+      break;
+    }
+    if (pp.source !== 'history' && pp.source !== 'planned') {
+      errors.push('提前还款记录包含未知记录来源');
+      break;
+    }
+    if (typeof pp.id !== 'string' || !pp.id || ppIds.has(pp.id) || pp.id.startsWith('__sim_')) {
       errors.push('提前还款记录存在缺失、重复或保留前缀标识');
       break;
     }
     ppIds.add(pp.id);
-    if (!isValidISODate(pp.date) || !Number.isFinite(pp.amountWan) || pp.amountWan <= 0 || pp.amountWan > 5000) {
+    if (
+      typeof pp.date !== 'string' ||
+      !isValidISODate(pp.date) ||
+      typeof pp.amountWan !== 'number' ||
+      !Number.isFinite(pp.amountWan) ||
+      pp.amountWan <= 0 ||
+      pp.amountWan > 5000
+    ) {
       errors.push('提前还款记录包含非法日期或超出 0–5,000 万元范围的金额');
       break;
     }
