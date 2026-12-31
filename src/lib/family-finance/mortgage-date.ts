@@ -4,9 +4,23 @@
 
 const MS_PER_DAY = 86_400_000;
 
-/** 金额四舍五入至分（0.01 元）。 */
+/** 金额四舍五入至分（0.01 元），使用对称 1e-12 容差消除二进制浮点半分偏差（如 2.015 -> 2.02）。 */
 export function round2(value: number): number {
-  return Math.round((value + Number.EPSILON) * 100) / 100;
+  if (!Number.isFinite(value) || value === 0) return 0;
+  return Math.round((value + Math.sign(value) * 1e-12) * 100) / 100;
+}
+
+/** 利率保留最多 3 位小数（用于精确核账展示 3.124% 等三位有效利率）。 */
+export function roundRate3(value: number): number {
+  if (!Number.isFinite(value) || value === 0) return 0;
+  return Math.round((value + Math.sign(value) * 1e-12) * 1000) / 1000;
+}
+
+/** 格式化年利率展示：两位起，若第三位小数非零则展示三位（如 3.15% / 3.124%）。 */
+export function formatRatePct(ratePct: number): string {
+  const r = roundRate3(ratePct);
+  const thirdDigit = Math.round(Math.abs(r) * 1000) % 10;
+  return `${r.toFixed(thirdDigit === 0 ? 2 : 3)}%`;
 }
 
 /** 等额本息月供向上取整至分（对齐建行 / 万户楼台口径，防拖出尾期）。 */

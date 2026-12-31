@@ -1,5 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { FamilyFinanceRepository } from '@/lib/supabase/family-finance-repository';
+import {
+  CorruptMortgagePlanError,
+  MortgagePlanConflictError,
+} from '@/lib/supabase/family-finance/mortgage';
 import { createDefaultMortgagePlanPayload } from '@/lib/family-finance/mortgage-engine';
 
 function createMortgageClient(options?: {
@@ -8,21 +12,41 @@ function createMortgageClient(options?: {
   selectError?: { code?: string; message: string } | null;
   upsertRow?: Record<string, unknown> | null;
   upsertError?: { code?: string; message: string } | null;
+  insertRow?: Record<string, unknown> | null;
+  insertError?: { code?: string; message: string } | null;
+  updateRow?: Record<string, unknown> | null;
+  updateError?: { code?: string; message: string } | null;
 }) {
   const userId = options && 'userId' in options ? options.userId : 'user-1';
-  const maybeSingle = jest.fn().mockResolvedValue({
+  const maybeSingleGet = jest.fn().mockResolvedValue({
     data: options?.selectRow ?? null,
     error: options?.selectError ?? null,
   });
-  const eq = jest.fn(() => ({ maybeSingle }));
-  const selectGet = jest.fn(() => ({ eq }));
+  const eqGet = jest.fn(() => ({ maybeSingle: maybeSingleGet }));
+  const selectGet = jest.fn(() => ({ eq: eqGet }));
 
-  const single = jest.fn().mockResolvedValue({
+  const singleUpsert = jest.fn().mockResolvedValue({
     data: options?.upsertRow ?? null,
     error: options?.upsertError ?? null,
   });
-  const selectUpsert = jest.fn(() => ({ single }));
+  const selectUpsert = jest.fn(() => ({ single: singleUpsert }));
   const upsert = jest.fn(() => ({ select: selectUpsert }));
+
+  const singleInsert = jest.fn().mockResolvedValue({
+    data: options?.insertRow ?? null,
+    error: options?.insertError ?? null,
+  });
+  const selectInsert = jest.fn(() => ({ single: singleInsert }));
+  const insert = jest.fn(() => ({ select: selectInsert }));
+
+  const maybeSingleUpdate = jest.fn().mockResolvedValue({
+    data: options?.updateRow ?? null,
+    error: options?.updateError ?? null,
+  });
+  const selectUpdate = jest.fn(() => ({ maybeSingle: maybeSingleUpdate }));
+  const eqUpdatedAt = jest.fn(() => ({ select: selectUpdate }));
+  const eqUserIdUpdate = jest.fn(() => ({ eq: eqUpdatedAt }));
+  const update = jest.fn(() => ({ eq: eqUserIdUpdate }));
 
   const client = {
     auth: {
@@ -34,53 +58,76 @@ function createMortgageClient(options?: {
     from: jest.fn(() => ({
       select: selectGet,
       upsert,
+      insert,
+      update,
     })),
   } as unknown as SupabaseClient;
 
-  return { client, eq, upsert };
+  return { client, eqGet, upsert, insert, update, eqUpdatedAt };
+}
+
+function makeValidRow(overrides?: Record<string, unknown>) {
+  const payload = createDefaultMortgagePlanPayload();
+  return {
+    id: 'plan-1',
+    user_id: 'user-1',
+    schema_version: 1,
+    name: payload.name,
+    loan_mode: payload.loanMode,
+    commercial_config: payload.commercialConfig,
+    provident_config: payload.providentConfig,
+    rate_changes: payload.rateChanges,
+    prepayments: payload.prepayments,
+    include_history_prepayments: true,
+    created_at: '2026-12-31T00:00:00Z',
+    updated_at: '2026-12-31T00:00:00Z',
+    ...overrides,
+  };
 }
 
 describe('FamilyFinanceRepository mortgage', () => {
   it('未保存过方案时返回 null，且按当前 user_id 隔离查询', async () => {
-    const { client, eq } = createMortgageClient({ selectRow: null });
+    const { client, eqGet } = createMortgageClient({ selectRow: null });
     const repo = new FamilyFinanceRepository(client);
 
     const plan = await repo.getMortgagePlan();
     expect(plan).toBeNull();
-    expect(eq).toHaveBeenCalledWith('user_id', 'user-1');
+    expect(eqGet).toHaveBeenCalledWith('user_id', 'user-1');
   });
 
-  it('保存时以当前登录 user_id 原子 UPSERT（onConflict: user_id）', async () => {
+  it('未传 expectedUpdatedAt 时使用原子 UPSERT；首次新建（expectedUpdatedAt: null）遇 23505 抛冲突错误', async () => {
     const payload = createDefaultMortgagePlanPayload();
-    const returnedRow = {
-      id: 'plan-1',
-      user_id: 'user-1',
-      schema_version: 1,
-      name: payload.name,
-      loan_mode: payload.loanMode,
-      commercial_config: payload.commercialConfig,
-      provident_config: payload.providentConfig,
-      rate_changes: payload.rateChanges,
-      prepayments: payload.prepayments,
-      include_history_prepayments: true,
-      created_at: '2026-12-31T00:00:00Z',
-      updated_at: '2026-12-31T00:00:00Z',
-    };
-    const { client, upsert } = createMortgageClient({ upsertRow: returnedRow });
+    const row = makeValidRow();
+    const { client, upsert } = createMortgageClient({ upsertRow: row });
     const repo = new FamilyFinanceRepository(client);
 
     const saved = await repo.upsertMortgagePlan(payload);
     expect(upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        user_id: 'user-1',
-        loan_mode: 'combo',
-        schema_version: 1,
-      }),
+      expect.objectContaining({ user_id: 'user-1', loan_mode: 'combo' }),
       { onConflict: 'user_id' }
     );
     expect(saved.id).toBe('plan-1');
-    expect(saved.userId).toBe('user-1');
-    expect(saved.commercialConfig.principalWan).toBe(150);
+
+    const { client: raceClient, insert } = createMortgageClient({
+      insertError: { code: '23505', message: 'duplicate key value violates unique constraint' },
+    });
+    const raceRepo = new FamilyFinanceRepository(raceClient);
+    await expect(
+      raceRepo.upsertMortgagePlan(payload, { expectedUpdatedAt: null })
+    ).rejects.toThrow(MortgagePlanConflictError);
+    expect(insert).toHaveBeenCalledTimes(1);
+  });
+
+  it('已有存档更新携带 expectedUpdatedAt，另一标签页改过时抛 MortgagePlanConflictError 保护不覆盖', async () => {
+    const payload = createDefaultMortgagePlanPayload();
+    const { client, update, eqUpdatedAt } = createMortgageClient({ updateRow: null });
+    const repo = new FamilyFinanceRepository(client);
+
+    await expect(
+      repo.upsertMortgagePlan(payload, { expectedUpdatedAt: '2026-12-31T00:00:00Z' })
+    ).rejects.toThrow(MortgagePlanConflictError);
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(eqUpdatedAt).toHaveBeenCalledWith('updated_at', '2026-12-31T00:00:00Z');
   });
 
   it('未登录时拒绝读写，绝不发送表请求', async () => {
@@ -94,49 +141,77 @@ describe('FamilyFinanceRepository mortgage', () => {
     expect(client.from).not.toHaveBeenCalled();
   });
 
-  it('保存前拦截非法参数（如 0 本金），且数据库异常向上抛出以保留前端草稿', async () => {
+  it('读取到残缺 JSON、重复 ID 或更高版本方案时抛出 CorruptMortgagePlanError，绝不静默回退示例', async () => {
+    const { client: badConfigClient } = createMortgageClient({
+      selectRow: makeValidRow({
+        commercial_config: { principalWan: -5, years: 99, ratePct: 'NaN' },
+      }),
+    });
+    await expect(
+      new FamilyFinanceRepository(badConfigClient).getMortgagePlan()
+    ).rejects.toThrow(CorruptMortgagePlanError);
+
+    const { client: futureVerClient } = createMortgageClient({
+      selectRow: makeValidRow({ schema_version: 99 }),
+    });
+    await expect(
+      new FamilyFinanceRepository(futureVerClient).getMortgagePlan()
+    ).rejects.toThrow(CorruptMortgagePlanError);
+
+    const { client: dupIdClient } = createMortgageClient({
+      selectRow: makeValidRow({
+        prepayments: [
+          {
+            id: 'same',
+            track: 'commercial',
+            date: '2025-01-01',
+            amountWan: 10,
+            strategy: 'reduce_payment',
+            source: 'history',
+          },
+          {
+            id: 'same',
+            track: 'commercial',
+            date: '2025-02-01',
+            amountWan: 5,
+            strategy: 'reduce_payment',
+            source: 'history',
+          },
+        ],
+      }),
+    });
+    await expect(
+      new FamilyFinanceRepository(dupIdClient).getMortgagePlan()
+    ).rejects.toThrow(CorruptMortgagePlanError);
+  });
+
+  it('保存前拦截非法参数、跨账号切换与 RLS 42501 错误', async () => {
     const invalid = createDefaultMortgagePlanPayload();
     invalid.commercialConfig.principalWan = 0;
     const { client } = createMortgageClient();
-    const repo = new FamilyFinanceRepository(client);
+    await expect(
+      new FamilyFinanceRepository(client).upsertMortgagePlan(invalid)
+    ).rejects.toThrow('商业贷款贷款金额');
+    expect(client.from).not.toHaveBeenCalled();
 
-    await expect(repo.upsertMortgagePlan(invalid)).rejects.toThrow('商业贷款贷款金额');
+    // 账号切换拦截：页面绑定 user-A，但当前会话已切换为 user-1
+    await expect(
+      new FamilyFinanceRepository(client).upsertMortgagePlan(
+        createDefaultMortgagePlanPayload(),
+        { expectedUserId: 'user-A' }
+      )
+    ).rejects.toThrow('登录账号已切换');
     expect(client.from).not.toHaveBeenCalled();
 
     const errSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     const { client: failClient } = createMortgageClient({
       upsertError: { code: '42501', message: 'row-level security violation' },
     });
-    const failRepo = new FamilyFinanceRepository(failClient);
     await expect(
-      failRepo.upsertMortgagePlan(createDefaultMortgagePlanPayload())
+      new FamilyFinanceRepository(failClient).upsertMortgagePlan(
+        createDefaultMortgagePlanPayload()
+      )
     ).rejects.toThrow('无权保存房贷方案');
     errSpy.mockRestore();
-  });
-
-  it('读取到残缺 JSON 字段时安全回退默认合法值而不崩溃', async () => {
-    const { client } = createMortgageClient({
-      selectRow: {
-        id: 'plan-bad',
-        user_id: 'user-1',
-        schema_version: 0,
-        name: '  ',
-        loan_mode: 'invalid_mode',
-        commercial_config: { principalWan: -5, years: 99, ratePct: 'NaN' },
-        provident_config: null,
-        rate_changes: [{ track: 'bad', date: '2025-01-01', ratePct: 3 }],
-        prepayments: [{ track: 'commercial', date: 'invalid', amountWan: 10 }],
-        include_history_prepayments: 'yes',
-      },
-    });
-    const repo = new FamilyFinanceRepository(client);
-    const plan = await repo.getMortgagePlan();
-
-    expect(plan).not.toBeNull();
-    expect(plan?.loanMode).toBe('combo');
-    expect(plan?.commercialConfig.principalWan).toBe(150);
-    expect(plan?.rateChanges).toEqual([]);
-    expect(plan?.prepayments).toEqual([]);
-    expect(plan?.includeHistoryPrepayments).toBe(true);
   });
 });

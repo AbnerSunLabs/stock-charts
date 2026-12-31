@@ -25,7 +25,7 @@ import type {
   PrepaymentStrategy,
   ReverseOrderMode,
 } from '@/types/family-mortgage';
-import { formatCny } from '@/lib/family-finance/format';
+import { formatCny, MASKED_AMOUNT } from '@/lib/family-finance/format';
 import {
   addMonthsKeepDay,
   addMonthsYM,
@@ -40,6 +40,7 @@ import {
   allocatePrepayBudget,
   buildCombinedMonthlyRows,
   getExtraSettleInterest,
+  getPortfolioActualPayoffYM,
   getPortfolioSnapshot,
   getReferenceComparisonYM,
   getTrackRegularPaymentInYM,
@@ -51,15 +52,16 @@ import { useFamilyAmountVisibility } from '@/components/family/family-amount-vis
 import { FamilyAmountText } from '@/components/family/family-amount-text';
 import { MortgageComparisonChart } from './mortgage-comparison-chart';
 import {
-  formatWanText,
+  formatWanExactText,
   MaskedAmountInput,
   MortgageFieldLabel,
   parseDayjsValue,
+  yuanToExactWan,
 } from './mortgage-field-controls';
 
 type SimTab = 'compare' | 'reduce' | 'payoff';
 
-interface AdoptPayloadItem {
+export interface AdoptPayloadItem {
   track: LoanTrackKind;
   date: string;
   amountWan: number;
@@ -83,7 +85,7 @@ interface QuickTierRow {
   errorText?: string;
 }
 
-/** 根据双轨金额生成拟采用的计划提前还款列表。 */
+/** 根据双轨金额生成保留分精度的拟采用提前还款列表。 */
 function buildAdoptItems(
   date: string,
   commYuan: number,
@@ -95,7 +97,7 @@ function buildAdoptItems(
     list.push({
       track: 'commercial',
       date,
-      amountWan: round2((commYuan / 10000) * 10000) / 10000,
+      amountWan: yuanToExactWan(commYuan),
       strategy,
     });
   }
@@ -103,7 +105,7 @@ function buildAdoptItems(
     list.push({
       track: 'provident',
       date,
-      amountWan: round2((fundYuan / 10000) * 10000) / 10000,
+      amountWan: yuanToExactWan(fundYuan),
       strategy,
     });
   }
@@ -120,6 +122,40 @@ function formatSavedTerm(baseYM: string | null, nextYM: string | null): string {
   return `提前 ${y > 0 ? `${y}年` : ''}${m > 0 ? `${m}个月` : ''}`;
 }
 
+/** 渲染带正负号的总利息差额（正数为省息，负数为按日分段导致的利息增加）。 */
+function SignedInterestDelta({
+  savedYuan,
+  strongClass = 'text-emerald-600',
+}: {
+  savedYuan: number;
+  strongClass?: string;
+}) {
+  if (savedYuan < -0.005) {
+    return (
+      <span>
+        总利息增加：
+        <strong className="text-amber-600">
+          <FamilyAmountText amount={Math.abs(savedYuan)} />
+        </strong>
+      </span>
+    );
+  }
+  return (
+    <span>
+      预计省息：
+      <strong className={strongClass}>
+        <FamilyAmountText amount={Math.max(0, savedYuan)} />
+      </strong>
+    </span>
+  );
+}
+
+/** 隐藏态时遮挡报错/提示文本中内嵌的金额数字（避免在引擎计算里依赖 amountsVisible）。 */
+function maskInlineCny(text: string, visible: boolean): string {
+  if (visible) return text;
+  return text.replace(/¥[\d,]+(?:\.\d{1,2})?/g, MASKED_AMOUNT);
+}
+
 /** 右侧提前还款试算工作台（比较方案 / 降低月供 / 早点还清，全 antd 组件，无快捷筹码）。 */
 export function MortgageSimulatorPanel({
   plan,
@@ -130,7 +166,9 @@ export function MortgageSimulatorPanel({
 }: MortgageSimulatorPanelProps) {
   const visible = useFamilyAmountVisibility();
   const [tab, setTab] = useState<SimTab>('compare');
-  const [simDate, setSimDate] = useState<string>(() => addMonthsKeepDay(todayDate, 1));
+  const [simDate, setSimDate] = useState<string>(() =>
+    addMonthsKeepDay(todayDate, 1)
+  );
   const [budgetWan, setBudgetWan] = useState<number | null>(20);
   const [allocMode, setAllocMode] = useState<CompareAllocMode>('high_rate');
   const [customCommWan, setCustomCommWan] = useState<number>(20);
@@ -157,7 +195,20 @@ export function MortgageSimulatorPanel({
     }
   }, [plan.loanMode]);
 
-  // 预算变化时保持自定义拆分滑块在合法区间内
+  // 渲染期即时钳制自定义商贷拆分值，消除缩小预算时的瞬间显示矛盾
+  const effectiveCustomCommWan =
+    budgetWan !== null && budgetWan > 0
+      ? yuanToExactWan(
+          round2(Math.min(budgetWan * 10000, Math.max(0, customCommWan * 10000)))
+        )
+      : 0;
+  const effectiveCustomFundWan =
+    budgetWan !== null && budgetWan > 0
+      ? yuanToExactWan(
+          round2(Math.max(0, budgetWan * 10000 - effectiveCustomCommWan * 10000))
+        )
+      : 0;
+
   useEffect(() => {
     if (budgetWan !== null && customCommWan > budgetWan) {
       setCustomCommWan(budgetWan);
@@ -173,14 +224,17 @@ export function MortgageSimulatorPanel({
 
   const dateError = !isValidISODate(simDate) ? '请选择提前还款日期' : null;
   const budgetError =
-    budgetWan === null || !Number.isFinite(budgetWan) || budgetWan <= 0
-      ? '请输入大于 0 的提前还本金额'
+    budgetWan === null ||
+    !Number.isFinite(budgetWan) ||
+    budgetWan <= 0 ||
+    budgetWan > 5000
+      ? '请输入 0–5,000 万元之间的提前还本金额'
       : null;
 
-  /** 转场到「比较方案」并严格保留逐轨金额。 */
+  /** 转场到「比较方案」并严格保留分精度逐轨金额。 */
   const transferToCompare = (commYuan: number, fundYuan: number) => {
-    const totalWan = round2(((commYuan + fundYuan) / 10000) * 10000) / 10000;
-    const commWan = round2((commYuan / 10000) * 10000) / 10000;
+    const totalWan = yuanToExactWan(round2(commYuan + fundYuan));
+    const commWan = yuanToExactWan(round2(commYuan));
     setBudgetWan(totalWan);
     if (plan.loanMode === 'combo') {
       setAllocMode('custom');
@@ -189,9 +243,11 @@ export function MortgageSimulatorPanel({
     setTab('compare');
   };
 
-  // ==================== 模式 A：比较方案计算 ====================
+  // ==================== 模式 A：比较方案（仅当前页签为 compare 时计算，不依赖 visible） ====================
   const compareResult = useMemo(() => {
-    if (dateError || budgetError || budgetWan === null) return null;
+    if (tab !== 'compare' || dateError || budgetError || budgetWan === null) {
+      return null;
+    }
     const budgetYuan = round2(budgetWan * 10000);
     const alloc = allocatePrepayBudget(
       plan.loanMode,
@@ -199,8 +255,8 @@ export function MortgageSimulatorPanel({
       simDate,
       budgetYuan,
       allocMode,
-      customCommWan,
-      visible
+      effectiveCustomCommWan,
+      true
     );
     if (alloc.error) return { ok: false, error: alloc.error } as const;
 
@@ -208,7 +264,7 @@ export function MortgageSimulatorPanel({
       const list: MortgagePrepayment[] = [];
       if (alloc.commYuan > 0.005) {
         list.push({
-          id: `__cmp_${strategy}_c`,
+          id: `__sim_cmp_${strategy}_c`,
           track: 'commercial',
           date: simDate,
           amountWan: alloc.commYuan / 10000,
@@ -218,7 +274,7 @@ export function MortgageSimulatorPanel({
       }
       if (alloc.fundYuan > 0.005) {
         list.push({
-          id: `__cmp_${strategy}_f`,
+          id: `__sim_cmp_${strategy}_f`,
           track: 'provident',
           date: simDate,
           amountWan: alloc.fundYuan / 10000,
@@ -254,26 +310,31 @@ export function MortgageSimulatorPanel({
       ok: true,
       alloc,
       refYM,
+      simYM: ymKey(simDate),
       totalPrincipal,
       settleInterest,
       actualCashOut: round2(totalPrincipal + settleInterest),
       baseMonthly: monthlyOf(basePortfolio),
       reduceMonthly: monthlyOf(reducePort),
       shortenMonthly: monthlyOf(shortenPort),
-      basePayoffYM: baseSnapAt.maxPayoffYM,
-      reducePayoffYM: reduceSnapAt.maxPayoffYM,
-      shortenPayoffYM: shortenSnapAt.maxPayoffYM,
+      // 直接读取实际末期/当日结清行年月，避免当日结清被误丢为 null
+      basePayoffYM: getPortfolioActualPayoffYM(basePortfolio),
+      reducePayoffYM: getPortfolioActualPayoffYM(reducePort),
+      shortenPayoffYM: getPortfolioActualPayoffYM(shortenPort),
+      reducePaidOffOnDay: reduceSnapAt.isPaidOff,
+      shortenPaidOffOnDay: shortenSnapAt.isPaidOff,
       reduceSavedInterest: round2(
-        Math.max(0, baseSnapAt.totalInterest - reduceSnapAt.totalInterest)
+        baseSnapAt.totalInterest - reduceSnapAt.totalInterest
       ),
       shortenSavedInterest: round2(
-        Math.max(0, baseSnapAt.totalInterest - shortenSnapAt.totalInterest)
+        baseSnapAt.totalInterest - shortenSnapAt.totalInterest
       ),
       baseRows: buildCombinedMonthlyRows(basePortfolio),
       reduceRows: buildCombinedMonthlyRows(reducePort),
       shortenRows: buildCombinedMonthlyRows(shortenPort),
     } as const;
   }, [
+    tab,
     dateError,
     budgetError,
     budgetWan,
@@ -281,28 +342,27 @@ export function MortgageSimulatorPanel({
     basePortfolio,
     simDate,
     allocMode,
-    customCommWan,
-    visible,
+    effectiveCustomCommWan,
     todayDate,
     allScope,
   ]);
 
-  // ==================== 模式 B：降低月供计算（输入每月少还金额） ====================
+  // ==================== 模式 B：降低月供（仅当前页签为 reduce 时计算，不依赖 visible） ====================
   const reduceRefInfo = useMemo(() => {
-    if (dateError) return null;
+    if (tab !== 'reduce' || dateError) return null;
     const refYM = getReferenceComparisonYM(basePortfolio, simDate, allScope);
     const baseTotalInRef = round2(
       getTrackRegularPaymentInYM(basePortfolio.commSim, refYM) +
         getTrackRegularPaymentInYM(basePortfolio.fundSim, refYM)
     );
     return { refYM, baseTotalInRef };
-  }, [dateError, basePortfolio, simDate, allScope]);
+  }, [tab, dateError, basePortfolio, simDate, allScope]);
 
   const reduceDeltaError =
     reduceDeltaYuan === null ||
     !Number.isFinite(reduceDeltaYuan) ||
-    reduceDeltaYuan <= 0
-      ? '请输入大于 0 的每月少还金额'
+    reduceDeltaYuan < 0.01
+      ? '请输入不小于 0.01 元的每月少还金额'
       : null;
 
   const reduceTargetMonthly =
@@ -311,16 +371,24 @@ export function MortgageSimulatorPanel({
       : null;
 
   const reduceResult = useMemo(() => {
-    if (dateError || reduceDeltaError || reduceTargetMonthly === null) return null;
+    if (
+      tab !== 'reduce' ||
+      dateError ||
+      reduceDeltaError ||
+      reduceTargetMonthly === null
+    ) {
+      return null;
+    }
     return solveReverseReduceMonthly(
       plan,
       basePortfolio,
       simDate,
       reduceTargetMonthly,
       reverseOrder,
-      visible
+      true
     );
   }, [
+    tab,
     dateError,
     reduceDeltaError,
     reduceTargetMonthly,
@@ -328,11 +396,15 @@ export function MortgageSimulatorPanel({
     basePortfolio,
     simDate,
     reverseOrder,
-    visible,
   ]);
 
   const quickTierRows = useMemo<QuickTierRow[]>(() => {
-    if (dateError || !reduceRefInfo || reduceRefInfo.baseTotalInRef <= 0.005) {
+    if (
+      tab !== 'reduce' ||
+      dateError ||
+      !reduceRefInfo ||
+      reduceRefInfo.baseTotalInRef <= 0.005
+    ) {
       return [];
     }
     return [500, 1000, 1500, 2000].map(delta => {
@@ -353,7 +425,7 @@ export function MortgageSimulatorPanel({
         simDate,
         target,
         reverseOrder,
-        visible
+        true
       );
       if (res.error) {
         return {
@@ -373,7 +445,7 @@ export function MortgageSimulatorPanel({
         roundedTotalYuan: res.roundedTotalYuan,
       };
     });
-  }, [dateError, reduceRefInfo, plan, basePortfolio, simDate, reverseOrder, visible]);
+  }, [tab, dateError, reduceRefInfo, plan, basePortfolio, simDate, reverseOrder]);
 
   const tierColumns: ColumnsType<QuickTierRow> = [
     {
@@ -416,16 +488,16 @@ export function MortgageSimulatorPanel({
           <span className="text-xs text-slate-400">—</span>
         ) : (
           <span className="tabular-nums text-slate-600">
-            {formatWanText(v, visible)}
+            {formatWanExactText(v, visible)}
           </span>
         ),
     },
   ];
 
-  // ==================== 模式 C：早点还清计算 ====================
+  // ==================== 模式 C：早点还清（仅当前页签为 payoff 时计算） ====================
   const targetYMError = !isValidYM(targetPayoffYM) ? '请选择目标还清年月' : null;
   const payoffResult = useMemo(() => {
-    if (dateError || targetYMError) return null;
+    if (tab !== 'payoff' || dateError || targetYMError) return null;
     return solveReverseEarlyPayoff(
       plan,
       basePortfolio,
@@ -433,7 +505,7 @@ export function MortgageSimulatorPanel({
       targetPayoffYM,
       payoffScope
     );
-  }, [dateError, targetYMError, plan, basePortfolio, simDate, targetPayoffYM, payoffScope]);
+  }, [tab, dateError, targetYMError, plan, basePortfolio, simDate, targetPayoffYM, payoffScope]);
 
   if (baseSnapshot.isPaidOff) {
     return (
@@ -499,10 +571,10 @@ export function MortgageSimulatorPanel({
                 testId="sim-compare-amount"
                 value={budgetWan}
                 onChange={setBudgetWan}
-                min={0.01}
+                min={0.0001}
                 max={5000}
                 step={1}
-                precision={4}
+                precision={6}
                 suffix="万元"
                 placeholder="输入金额（万元）"
                 ariaLabel="准备提前还本金（万元）"
@@ -543,40 +615,106 @@ export function MortgageSimulatorPanel({
           allocMode === 'custom' &&
           budgetWan !== null &&
           budgetWan > 0 ? (
-            <div className="rounded-lg border border-slate-200/80 bg-slate-50/70 px-4 py-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 tabular-nums">
-                <span>
-                  自定义拆分：商业贷款{' '}
-                  <strong>{visible ? `${customCommWan}万` : '****'}</strong> +
-                  公积金{' '}
-                  <strong>
-                    {visible
-                      ? `${round2(Math.max(0, budgetWan - customCommWan))}万`
-                      : '****'}
-                  </strong>
-                </span>
-                <span>合计 {visible ? `${budgetWan}万` : '****'}</span>
+            !visible ? (
+              <div
+                data-testid="custom-split-masked"
+                className="rounded-lg border border-slate-200/80 bg-slate-50/70 px-4 py-3 text-xs text-slate-500"
+              >
+                自定义拆分明细已隐藏（{MASKED_AMOUNT}），点击页头眼睛按钮恢复明文后可调整。
               </div>
-              <Slider
-                min={0}
-                max={budgetWan}
-                step={0.5}
-                value={Math.min(customCommWan, budgetWan)}
-                onChange={v => setCustomCommWan(v)}
-                tooltip={{ formatter: v => (visible ? `商贷 ${v} 万` : '****') }}
-              />
-            </div>
+            ) : (
+              <div className="space-y-2 rounded-lg border border-slate-200/80 bg-slate-50/70 px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 tabular-nums">
+                  <span>
+                    自定义拆分：商业贷款{' '}
+                    <strong>
+                      {formatCny(round2(effectiveCustomCommWan * 10000))}
+                    </strong>{' '}
+                    + 公积金{' '}
+                    <strong>
+                      {formatCny(round2(effectiveCustomFundWan * 10000))}
+                    </strong>
+                  </span>
+                  <span>合计 {formatCny(round2(budgetWan * 10000))}</span>
+                </div>
+                <Slider
+                  min={0}
+                  max={budgetWan}
+                  step={0.1}
+                  value={effectiveCustomCommWan}
+                  onChange={v => setCustomCommWan(v)}
+                  tooltip={{
+                    formatter: v =>
+                      v !== undefined ? `商贷 ${formatCny(round2(v * 10000))}` : '',
+                  }}
+                />
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div>
+                    <span className="mb-1 block text-[11px] text-slate-500">
+                      商贷分配（万元，支持分精度）
+                    </span>
+                    <MaskedAmountInput
+                      testId="sim-custom-comm-wan"
+                      value={effectiveCustomCommWan}
+                      onChange={v =>
+                        setCustomCommWan(
+                          v === null
+                            ? 0
+                            : Math.min(budgetWan, Math.max(0, v))
+                        )
+                      }
+                      min={0}
+                      max={budgetWan}
+                      step={0.5}
+                      precision={6}
+                      suffix="万元"
+                      ariaLabel="商贷自定义拆分金额（万元）"
+                    />
+                  </div>
+                  <div>
+                    <span className="mb-1 block text-[11px] text-slate-500">
+                      公积金分配（万元，自动联动）
+                    </span>
+                    <MaskedAmountInput
+                      testId="sim-custom-fund-wan"
+                      value={effectiveCustomFundWan}
+                      onChange={v => {
+                        const clampedFund =
+                          v === null
+                            ? 0
+                            : Math.min(budgetWan, Math.max(0, v));
+                        setCustomCommWan(
+                          yuanToExactWan(
+                            round2(Math.max(0, (budgetWan - clampedFund) * 10000))
+                          )
+                        );
+                      }}
+                      min={0}
+                      max={budgetWan}
+                      step={0.5}
+                      precision={6}
+                      suffix="万元"
+                      ariaLabel="公积金自定义拆分金额（万元）"
+                    />
+                  </div>
+                </div>
+              </div>
+            )
           ) : null}
 
           {compareResult && !compareResult.ok ? (
-            <Alert type="warning" showIcon message={compareResult.error} />
+            <Alert
+              type="warning"
+              showIcon
+              message={maskInlineCny(compareResult.error, visible)}
+            />
           ) : compareResult && compareResult.ok ? (
             <>
               {compareResult.alloc.overflowNote ? (
                 <Alert
                   type="info"
                   showIcon
-                  message={compareResult.alloc.overflowNote}
+                  message={maskInlineCny(compareResult.alloc.overflowNote, visible)}
                 />
               ) : null}
 
@@ -619,7 +757,7 @@ export function MortgageSimulatorPanel({
                   </div>
                   <div className="mt-3 space-y-1 text-xs text-slate-500">
                     <div>预计还清：{formatYMCN(compareResult.basePayoffYM)}</div>
-                    <div>节省利息：¥0.00</div>
+                    <div>节省利息：{formatCny(0, { visible })}</div>
                   </div>
                 </div>
 
@@ -655,14 +793,23 @@ export function MortgageSimulatorPanel({
                         />
                       </strong>
                     </div>
-                    <div>预计还清：{formatYMCN(compareResult.reducePayoffYM)}</div>
                     <div>
-                      预计省息：
-                      <strong className="text-emerald-600">
-                        <FamilyAmountText
-                          amount={compareResult.reduceSavedInterest}
-                        />
-                      </strong>
+                      预计还清：{formatYMCN(compareResult.reducePayoffYM)}
+                      {compareResult.reducePaidOffOnDay ? (
+                        <span className="ml-1 text-emerald-700">
+                          （当日结清 ·{' '}
+                          {formatSavedTerm(
+                            compareResult.basePayoffYM,
+                            compareResult.reducePayoffYM
+                          )}
+                          ）
+                        </span>
+                      ) : null}
+                    </div>
+                    <div>
+                      <SignedInterestDelta
+                        savedYuan={compareResult.reduceSavedInterest}
+                      />
                     </div>
                   </div>
                   <Button
@@ -713,6 +860,7 @@ export function MortgageSimulatorPanel({
                       <strong>{formatYMCN(compareResult.shortenPayoffYM)}</strong>
                       <span className="ml-1 text-emerald-700">
                         （
+                        {compareResult.shortenPaidOffOnDay ? '当日结清 · ' : ''}
                         {formatSavedTerm(
                           compareResult.basePayoffYM,
                           compareResult.shortenPayoffYM
@@ -721,12 +869,10 @@ export function MortgageSimulatorPanel({
                       </span>
                     </div>
                     <div>
-                      预计省息：
-                      <strong className="text-emerald-700">
-                        <FamilyAmountText
-                          amount={compareResult.shortenSavedInterest}
-                        />
-                      </strong>
+                      <SignedInterestDelta
+                        savedYuan={compareResult.shortenSavedInterest}
+                        strongClass="text-emerald-700"
+                      />
                     </div>
                     {compareResult.shortenSavedInterest >
                     compareResult.reduceSavedInterest + 1 ? (
@@ -766,6 +912,7 @@ export function MortgageSimulatorPanel({
 
               <MortgageComparisonChart
                 prepayDate={simDate}
+                basePortfolio={basePortfolio}
                 baseRows={compareResult.baseRows}
                 reduceRows={compareResult.reduceRows}
                 shortenRows={compareResult.shortenRows}
@@ -801,13 +948,13 @@ export function MortgageSimulatorPanel({
               <MortgageFieldLabel
                 label="每月少还金额"
                 required
-                tooltip="填写希望每月比当前基准少还多少钱；系统自动换算参考月目标月供并按精确算法反推所需提前还本金"
+                tooltip="填写希望每月比当前基准少还多少钱（支持精确到分）；系统自动换算参考月目标月供并反推所需提前还本金"
               />
               <MaskedAmountInput
                 testId="sim-reduce-delta"
                 value={reduceDeltaYuan}
                 onChange={setReduceDeltaYuan}
-                min={1}
+                min={0.01}
                 step={100}
                 precision={2}
                 suffix="元/月"
@@ -858,7 +1005,11 @@ export function MortgageSimulatorPanel({
           </div>
 
           {reduceResult?.error ? (
-            <Alert type="warning" showIcon message={reduceResult.error} />
+            <Alert
+              type="warning"
+              showIcon
+              message={maskInlineCny(reduceResult.error, visible)}
+            />
           ) : reduceResult ? (
             <div className="space-y-4">
               <div className="rounded-xl border border-indigo-200 bg-indigo-50/25 p-4">
@@ -879,7 +1030,8 @@ export function MortgageSimulatorPanel({
                     </span>
                   ) : null}
                   <span>
-                    结清应计利息 {formatCny(reduceResult.settleInterest, { visible })}
+                    结清应计利息{' '}
+                    {formatCny(reduceResult.settleInterest, { visible })}
                   </span>
                   <span>
                     预计实扣{' '}
@@ -893,12 +1045,9 @@ export function MortgageSimulatorPanel({
                       {formatCny(reduceResult.exactMonthly, { visible })}
                     </strong>
                   </span>
-                  <span>
-                    预计省息{' '}
-                    <strong className="text-emerald-600">
-                      {formatCny(reduceResult.exactInterestSaved, { visible })}
-                    </strong>
-                  </span>
+                  <SignedInterestDelta
+                    savedYuan={reduceResult.exactInterestSaved}
+                  />
                 </div>
                 {reduceResult.hasEqualPrincipal ? (
                   <div className="mt-2 text-xs text-slate-500">
@@ -908,13 +1057,15 @@ export function MortgageSimulatorPanel({
 
                 <div className="mt-3 rounded-lg border border-indigo-100 bg-white px-3.5 py-2.5 text-xs text-slate-600">
                   <div className="font-semibold text-slate-800">
-                    银行万元起还建议：{formatWanText(reduceResult.roundedTotalYuan, visible)}
+                    银行万元起还建议：
+                    {formatWanExactText(reduceResult.roundedTotalYuan, visible)}
                   </div>
                   <div className="mt-1 tabular-nums">
                     {plan.loanMode === 'combo'
-                      ? `商贷 ${formatWanText(reduceResult.roundedCommYuan, visible)} + 公积金 ${formatWanText(reduceResult.roundedFundYuan, visible)} · `
+                      ? `商贷 ${formatWanExactText(reduceResult.roundedCommYuan, visible)} + 公积金 ${formatWanExactText(reduceResult.roundedFundYuan, visible)} · `
                       : ''}
-                    预计实扣 {formatCny(reduceResult.roundedCashOut, { visible })} ·{' '}
+                    预计实扣{' '}
+                    {formatCny(reduceResult.roundedCashOut, { visible })} ·{' '}
                     {formatYMCN(reduceResult.refYM)} 月供降至{' '}
                     <strong className="text-indigo-600">
                       {formatCny(reduceResult.roundedMonthly, { visible })}
@@ -925,6 +1076,23 @@ export function MortgageSimulatorPanel({
                 <Space className="mt-3" wrap>
                   <Button
                     type="primary"
+                    size="small"
+                    data-testid="adopt-reverse-reduce-exact"
+                    onClick={() =>
+                      onAdopt(
+                        buildAdoptItems(
+                          simDate,
+                          reduceResult.commYuan,
+                          reduceResult.fundYuan,
+                          'reduce_payment'
+                        ),
+                        '降低月供（精确）方案'
+                      )
+                    }
+                  >
+                    采用精确方案
+                  </Button>
+                  <Button
                     size="small"
                     data-testid="adopt-reverse-reduce"
                     onClick={() =>
@@ -961,13 +1129,22 @@ export function MortgageSimulatorPanel({
                   <div className="mb-2 text-xs font-semibold text-slate-600">
                     不同月供降幅速查
                   </div>
-                  <Table<QuickTierRow>
-                    size="small"
-                    pagination={false}
-                    dataSource={quickTierRows}
-                    columns={tierColumns}
-                    scroll={{ x: 'max-content' }}
-                  />
+                  {!visible ? (
+                    <div
+                      data-testid="quick-tier-masked"
+                      className="rounded-lg border border-slate-200/80 bg-slate-50/70 px-4 py-3 text-xs text-slate-500"
+                    >
+                      速查表金额与档位区间已隐藏（{MASKED_AMOUNT}），恢复明文后查看。
+                    </div>
+                  ) : (
+                    <Table<QuickTierRow>
+                      size="small"
+                      pagination={false}
+                      dataSource={quickTierRows}
+                      columns={tierColumns}
+                      scroll={{ x: 'max-content' }}
+                    />
+                  )}
                 </div>
               ) : null}
             </div>
@@ -1001,13 +1178,15 @@ export function MortgageSimulatorPanel({
               <MortgageFieldLabel
                 label="目标还清年月"
                 required
-                tooltip="保持原月供不变（缩短期限），反推需提前还多少本金可在所选年月前结清"
+                tooltip="保持原月供不变（缩短期限），反推需提前还多少本金可最迟于所选年月（含当月）结清"
               />
               <DatePicker
                 picker="month"
                 data-testid="sim-payoff-target-ym"
                 className="w-full"
-                value={parseDayjsValue(targetPayoffYM ? `${targetPayoffYM}-01` : '')}
+                value={parseDayjsValue(
+                  targetPayoffYM ? `${targetPayoffYM}-01` : ''
+                )}
                 onChange={d => setTargetPayoffYM(d ? d.format('YYYY-MM') : '')}
                 format="YYYY-MM"
                 placeholder="选择年月"
@@ -1038,11 +1217,16 @@ export function MortgageSimulatorPanel({
           </div>
 
           {payoffResult?.error ? (
-            <Alert type="warning" showIcon message={payoffResult.error} />
+            <Alert
+              type="warning"
+              showIcon
+              message={maskInlineCny(payoffResult.error, visible)}
+            />
           ) : payoffResult ? (
             <div className="rounded-xl border border-emerald-200 bg-emerald-50/25 p-4">
               <div className="text-xs text-slate-500">
-                为使「{payoffResult.scopeLabel}」在 {formatYMCN(targetPayoffYM)} 前结清，精确需提前还本金
+                为使「{payoffResult.scopeLabel}」最迟于{' '}
+                {formatYMCN(targetPayoffYM)}（含当月）结清，精确需提前还本金
               </div>
               <div
                 data-testid="reverse-payoff-exact-principal"
@@ -1058,7 +1242,8 @@ export function MortgageSimulatorPanel({
                   </span>
                 ) : null}
                 <span>
-                  结清应计利息 {formatCny(payoffResult.settleInterest, { visible })}
+                  结清应计利息{' '}
+                  {formatCny(payoffResult.settleInterest, { visible })}
                 </span>
                 <span>
                   预计实扣{' '}
@@ -1076,23 +1261,23 @@ export function MortgageSimulatorPanel({
                     全部房贷预计还清 {formatYMCN(payoffResult.allResultPayoffYM)}
                   </span>
                 ) : null}
-                <span>
-                  预计省息{' '}
-                  <strong className="text-emerald-700">
-                    {formatCny(payoffResult.interestSaved, { visible })}
-                  </strong>
-                </span>
+                <SignedInterestDelta
+                  savedYuan={payoffResult.interestSaved}
+                  strongClass="text-emerald-700"
+                />
               </div>
 
               <div className="mt-3 rounded-lg border border-emerald-100 bg-white px-3.5 py-2.5 text-xs text-slate-600">
                 <div className="font-semibold text-slate-800">
-                  银行万元起还建议：{formatWanText(payoffResult.roundedTotalYuan, visible)}
+                  银行万元起还建议：
+                  {formatWanExactText(payoffResult.roundedTotalYuan, visible)}
                 </div>
                 <div className="mt-1 tabular-nums">
                   {plan.loanMode === 'combo'
-                    ? `商贷 ${formatWanText(payoffResult.roundedCommYuan, visible)} + 公积金 ${formatWanText(payoffResult.roundedFundYuan, visible)} · `
+                    ? `商贷 ${formatWanExactText(payoffResult.roundedCommYuan, visible)} + 公积金 ${formatWanExactText(payoffResult.roundedFundYuan, visible)} · `
                     : ''}
-                  预计实扣 {formatCny(payoffResult.roundedCashOut, { visible })} ·{' '}
+                  预计实扣{' '}
+                  {formatCny(payoffResult.roundedCashOut, { visible })} ·{' '}
                   {payoffResult.scopeLabel}预计{' '}
                   <strong className="text-emerald-700">
                     {formatYMCN(payoffResult.roundedScopePayoffYM)}
@@ -1104,6 +1289,23 @@ export function MortgageSimulatorPanel({
               <Space className="mt-3" wrap>
                 <Button
                   type="primary"
+                  size="small"
+                  data-testid="adopt-reverse-payoff-exact"
+                  onClick={() =>
+                    onAdopt(
+                      buildAdoptItems(
+                        simDate,
+                        payoffResult.commYuan,
+                        payoffResult.fundYuan,
+                        'shorten_term'
+                      ),
+                      '早点还清（精确）方案'
+                    )
+                  }
+                >
+                  采用精确方案
+                </Button>
+                <Button
                   size="small"
                   data-testid="adopt-reverse-payoff"
                   onClick={() =>

@@ -10,7 +10,7 @@ import { formatCny } from '@/lib/family-finance/format';
 import { formatYMCN, monthsDiff, ymKey } from '@/lib/family-finance/mortgage-date';
 import { useFamilyAmountVisibility } from '@/components/family/family-amount-visibility';
 import { FamilyAmountText } from '@/components/family/family-amount-text';
-import { formatWanText } from './mortgage-field-controls';
+import { formatWanExactText } from './mortgage-field-controls';
 
 interface MortgageSummarySectionProps {
   loanMode: LoanMode;
@@ -58,10 +58,10 @@ function buildRemainingHint(
   if (loanMode === 'combo') {
     const commText = snapshot.comm?.notDisbursed
       ? '未放款'
-      : formatWanText(snapshot.comm?.remainingPrincipal ?? 0, visible);
+      : formatWanExactText(snapshot.comm?.remainingPrincipal ?? 0, visible);
     const fundText = snapshot.fund?.notDisbursed
       ? '未放款'
-      : formatWanText(snapshot.fund?.remainingPrincipal ?? 0, visible);
+      : formatWanExactText(snapshot.fund?.remainingPrincipal ?? 0, visible);
     return `商贷 ${commText} · 公积金 ${fundText}`;
   }
   const active = loanMode === 'commercial' ? snapshot.comm : snapshot.fund;
@@ -79,13 +79,21 @@ export function MortgageSummarySection({
   const totalContractPrincipal =
     (snapshot.comm?.contractPrincipal ?? 0) +
     (snapshot.fund?.contractPrincipal ?? 0);
-  const progressPct =
+  const rawProgressPct =
     totalContractPrincipal > 0
       ? Math.min(
           100,
-          Math.max(0, Math.round((snapshot.paidPrincipal / totalContractPrincipal) * 1000) / 10)
+          Math.max(
+            0,
+            Math.round((snapshot.paidPrincipal / totalContractPrincipal) * 1000) / 10
+          )
         )
       : 0;
+  // 尚有未还本金时进度上限显示 99.9%，避免误导以为已还清
+  const progressPct =
+    !snapshot.isPaidOff && snapshot.totalRemaining > 0.005 && rawProgressPct >= 100
+      ? 99.9
+      : rawProgressPct;
 
   const remMonths =
     snapshot.maxPayoffYM && !snapshot.isPaidOff
@@ -93,10 +101,13 @@ export function MortgageSummarySection({
       : 0;
   const remYears = Math.floor(remMonths / 12);
   const remModMonths = remMonths % 12;
-  const remTermLabel =
-    remMonths > 0
-      ? `距全部还清约 ${remYears > 0 ? `${remYears}年` : ''}${remModMonths > 0 ? `${remModMonths}个月` : ''}`
-      : '全部贷款已结清';
+  const remTermLabel = snapshot.isPaidOff
+    ? '全部贷款已结清'
+    : !snapshot.anyDisbursed
+      ? '尚未到放款日'
+      : remMonths === 0
+        ? '本月预计结清'
+        : `距全部还清约 ${remYears > 0 ? `${remYears}年` : ''}${remModMonths > 0 ? `${remModMonths}个月` : ''}`;
 
   const payoffBreakdown =
     loanMode === 'combo'

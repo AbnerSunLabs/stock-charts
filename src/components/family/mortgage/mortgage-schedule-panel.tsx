@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button, Card, Collapse, Segmented, Select, Space, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type {
@@ -10,7 +10,7 @@ import type {
   TrackScheduleRow,
 } from '@/types/family-mortgage';
 import { buildCombinedMonthlyRows } from '@/lib/family-finance/mortgage-engine';
-import { ymKey } from '@/lib/family-finance/mortgage-date';
+import { formatRatePct, ymKey } from '@/lib/family-finance/mortgage-date';
 import { FamilyAmountText } from '@/components/family/family-amount-text';
 
 type ScheduleView = 'combined' | 'commercial' | 'provident';
@@ -48,7 +48,7 @@ function CombinedExpandedDetail({ row }: { row: CombinedMonthlyRow }) {
               <span className="text-slate-400">第 {entry.item.period} 期</span>
             )}
             <span className="text-slate-500">
-              利率 {entry.item.ratePct.toFixed(2)}%
+              计息利率 {formatRatePct(entry.item.ratePct)}
             </span>
           </Space>
           <Space size={16} wrap className="tabular-nums text-slate-700">
@@ -107,6 +107,14 @@ export function MortgageSchedulePanel({
     list.forEach(r => set.add(r.ym.slice(0, 4)));
     return Array.from(set).sort();
   }, [effectiveView, combinedRows, singleRows]);
+
+  // 缩短期限或修改年限导致当前选中年份消失时自动复位为「全部年份」
+  useEffect(() => {
+    if (yearFilter !== 'all' && !years.includes(yearFilter)) {
+      setYearFilter('all');
+      setPage(1);
+    }
+  }, [yearFilter, years]);
 
   const filteredCombined = useMemo(
     () =>
@@ -228,11 +236,11 @@ export function MortgageSchedulePanel({
       ),
     },
     {
-      title: '执行利率',
+      title: '计息利率',
       dataIndex: 'ratePct',
       align: 'right',
-      width: 90,
-      render: (v: number) => <span className="tabular-nums">{v.toFixed(2)}%</span>,
+      width: 94,
+      render: (v: number) => <span className="tabular-nums">{formatRatePct(v)}</span>,
     },
     {
       title: '还款额',
@@ -380,12 +388,12 @@ export function MortgageSchedulePanel({
                   ：放款日按银行常规口径默认取首次扣款日减 1 个月；常规整月按年利率/12 计息，期中调息或期中提前还款按实际天数以年利率/360 分段计息，等额本息月供向上取整至分（对齐建行等常见商业银行及万户楼台实测口径）。若你的贷款行采用按年/365 计日息或「提前还本当日同步结清应计利息」，单期过渡月可能存在数十元级别的合同口径差异，办理前请以银行手机 App 试算为准。
                 </li>
                 <li>
-                  <strong>同日顺序</strong>
-                  ：同一天内按「利率调整生效 → 常规期次扣款 → 提前还款（按录入顺序）」执行；在扣款日当天提前还款时，当日应计利息为 0 元。
+                  <strong>同日顺序与利率说明</strong>
+                  ：同一天内按「利率调整生效 → 常规期次扣款 → 提前还款（按录入顺序）」执行；若调息落在扣款日当天，当期明细的「计息利率」展示的是本计息区间已采用的旧利率，新利率自该扣款日起对后续各期生效。
                 </li>
                 <li>
                   <strong>缩短期限</strong>
-                  ：期中大额缩短期限时，当期扣款日先按原月供完成过渡扣款，再以扣后真实余额持久化修订到期期数；后续再调息或减少月供均基于修订期限重算，不会拉回原合同到期日。
+                  ：期中缩短期限时，当期扣款日先按生效月供完成过渡扣款，再以扣后真实余额与后续有效利率持久化修订到期期数；后续再调息或减少月供均基于修订期限重算，不会拉回原合同到期日。
                 </li>
                 <li>
                   <strong>组合贷独立建模</strong>

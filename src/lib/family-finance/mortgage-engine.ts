@@ -98,7 +98,7 @@ export function getActivePrepayments(
   );
 }
 
-/** 构造单条模拟提前还款记录。 */
+/** 构造单条模拟提前还款记录（使用特殊前缀避免与用户保存 ID 冲突）。 */
 function buildExtraPrepays(
   prefix: string,
   prepayDate: string,
@@ -109,7 +109,7 @@ function buildExtraPrepays(
   const list: MortgagePrepayment[] = [];
   if (commYuan > 0.005) {
     list.push({
-      id: `${prefix}_c`,
+      id: `__sim_${prefix}_c`,
       track: 'commercial',
       date: prepayDate,
       amountWan: commYuan / 10000,
@@ -119,7 +119,7 @@ function buildExtraPrepays(
   }
   if (fundYuan > 0.005) {
     list.push({
-      id: `${prefix}_f`,
+      id: `__sim_${prefix}_f`,
       track: 'provident',
       date: prepayDate,
       amountWan: fundYuan / 10000,
@@ -174,6 +174,16 @@ export function runMortgagePortfolio(
     commSim: useComm ? runOne('commercial') : null,
     fundSim: useFund ? runOne('provident') : null,
   };
+}
+
+/** 计算组合推演的实际最晚还清年月（直接读取各轨真实末期/结清行年月，不因当日结清置空）。 */
+export function getPortfolioActualPayoffYM(
+  portfolio: PortfolioSimulation
+): string | null {
+  const yms = [portfolio.commSim?.payoffYM, portfolio.fundSim?.payoffYM]
+    .filter((v): v is string => Boolean(v))
+    .sort();
+  return yms[yms.length - 1] ?? null;
 }
 
 /** 汇总双轨在指定日期的余额、当月实扣与还清年月快照。 */
@@ -654,7 +664,10 @@ function reduceErrorResult(error: string, refYM: string): ReverseReduceResult {
   };
 }
 
-/** 按轨道优先级二分求解使参考月总月供减少 needReduction 的逐轨还本额。 */
+/**
+ * 按轨道优先级以整数分二分求解使参考月总月供减少 needReduction 的最小逐轨还本额。
+ * 即使目标为 0 元也同样二分求最小值（避免区间内已有计划提前还时误建议全额结清）。
+ */
 function searchReduceAllocation(
   plan: FamilyMortgagePlanPayload,
   snap: PortfolioSnapshot,
@@ -670,7 +683,7 @@ function searchReduceAllocation(
 
   const evalTrackPayment = (trackKey: LoanTrackKind, prepayYuan: number): number => {
     const extra = buildExtraPrepays(
-      '__probe',
+      'probe',
       prepayDate,
       trackKey === 'commercial' ? prepayYuan : 0,
       trackKey === 'provident' ? prepayYuan : 0,
@@ -689,21 +702,29 @@ function searchReduceAllocation(
     const trackBase = t === 'commercial' ? commBaseInRef : fundBaseInRef;
     if (trackBase <= 0.005) continue;
 
-    if (remainingNeed >= trackBase - 0.005) {
-      alloc[t] = trackSnap.remainingPrincipal;
-      remainingNeed = round2(Math.max(0, remainingNeed - trackBase));
-      continue;
-    }
-    const targetTrackPay = round2(trackBase - remainingNeed);
+    const targetTrackPay = round2(Math.max(0, trackBase - remainingNeed));
     let lo = 0;
     let hi = Math.round(trackSnap.remainingPrincipal * 100);
+    // 先验证最大可还本金是否能把参考月压到目标；若不能则耗尽本轨并继续下一轨
+    if (evalTrackPayment(t, hi / 100) > targetTrackPay + 0.0001) {
+      alloc[t] = trackSnap.remainingPrincipal;
+      const achieved = round2(
+        Math.max(0, trackBase - evalTrackPayment(t, alloc[t]))
+      );
+      remainingNeed = round2(Math.max(0, remainingNeed - achieved));
+      continue;
+    }
+
     while (lo < hi) {
       const mid = Math.floor((lo + hi) / 2);
       if (evalTrackPayment(t, mid / 100) <= targetTrackPay + 0.0001) hi = mid;
       else lo = mid + 1;
     }
     alloc[t] = round2(lo / 100);
-    remainingNeed = 0;
+    const achieved = round2(
+      Math.max(0, trackBase - evalTrackPayment(t, alloc[t]))
+    );
+    remainingNeed = round2(Math.max(0, remainingNeed - achieved));
   }
   return alloc;
 }
@@ -729,12 +750,13 @@ export function solveReverseReduceMonthly(
   const fundBaseInRef = getTrackRegularPaymentInYM(basePortfolio.fundSim, refYM);
   const baseTotalInRef = round2(commBaseInRef + fundBaseInRef);
 
-  const eligibleOrder = resolveReverseOrder(plan.loanMode, orderMode, snap).filter(
-    t => Boolean((t === 'commercial' ? snap.comm : snap.fund)?.eligibleForPrepay)
+  const orderedScope = resolveReverseOrder(plan.loanMode, orderMode, snap);
+  const eligibleOrder = orderedScope.filter(t =>
+    Boolean((t === 'commercial' ? snap.comm : snap.fund)?.eligibleForPrepay)
   );
   if (eligibleOrder.length === 0) {
-    const hasNotDisbursed = resolveReverseOrder(plan.loanMode, orderMode, snap).some(
-      t => Boolean((t === 'commercial' ? snap.comm : snap.fund)?.notDisbursed)
+    const hasNotDisbursed = orderedScope.some(t =>
+      Boolean((t === 'commercial' ? snap.comm : snap.fund)?.notDisbursed)
     );
     return reduceErrorResult(
       hasNotDisbursed
@@ -750,7 +772,7 @@ export function solveReverseReduceMonthly(
   if (
     !Number.isFinite(targetMonthlyYuan) ||
     targetMonthlyYuan < 0 ||
-    targetMonthlyYuan >= baseTotalInRef - 0.01
+    targetMonthlyYuan >= baseTotalInRef - 0.005
   ) {
     return reduceErrorResult(
       `目标月供需小于 ${formatYMCN(refYM)} 基准合计月供（${fmt(baseTotalInRef)}）且不小于 0 元。`,
@@ -789,7 +811,7 @@ export function solveReverseReduceMonthly(
     needReduction
   );
   const extraExact = buildExtraPrepays(
-    '__rev',
+    'rev',
     prepayDate,
     alloc.commercial,
     alloc.provident,
@@ -818,7 +840,7 @@ export function solveReverseReduceMonthly(
   const roundedCommYuan = roundTrackAmountToTenThousand(alloc.commercial, commRem);
   const roundedFundYuan = roundTrackAmountToTenThousand(alloc.provident, fundRem);
   const extraRounded = buildExtraPrepays(
-    '__rnd',
+    'rnd',
     prepayDate,
     roundedCommYuan,
     roundedFundYuan,
@@ -847,16 +869,15 @@ export function solveReverseReduceMonthly(
     settleInterest,
     actualCashOut: round2(totalExactYuan + settleInterest),
     exactMonthly,
-    exactInterestSaved: round2(Math.max(0, snap.totalInterest - exactSnap.totalInterest)),
+    // 保留带符号的实际利息差额（负值表示因按日分段计息导致总利息增加）
+    exactInterestSaved: round2(snap.totalInterest - exactSnap.totalInterest),
     roundedCommYuan,
     roundedFundYuan,
     roundedTotalYuan,
     roundedSettleInterest,
     roundedCashOut: round2(roundedTotalYuan + roundedSettleInterest),
     roundedMonthly,
-    roundedInterestSaved: round2(
-      Math.max(0, snap.totalInterest - roundedSnap.totalInterest)
-    ),
+    roundedInterestSaved: round2(snap.totalInterest - roundedSnap.totalInterest),
     hasEqualPrincipal: Boolean(
       basePortfolio.commSim?.method === 'equal_principal' ||
         basePortfolio.fundSim?.method === 'equal_principal'
@@ -912,7 +933,7 @@ function searchEarlyPayoffAllocation(
       const sim = runMortgagePortfolio(
         plan,
         buildExtraPrepays(
-          '__probe',
+          'probe',
           prepayDate,
           t === 'commercial' ? mid / 100 : 0,
           t === 'provident' ? mid / 100 : 0,
@@ -941,7 +962,7 @@ function maxPayoffYMForScope(
   return yms[yms.length - 1] ?? fallbackYM;
 }
 
-/** 反向试算 C：整数分二分求解使所选目标对象在 targetYM 前还清的最小还本额，并执行回代断言。 */
+/** 反向试算 C：整数分二分求解使所选目标对象最迟于 targetYM 还清的最小还本额，并执行回代断言。 */
 export function solveReverseEarlyPayoff(
   plan: FamilyMortgagePlanPayload,
   basePortfolio: PortfolioSimulation,
@@ -971,6 +992,25 @@ export function solveReverseEarlyPayoff(
   }
 
   const snap = getPortfolioSnapshot(basePortfolio, prepayDate);
+  // 校验全部目标轨道（含未放款轨道），避免未放款轨道被排除导致误报「原预计已还清」
+  const undispursedBlocking = scopeTracks.filter(t => {
+    const ts = t === 'commercial' ? snap.comm : snap.fund;
+    return Boolean(ts?.notDisbursed && ts.payoffYM && ts.payoffYM > targetYM);
+  });
+  if (undispursedBlocking.length > 0) {
+    const names = undispursedBlocking
+      .map(t => {
+        const sim = t === 'commercial' ? basePortfolio.commSim : basePortfolio.fundSim;
+        return `${t === 'commercial' ? '商贷' : '公积金'}（放款日 ${sim?.disburseDate ?? ''}，预计 ${formatYMCN(sim?.payoffYM ?? null)} 还清）`;
+      })
+      .join('、');
+    return payoffErrorResult(
+      `${names}在 ${prepayDate} 尚未放款，无法在该日通过提前还款缩短至 ${formatYMCN(targetYM)} 还清。`,
+      scopeLabel,
+      scopeTracks
+    );
+  }
+
   const eligible = scopeTracks.filter(t =>
     Boolean((t === 'commercial' ? snap.comm : snap.fund)?.eligibleForPrepay)
   );
@@ -987,14 +1027,17 @@ export function solveReverseEarlyPayoff(
     );
   }
 
-  const scopeOrigYMs = eligible
-    .map(t => (t === 'commercial' ? snap.comm?.payoffYM : snap.fund?.payoffYM))
+  const scopeOrigYMs = scopeTracks
+    .map(t => {
+      const ts = t === 'commercial' ? snap.comm : snap.fund;
+      return ts && !ts.isPaidOff ? ts.payoffYM : null;
+    })
     .filter((v): v is string => Boolean(v))
     .sort();
   const scopeOrigMaxYM = scopeOrigYMs[scopeOrigYMs.length - 1];
   if (!scopeOrigMaxYM || scopeOrigMaxYM <= targetYM) {
     return payoffErrorResult(
-      `${scopeLabel}原预计在 ${formatYMCN(scopeOrigMaxYM ?? null)} 已还清，无需为该目标额外提前还款。`,
+      `${scopeLabel}原预计最迟于 ${formatYMCN(scopeOrigMaxYM ?? null)} 已还清，无需为该目标额外提前还款。`,
       scopeLabel,
       scopeTracks
     );
@@ -1008,7 +1051,7 @@ export function solveReverseEarlyPayoff(
     eligible
   );
   const extraExact = buildExtraPrepays(
-    '__ep',
+    'ep',
     prepayDate,
     alloc.commercial,
     alloc.provident,
@@ -1018,7 +1061,7 @@ export function solveReverseEarlyPayoff(
   const scopeResultPayoffYM = maxPayoffYMForScope(exactPort, scopeTracks, prepayYM);
   if (scopeResultPayoffYM > targetYM) {
     return payoffErrorResult(
-      `经回代校验，所选目标对象在 ${prepayDate} 无法通过提前还款在 ${formatYMCN(targetYM)} 前结清。`,
+      `经回代校验，所选目标对象在 ${prepayDate} 无法通过提前还款在 ${formatYMCN(targetYM)}（含当月）前结清。`,
       scopeLabel,
       scopeTracks
     );
@@ -1035,7 +1078,7 @@ export function solveReverseEarlyPayoff(
   const roundedCommYuan = roundTrackAmountToTenThousand(alloc.commercial, commRem);
   const roundedFundYuan = roundTrackAmountToTenThousand(alloc.provident, fundRem);
   const extraRounded = buildExtraPrepays(
-    '__epr',
+    'epr',
     prepayDate,
     roundedCommYuan,
     roundedFundYuan,
@@ -1057,22 +1100,20 @@ export function solveReverseEarlyPayoff(
     totalExactYuan,
     settleInterest,
     actualCashOut: round2(totalExactYuan + settleInterest),
-    interestSaved: round2(Math.max(0, snap.totalInterest - exactSnap.totalInterest)),
+    interestSaved: round2(snap.totalInterest - exactSnap.totalInterest),
     scopeResultPayoffYM,
-    allResultPayoffYM: exactSnap.maxPayoffYM ?? prepayYM,
+    allResultPayoffYM: getPortfolioActualPayoffYM(exactPort) ?? prepayYM,
     roundedCommYuan,
     roundedFundYuan,
     roundedTotalYuan,
     roundedSettleInterest,
     roundedCashOut: round2(roundedTotalYuan + roundedSettleInterest),
     roundedScopePayoffYM: maxPayoffYMForScope(roundedPort, scopeTracks, prepayYM),
-    roundedInterestSaved: round2(
-      Math.max(0, snap.totalInterest - roundedSnap.totalInterest)
-    ),
+    roundedInterestSaved: round2(snap.totalInterest - roundedSnap.totalInterest),
   };
 }
 
-/** 校验房贷方案基础字段合法性（用于保存前拦截）。 */
+/** 校验房贷方案全部字段合法性（读写共用，覆盖合同参数、调息、提前还款与唯一 ID）。 */
 export function validateMortgagePlanPayload(
   plan: FamilyMortgagePlanPayload
 ): string[] {
@@ -1097,5 +1138,38 @@ export function validateMortgagePlanPayload(
 
   if (plan.loanMode !== 'provident') checkTrack('商业贷款', plan.commercialConfig);
   if (plan.loanMode !== 'commercial') checkTrack('公积金贷款', plan.providentConfig);
+
+  const rcIds = new Set<string>();
+  const rcTrackDates = new Set<string>();
+  for (const rc of plan.rateChanges) {
+    if (!rc.id || rcIds.has(rc.id)) {
+      errors.push('利率调整记录存在缺失或重复的标识');
+      break;
+    }
+    rcIds.add(rc.id);
+    if (!isValidISODate(rc.date) || !Number.isFinite(rc.ratePct) || rc.ratePct < 0.1 || rc.ratePct > 15) {
+      errors.push('利率调整记录包含非法日期或超出 0.10%–15.00% 范围的利率');
+      break;
+    }
+    const key = `${rc.track}:${rc.date}`;
+    if (rcTrackDates.has(key)) {
+      errors.push('同一笔贷款在同一天存在重复的利率调整记录');
+      break;
+    }
+    rcTrackDates.add(key);
+  }
+
+  const ppIds = new Set<string>();
+  for (const pp of plan.prepayments) {
+    if (!pp.id || ppIds.has(pp.id) || pp.id.startsWith('__sim_')) {
+      errors.push('提前还款记录存在缺失、重复或保留前缀标识');
+      break;
+    }
+    ppIds.add(pp.id);
+    if (!isValidISODate(pp.date) || !Number.isFinite(pp.amountWan) || pp.amountWan <= 0 || pp.amountWan > 5000) {
+      errors.push('提前还款记录包含非法日期或超出 0–5,000 万元范围的金额');
+      break;
+    }
+  }
   return errors;
 }

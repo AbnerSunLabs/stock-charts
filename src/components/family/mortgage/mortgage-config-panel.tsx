@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   Button,
@@ -25,7 +25,11 @@ import type {
   RepaymentMethod,
 } from '@/types/family-mortgage';
 import { formatCny } from '@/lib/family-finance/format';
-import { isValidISODate } from '@/lib/family-finance/mortgage-date';
+import {
+  formatRatePct,
+  isValidISODate,
+  round2,
+} from '@/lib/family-finance/mortgage-date';
 import { HelpTooltip } from '@/components/shared/help-tooltip';
 import { useFamilyAmountVisibility } from '@/components/family/family-amount-visibility';
 import { FamilyAmountText } from '@/components/family/family-amount-text';
@@ -79,13 +83,28 @@ function validateTrackDraft(
     if (!firstId) firstId = `mortgage-${prefix}-${field}`;
   };
 
-  if (t.principalWan === null || !Number.isFinite(t.principalWan) || t.principalWan <= 0 || t.principalWan > 5000) {
+  if (
+    t.principalWan === null ||
+    !Number.isFinite(t.principalWan) ||
+    t.principalWan <= 0 ||
+    t.principalWan > 5000
+  ) {
     setErr('principalWan', '请输入 0–5,000 万元之间的贷款金额');
   }
-  if (t.years === null || !Number.isInteger(t.years) || t.years < 1 || t.years > 30) {
+  if (
+    t.years === null ||
+    !Number.isInteger(t.years) ||
+    t.years < 1 ||
+    t.years > 30
+  ) {
     setErr('years', '请输入 1–30 之间的整数年限');
   }
-  if (t.ratePct === null || !Number.isFinite(t.ratePct) || t.ratePct < 0.1 || t.ratePct > 15) {
+  if (
+    t.ratePct === null ||
+    !Number.isFinite(t.ratePct) ||
+    t.ratePct < 0.1 ||
+    t.ratePct > 15
+  ) {
     setErr('ratePct', '请输入 0.10%–15.00% 之间的年利率');
   }
   if (!isValidISODate(t.firstPaymentDate)) {
@@ -153,8 +172,11 @@ function TrackConfigCard({
       }
       extra={
         currentRatePct !== undefined ? (
-          <Tag color={track === 'commercial' ? 'geekblue' : 'green'} className="m-0 tabular-nums">
-            当前 {currentRatePct.toFixed(2)}%
+          <Tag
+            color={track === 'commercial' ? 'geekblue' : 'green'}
+            className="m-0 tabular-nums"
+          >
+            当前 {formatRatePct(currentRatePct)}
           </Tag>
         ) : null
       }
@@ -171,10 +193,10 @@ function TrackConfigCard({
             testId={`${prefix}-principal`}
             value={value.principalWan}
             onChange={v => onChange({ ...value, principalWan: v })}
-            min={0.01}
+            min={0.0001}
             max={5000}
             step={5}
-            precision={4}
+            precision={6}
             suffix="万元"
             placeholder="例如 150"
             ariaLabel={`${title}贷款金额（万元）`}
@@ -186,7 +208,7 @@ function TrackConfigCard({
             </div>
           ) : value.principalWan !== null && value.principalWan > 0 ? (
             <div className="mt-1 text-xs text-slate-400">
-              <FamilyAmountText amount={Math.round(value.principalWan * 10000)} />
+              <FamilyAmountText amount={round2(value.principalWan * 10000)} />
             </div>
           ) : null}
         </div>
@@ -311,13 +333,15 @@ function TrackConfigCard({
 interface RateChangesCardProps {
   loanMode: LoanMode;
   rateChanges: MortgageRateChange[];
+  resetCounter: number;
   onChange: (next: MortgageRateChange[]) => void;
 }
 
-/** 利率调整记录卡片（支持按轨手工新增与删除，同轨同日重复拦截）。 */
+/** 利率调整记录卡片（支持按轨手工新增与删除，同轨同日重复拦截，重置时自动清理子表单）。 */
 function RateChangesCard({
   loanMode,
   rateChanges,
+  resetCounter,
   onChange,
 }: RateChangesCardProps) {
   const [adding, setAdding] = useState(false);
@@ -326,6 +350,18 @@ function RateChangesCard({
   const [ratePct, setRatePct] = useState<number | null>(null);
   const [note, setNote] = useState('');
   const [err, setErr] = useState<string | null>(null);
+
+  const resetForm = () => {
+    setAdding(false);
+    setDate('');
+    setRatePct(null);
+    setNote('');
+    setErr(null);
+  };
+
+  useEffect(() => {
+    resetForm();
+  }, [resetCounter]);
 
   const visibleList = rateChanges
     .filter(
@@ -336,22 +372,23 @@ function RateChangesCard({
     )
     .sort((a, b) => a.date.localeCompare(b.date));
 
-  const resetForm = () => {
-    setAdding(false);
-    setDate('');
-    setRatePct(null);
-    setNote('');
-    setErr(null);
-  };
-
   const handleAdd = () => {
     const activeTrack: LoanTrackKind =
-      loanMode === 'combo' ? track : loanMode === 'provident' ? 'provident' : 'commercial';
+      loanMode === 'combo'
+        ? track
+        : loanMode === 'provident'
+          ? 'provident'
+          : 'commercial';
     if (!isValidISODate(date)) {
       setErr('请选择调息生效日期');
       return;
     }
-    if (ratePct === null || !Number.isFinite(ratePct) || ratePct < 0.1 || ratePct > 15) {
+    if (
+      ratePct === null ||
+      !Number.isFinite(ratePct) ||
+      ratePct < 0.1 ||
+      ratePct > 15
+    ) {
       setErr('请输入 0.10%–15.00% 之间的新执行利率');
       return;
     }
@@ -402,7 +439,9 @@ function RateChangesCard({
       }
     >
       {visibleList.length === 0 && !adding ? (
-        <div className="py-2 text-xs text-slate-400">暂无调息记录，全程按初始利率计算</div>
+        <div className="py-2 text-xs text-slate-400">
+          暂无调息记录，全程按初始利率计算
+        </div>
       ) : (
         <div className="space-y-2">
           {visibleList.map(item => (
@@ -422,11 +461,13 @@ function RateChangesCard({
                   ) : null}
                   <span className="font-mono text-slate-600">{item.date}</span>
                   <strong className="tabular-nums text-indigo-600">
-                    {item.ratePct.toFixed(2)}%
+                    {formatRatePct(item.ratePct)}
                   </strong>
                 </Space>
                 {item.note ? (
-                  <div className="mt-0.5 truncate text-slate-400">{item.note}</div>
+                  <div className="mt-0.5 truncate text-slate-400">
+                    {item.note}
+                  </div>
                 ) : null}
               </div>
               <Button
@@ -480,7 +521,9 @@ function RateChangesCard({
                 className="w-full"
                 value={ratePct}
                 onChange={v =>
-                  setRatePct(typeof v === 'number' && Number.isFinite(v) ? v : null)
+                  setRatePct(
+                    typeof v === 'number' && Number.isFinite(v) ? v : null
+                  )
                 }
                 min={0.1}
                 max={15}
@@ -526,9 +569,10 @@ interface PrepaymentsCardProps {
   prepayments: MortgagePrepayment[];
   includeHistory: boolean;
   portfolio: PortfolioSimulation | null;
+  resetCounter: number;
   onToggleHistory: (next: boolean) => void;
   onSavePrepayment: (item: MortgagePrepayment, isEdit: boolean) => void;
-  onDeletePrepayment: (item: MortgagePrepayment) => void;
+  onDeletePrepayment: (item: MortgagePrepayment, index: number) => void;
 }
 
 interface PrepayFormDraft {
@@ -540,12 +584,13 @@ interface PrepayFormDraft {
   source: PrepaymentSource;
 }
 
-/** 提前还款记录卡片（支持区分历史/计划、单草稿新增编辑、超额实扣提示与删除撤销）。 */
+/** 提前还款记录卡片（支持区分历史/计划、单草稿新增编辑、超额实扣分精度提示与删除原位撤销）。 */
 function PrepaymentsCard({
   loanMode,
   prepayments,
   includeHistory,
   portfolio,
+  resetCounter,
   onToggleHistory,
   onSavePrepayment,
   onDeletePrepayment,
@@ -554,14 +599,36 @@ function PrepaymentsCard({
   const [formDraft, setFormDraft] = useState<PrepayFormDraft | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
-  const visibleList = prepayments
+  const closeForm = () => {
+    setFormDraft(null);
+    setErr(null);
+  };
+
+  // 重置或重新读云端方案时立刻关闭正在编辑的子表单
+  useEffect(() => {
+    closeForm();
+  }, [resetCounter]);
+
+  // 切换单贷模式时，若正在编辑另一轨道记录则关闭表单，防止静默篡改归属
+  useEffect(() => {
+    if (!formDraft?.editingId) return;
+    if (
+      (loanMode === 'commercial' && formDraft.track !== 'commercial') ||
+      (loanMode === 'provident' && formDraft.track !== 'provident')
+    ) {
+      closeForm();
+    }
+  }, [loanMode, formDraft]);
+
+  const indexedVisibleList = prepayments
+    .map((item, rawIndex) => ({ item, rawIndex }))
     .filter(
-      p =>
+      ({ item }) =>
         loanMode === 'combo' ||
-        (loanMode === 'commercial' && p.track === 'commercial') ||
-        (loanMode === 'provident' && p.track === 'provident')
+        (loanMode === 'commercial' && item.track === 'commercial') ||
+        (loanMode === 'provident' && item.track === 'provident')
     )
-    .sort((a, b) => a.date.localeCompare(b.date));
+    .sort((a, b) => a.item.date.localeCompare(b.item.date) || a.rawIndex - b.rawIndex);
 
   const openCreate = () => {
     setErr(null);
@@ -587,13 +654,15 @@ function PrepaymentsCard({
     });
   };
 
-  const closeForm = () => {
-    setFormDraft(null);
-    setErr(null);
-  };
-
   const handleSubmit = () => {
     if (!formDraft) return;
+    if (
+      formDraft.editingId &&
+      !prepayments.some(p => p.id === formDraft.editingId)
+    ) {
+      setErr('该记录已被删除，请取消后重新添加');
+      return;
+    }
     const activeTrack: LoanTrackKind =
       loanMode === 'combo'
         ? formDraft.track
@@ -607,9 +676,10 @@ function PrepaymentsCard({
     if (
       formDraft.amountWan === null ||
       !Number.isFinite(formDraft.amountWan) ||
-      formDraft.amountWan <= 0
+      formDraft.amountWan <= 0 ||
+      formDraft.amountWan > 5000
     ) {
-      setErr('请输入大于 0 的提前还本金额（万元）');
+      setErr('请输入 0–5,000 万元之间的提前还本金额');
       return;
     }
     onSavePrepayment(
@@ -654,11 +724,11 @@ function PrepaymentsCard({
         </Space>
       }
     >
-      {visibleList.length === 0 && !formDraft ? (
+      {indexedVisibleList.length === 0 && !formDraft ? (
         <div className="py-2 text-xs text-slate-400">暂无提前还款记录</div>
       ) : (
         <div className="space-y-2">
-          {visibleList.map(item => {
+          {indexedVisibleList.map(({ item, rawIndex }) => {
             const inactive = item.source === 'history' && !includeHistory;
             const sim =
               item.track === 'commercial'
@@ -667,13 +737,14 @@ function PrepaymentsCard({
             const exec = !inactive
               ? sim?.prepayExecutionMap.get(item.id)
               : undefined;
-            const requestedYuan = Math.round(item.amountWan * 10000);
+            const requestedYuan = round2(item.amountWan * 10000);
             const overBalance =
-              exec && Math.abs(exec.actualPrincipalYuan - requestedYuan) > 1;
+              exec && Math.abs(exec.actualPrincipalYuan - requestedYuan) > 0.01;
 
             return (
               <div
                 key={item.id}
+                data-testid={`prepay-row-${item.source}`}
                 className={`rounded-lg px-2.5 py-2 text-xs ${
                   inactive ? 'bg-slate-50/50 opacity-55' : 'bg-slate-50'
                 }`}
@@ -689,28 +760,34 @@ function PrepaymentsCard({
                       </Tag>
                       {loanMode === 'combo' ? (
                         <Tag
-                          color={item.track === 'commercial' ? 'geekblue' : 'green'}
+                          color={
+                            item.track === 'commercial' ? 'geekblue' : 'green'
+                          }
                           className="m-0"
                         >
                           {item.track === 'commercial' ? '商贷' : '公积金'}
                         </Tag>
                       ) : null}
-                      <span className="font-mono text-slate-600">{item.date}</span>
+                      <span className="font-mono text-slate-600">
+                        {item.date}
+                      </span>
                     </Space>
                     <div className="text-slate-700 tabular-nums">
                       <strong className="mr-1.5">
-                        {visible ? `${item.amountWan}万` : '****'}
+                        {formatCny(requestedYuan, { visible })}
                       </strong>
                       <span className="text-slate-500">
-                        {item.strategy === 'shorten_term' ? '缩短期限' : '减少月供'}
+                        {item.strategy === 'shorten_term'
+                          ? '缩短期限'
+                          : '减少月供'}
                       </span>
                     </div>
                     {overBalance && exec ? (
                       <div className="text-[11px] text-amber-600">
                         {exec.skipped
-                          ? '早于放款日未执行（实际抵扣 ¥0.00）'
+                          ? `早于放款日未执行（实际抵扣 ${formatCny(0, { visible })}）`
                           : exec.actualPrincipalYuan <= 0.005
-                            ? '该笔贷款在此前已结清（实际抵扣 ¥0.00）'
+                            ? `该笔贷款在此前已结清（实际抵扣 ${formatCny(0, { visible })}）`
                             : `超出当日余本，实际抵扣 ${formatCny(exec.actualPrincipalYuan, { visible })}`}
                       </div>
                     ) : null}
@@ -727,7 +804,10 @@ function PrepaymentsCard({
                       size="small"
                       type="text"
                       danger
-                      onClick={() => onDeletePrepayment(item)}
+                      onClick={() => {
+                        if (formDraft?.editingId === item.id) closeForm();
+                        onDeletePrepayment(item, rawIndex);
+                      }}
                     >
                       删除
                     </Button>
@@ -798,10 +878,10 @@ function PrepaymentsCard({
               <MaskedAmountInput
                 value={formDraft.amountWan}
                 onChange={v => setFormDraft({ ...formDraft, amountWan: v })}
-                min={0.01}
+                min={0.0001}
                 max={5000}
                 step={1}
-                precision={4}
+                precision={6}
                 suffix="万元"
                 placeholder="例如 15"
                 ariaLabel="提前还本金（万元）"
@@ -849,9 +929,10 @@ interface MortgageConfigPanelProps {
   draft: MortgagePlanDraft;
   validation: DraftValidationResult;
   portfolio: PortfolioSimulation | null;
+  resetCounter: number;
   onChange: (next: MortgagePlanDraft) => void;
   onSavePrepayment: (item: MortgagePrepayment, isEdit: boolean) => void;
-  onDeletePrepayment: (item: MortgagePrepayment) => void;
+  onDeletePrepayment: (item: MortgagePrepayment, index: number) => void;
 }
 
 /** 左侧参数配置总栏：贷款模式切换 + 商贷/公积金卡片 + 调息记录 + 提前还款记录。 */
@@ -859,6 +940,7 @@ export function MortgageConfigPanel({
   draft,
   validation,
   portfolio,
+  resetCounter,
   onChange,
   onSavePrepayment,
   onDeletePrepayment,
@@ -915,6 +997,7 @@ export function MortgageConfigPanel({
       <RateChangesCard
         loanMode={draft.loanMode}
         rateChanges={draft.rateChanges}
+        resetCounter={resetCounter}
         onChange={rateChanges => onChange({ ...draft, rateChanges })}
       />
 
@@ -923,6 +1006,7 @@ export function MortgageConfigPanel({
         prepayments={draft.prepayments}
         includeHistory={draft.includeHistoryPrepayments}
         portfolio={portfolio}
+        resetCounter={resetCounter}
         onToggleHistory={includeHistoryPrepayments =>
           onChange({ ...draft, includeHistoryPrepayments })
         }

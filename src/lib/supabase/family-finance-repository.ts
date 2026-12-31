@@ -15,6 +15,7 @@ import type {
 import {
   getMortgagePlan,
   upsertMortgagePlan,
+  type UpsertMortgagePlanOptions,
 } from './family-finance/mortgage';
 import {
   deleteLedgerItem,
@@ -134,8 +135,9 @@ export class FamilyFinanceRepository {
   }
 
   upsertMortgagePlan(
-    payload: FamilyMortgagePlanPayload
+    payload: FamilyMortgagePlanPayload,
+    options?: UpsertMortgagePlanOptions
   ): Promise<FamilyMortgagePlan> {
-    return upsertMortgagePlan(this.client, payload);
+    return upsertMortgagePlan(this.client, payload, options);
   }
 }

@@ -3,9 +3,16 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useState } from 'react';
 import { Empty, Segmented, Slider } from 'antd';
-import type { CombinedMonthlyRow } from '@/types/family-mortgage';
-import { formatCompactCny, formatCny, MASKED_AMOUNT } from '@/lib/family-finance/format';
-import { formatYMCN, ymKey } from '@/lib/family-finance/mortgage-date';
+import type {
+  CombinedMonthlyRow,
+  PortfolioSimulation,
+} from '@/types/family-mortgage';
+import {
+  formatCompactCny,
+  formatCny,
+  MASKED_AMOUNT,
+} from '@/lib/family-finance/format';
+import { formatYMCN, round2, ymKey } from '@/lib/family-finance/mortgage-date';
 import { useFamilyAmountVisibility } from '@/components/family/family-amount-visibility';
 import { FamilyChartAmountFade } from '@/components/family/family-chart-amount-fade';
 import { useFamilyChartAnimate } from '@/components/family/family-motion';
@@ -28,10 +35,12 @@ interface LookupMonthEntry {
   base: number;
   reduce: number;
   shorten: number;
+  isEventMonth: boolean;
 }
 
 interface MortgageComparisonChartProps {
   prepayDate: string;
+  basePortfolio: PortfolioSimulation;
   baseRows: CombinedMonthlyRow[];
   reduceRows: CombinedMonthlyRow[];
   shortenRows: CombinedMonthlyRow[];
@@ -40,10 +49,37 @@ interface MortgageComparisonChartProps {
 const SERIES_LABELS = ['不提前还', '减少月供', '缩短期限'] as const;
 const SERIES_COLORS = ['#94a3b8', '#6366f1', '#10b981'] as const;
 
-/** 构建全量自然月查数表（支持鼠标、触屏、键盘精确查任意月，不受采样影响）。 */
+/** 计算组合在某自然月之前（含已放款未首扣月份）的期初承接剩余本金，避免无交易月误补 0。 */
+function carryInitialRemaining(
+  portfolio: PortfolioSimulation,
+  rows: CombinedMonthlyRow[],
+  ym: string
+): number {
+  let rem = 0;
+  const tracks = [portfolio.commSim, portfolio.fundSim];
+  for (const sim of tracks) {
+    if (!sim) continue;
+    const disbYM = ymKey(sim.disburseDate);
+    if (ym < disbYM) continue;
+    const orig = sim.rows.length
+      ? round2(sim.rows[0].remainingPrincipal + sim.rows[0].principal)
+      : 0;
+    let last = orig;
+    for (const r of sim.rows) {
+      if (r.ym <= ym) last = r.remainingPrincipal;
+      else break;
+    }
+    rem = round2(rem + last);
+  }
+  const exact = rows.find(r => r.ym === ym);
+  return exact ? exact.remainingPrincipal : rem;
+}
+
+/** 构建全量自然月查数表（正确承接已放款无交易月剩余本金，并标记事件月）。 */
 function buildFullMonthLookup(
   prepayDate: string,
   metric: ChartMetric,
+  basePortfolio: PortfolioSimulation,
   baseRows: CombinedMonthlyRow[],
   reduceRows: CombinedMonthlyRow[],
   shortenRows: CombinedMonthlyRow[]
@@ -64,42 +100,77 @@ function buildFullMonthLookup(
   const rMap = toMap(reduceRows);
   const sMap = toMap(shortenRows);
 
-  const pickVal = (row: CombinedMonthlyRow | undefined): number => {
-    if (!row) return 0;
-    return metric === 'monthly' ? row.regularPayment : row.remainingPrincipal;
-  };
+  const sortedYMs = Array.from(ymSet).sort();
+  let lastBaseRem = carryInitialRemaining(basePortfolio, baseRows, startYM);
+  let lastReduceRem = rMap.get(startYM)?.remainingPrincipal ?? lastBaseRem;
+  let lastShortenRem = sMap.get(startYM)?.remainingPrincipal ?? lastBaseRem;
 
-  return Array.from(ymSet)
-    .sort()
-    .map(ym => ({
+  return sortedYMs.map(ym => {
+    const br = bMap.get(ym);
+    const rr = rMap.get(ym);
+    const sr = sMap.get(ym);
+    if (br) lastBaseRem = br.remainingPrincipal;
+    if (rr) lastReduceRem = rr.remainingPrincipal;
+    if (sr) lastShortenRem = sr.remainingPrincipal;
+
+    const baseVal =
+      metric === 'monthly'
+        ? (br?.regularPayment ?? 0)
+        : (br?.remainingPrincipal ?? lastBaseRem);
+    const reduceVal =
+      metric === 'monthly'
+        ? (rr?.regularPayment ?? 0)
+        : (rr?.remainingPrincipal ?? lastReduceRem);
+    const shortenVal =
+      metric === 'monthly'
+        ? (sr?.regularPayment ?? 0)
+        : (sr?.remainingPrincipal ?? lastShortenRem);
+
+    return {
       ym,
-      base: pickVal(bMap.get(ym)),
-      reduce: pickVal(rMap.get(ym)),
-      shorten: pickVal(sMap.get(ym)),
-    }));
+      base: baseVal,
+      reduce: reduceVal,
+      shorten: shortenVal,
+      isEventMonth: Boolean(
+        br?.hasPrepay ||
+          br?.hasRateChange ||
+          rr?.hasPrepay ||
+          rr?.hasRateChange ||
+          sr?.hasPrepay ||
+          sr?.hasRateChange
+      ),
+    };
+  });
 }
 
-/** 对超长序列等步长抽样（保留首尾）供折线渲染，保持 30 年走势流畅可读。 */
+/** 对超长序列抽样渲染，同时强制保留首月、末月及所有提前还款/调息事件月。 */
 function downsampleEntries(
   entries: LookupMonthEntry[],
   maxPoints = 96
 ): LookupMonthEntry[] {
   if (entries.length <= maxPoints) return entries;
+  const keepIdx = new Set<number>([0, entries.length - 1]);
+  entries.forEach((entry, idx) => {
+    if (entry.isEventMonth) keepIdx.add(idx);
+  });
   const step = (entries.length - 1) / (maxPoints - 1);
-  const out: LookupMonthEntry[] = [];
   for (let i = 0; i < maxPoints; i++) {
-    out.push(entries[Math.round(i * step)]);
+    keepIdx.add(Math.round(i * step));
   }
-  return out;
+  return Array.from(keepIdx)
+    .sort((a, b) => a - b)
+    .map(i => entries[i]);
 }
 
-/** 折线本体：独立读取 FamilyChartAmountFade 提供的延迟可见性，避免重挂载闪烁。 */
+/** 折线本体：坐标轴随淡切容器延迟更新，悬停浮层受实时显隐开关立即控制以杜绝隐藏瞬间残留明文。 */
 function ComparisonLineBody({
   data,
+  liveVisible,
 }: {
   data: SeriesPoint[];
+  liveVisible: boolean;
 }) {
-  const amountsVisible = useFamilyAmountVisibility();
+  const fadedVisible = useFamilyAmountVisibility();
   const chartAnimate = useFamilyChartAnimate();
 
   return (
@@ -130,7 +201,7 @@ function ComparisonLineBody({
         y: {
           title: false,
           labelFormatter: (v: number) =>
-            formatCompactCny(Number(v), { visible: amountsVisible }),
+            formatCompactCny(Number(v), { visible: fadedVisible && liveVisible }),
         },
       }}
       style={{
@@ -144,15 +215,19 @@ function ComparisonLineBody({
           layout: { justifyContent: 'flex-start' },
         },
       }}
-      tooltip={{
-        title: (datum: SeriesPoint) => formatYMCN(datum.ym),
-        items: [
-          (datum: SeriesPoint) => ({
-            name: datum.series,
-            value: amountsVisible ? formatCny(datum.value) : MASKED_AMOUNT,
-          }),
-        ],
-      }}
+      tooltip={
+        liveVisible
+          ? {
+              title: (datum: SeriesPoint) => formatYMCN(datum.ym),
+              items: [
+                (datum: SeriesPoint) => ({
+                  name: datum.series,
+                  value: liveVisible ? formatCny(datum.value) : MASKED_AMOUNT,
+                }),
+              ],
+            }
+          : false
+      }
     />
   );
 }
@@ -160,6 +235,7 @@ function ComparisonLineBody({
 /** 三方案双视角对比折线图 + 键盘/触屏全量月份查数器。 */
 export function MortgageComparisonChart({
   prepayDate,
+  basePortfolio,
   baseRows,
   reduceRows,
   shortenRows,
@@ -173,14 +249,15 @@ export function MortgageComparisonChart({
       buildFullMonthLookup(
         prepayDate,
         metric,
+        basePortfolio,
         baseRows,
         reduceRows,
         shortenRows
       ),
-    [prepayDate, metric, baseRows, reduceRows, shortenRows]
+    [prepayDate, metric, basePortfolio, baseRows, reduceRows, shortenRows]
   );
 
-  // 金额隐藏时立刻收起查数浮层，确保不泄露任何旧明文
+  // 金额隐藏时立刻收起查数读数，防止任何旧明文残留
   useEffect(() => {
     if (!amountsVisible) setInspectIdx(null);
   }, [amountsVisible]);
@@ -205,8 +282,13 @@ export function MortgageComparisonChart({
     return points;
   }, [fullLookup]);
 
+  // 仅剩单月时直接展示该月读数（无需拖动 0..0 滑块）
+  const effectiveIdx =
+    fullLookup.length === 1 ? 0 : inspectIdx;
   const activeEntry =
-    inspectIdx !== null && fullLookup[inspectIdx] ? fullLookup[inspectIdx] : null;
+    effectiveIdx !== null && fullLookup[effectiveIdx]
+      ? fullLookup[effectiveIdx]
+      : null;
 
   return (
     <div className="mt-4 rounded-xl border border-slate-200/80 bg-white p-4">
@@ -238,62 +320,71 @@ export function MortgageComparisonChart({
         <>
           <div className="h-[260px] w-full">
             <FamilyChartAmountFade>
-              <ComparisonLineBody data={seriesData} />
+              <ComparisonLineBody
+                data={seriesData}
+                liveVisible={amountsVisible}
+              />
             </FamilyChartAmountFade>
           </div>
 
-          {/* 键盘与触屏全量月份精确查数器（不受抽样影响） */}
+          {/* 键盘与触屏全量月份精确查数器（隐藏态下同步收起以避免暴露月份数值） */}
           <div className="mt-3 border-t border-slate-100 pt-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-              <span>全量月份精确查数（支持拖动与方向键）</span>
-              <span className="font-mono text-slate-700">
-                {activeEntry
-                  ? formatYMCN(activeEntry.ym)
-                  : `${formatYMCN(fullLookup[0].ym)} — ${formatYMCN(fullLookup[fullLookup.length - 1].ym)}`}
-              </span>
-            </div>
-            <Slider
-              min={0}
-              max={Math.max(0, fullLookup.length - 1)}
-              value={inspectIdx ?? 0}
-              onChange={val => setInspectIdx(val)}
-              tooltip={{
-                formatter: idx =>
-                  idx !== undefined && fullLookup[idx]
-                    ? formatYMCN(fullLookup[idx].ym)
-                    : '',
-              }}
-              aria-label="选择对比月份"
-              className="my-1"
-            />
-            {activeEntry ? (
-              <div
-                data-testid="chart-inspect-readout"
-                className="mt-1 flex flex-wrap gap-x-5 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 text-xs tabular-nums"
-              >
-                <span className="font-semibold text-slate-700">
-                  {formatYMCN(activeEntry.ym)}
-                </span>
-                <span className="text-slate-500">
-                  不提前还：
-                  <strong className="text-slate-700">
-                    {formatCny(activeEntry.base, { visible: amountsVisible })}
-                  </strong>
-                </span>
-                <span className="text-indigo-600">
-                  减少月供：
-                  <strong>
-                    {formatCny(activeEntry.reduce, { visible: amountsVisible })}
-                  </strong>
-                </span>
-                <span className="text-emerald-600">
-                  缩短期限：
-                  <strong>
-                    {formatCny(activeEntry.shorten, { visible: amountsVisible })}
-                  </strong>
-                </span>
+            {!amountsVisible ? (
+              <div className="text-xs text-slate-400">
+                金额已隐藏，点击页头眼睛按钮恢复明文后可按月精确查数。
               </div>
-            ) : null}
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                  <span>全量月份精确查数（支持拖动与方向键）</span>
+                  <span className="font-mono text-slate-700">
+                    {activeEntry
+                      ? formatYMCN(activeEntry.ym)
+                      : `${formatYMCN(fullLookup[0].ym)} — ${formatYMCN(fullLookup[fullLookup.length - 1].ym)}`}
+                  </span>
+                </div>
+                {fullLookup.length > 1 ? (
+                  <Slider
+                    min={0}
+                    max={fullLookup.length - 1}
+                    value={inspectIdx ?? 0}
+                    onChange={val => setInspectIdx(val)}
+                    tooltip={{
+                      formatter: idx =>
+                        idx !== undefined && fullLookup[idx]
+                          ? formatYMCN(fullLookup[idx].ym)
+                          : '',
+                    }}
+                    aria-label="选择对比月份"
+                    className="my-1"
+                  />
+                ) : null}
+                {activeEntry ? (
+                  <div
+                    data-testid="chart-inspect-readout"
+                    className="mt-1 flex flex-wrap gap-x-5 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 text-xs tabular-nums"
+                  >
+                    <span className="font-semibold text-slate-700">
+                      {formatYMCN(activeEntry.ym)}
+                    </span>
+                    <span className="text-slate-500">
+                      不提前还：
+                      <strong className="text-slate-700">
+                        {formatCny(activeEntry.base)}
+                      </strong>
+                    </span>
+                    <span className="text-indigo-600">
+                      减少月供：
+                      <strong>{formatCny(activeEntry.reduce)}</strong>
+                    </span>
+                    <span className="text-emerald-600">
+                      缩短期限：
+                      <strong>{formatCny(activeEntry.shorten)}</strong>
+                    </span>
+                  </div>
+                ) : null}
+              </>
+            )}
           </div>
         </>
       )}

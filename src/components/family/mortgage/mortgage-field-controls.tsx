@@ -4,7 +4,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { Input, InputNumber } from 'antd';
 import { HelpTooltip } from '@/components/shared/help-tooltip';
 import { useFamilyAmountVisibility } from '@/components/family/family-amount-visibility';
-import { MASKED_AMOUNT } from '@/lib/family-finance/format';
+import { formatCny, MASKED_AMOUNT } from '@/lib/family-finance/format';
 
 /** 表单字段标题（支持红色必填星号与白底问号 Tooltip）。 */
 export function MortgageFieldLabel({
@@ -111,12 +111,21 @@ export function parseDayjsValue(value: string): Dayjs | null {
   return parsed.isValid() ? parsed : null;
 }
 
-/** 按万元格式展示金额（隐藏态统一返回 ****）。 */
-export function formatWanText(yuan: number, visible: boolean): string {
+/** 将人民币元精确转换为万元（保留 6 位小数，严格精确到 0.01 元）。 */
+export function yuanToExactWan(yuan: number): number {
+  return Math.round(yuan * 100) / 1_000_000;
+}
+
+/**
+ * 银行建议/万元金额展示（隐藏态统一返回 ****）：
+ * - 整万元展示为「20万」；
+ * - 非整万元（例如按剩余本金封顶的 100,049.00 元）直接展示精确人民币元，绝不四舍五入抹掉零头导致少还。
+ */
+export function formatWanExactText(yuan: number, visible: boolean): string {
   if (!visible) return MASKED_AMOUNT;
-  const wan = yuan / 10000;
-  return `${wan.toLocaleString('zh-CN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}万`;
+  const cents = Math.round(yuan * 100);
+  if (cents % 1_000_000 === 0) {
+    return `${(cents / 1_000_000).toLocaleString('zh-CN')}万`;
+  }
+  return formatCny(yuan, { visible: true });
 }
