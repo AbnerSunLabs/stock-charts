@@ -1,7 +1,7 @@
 e2e/grid-strategy.spec.ts
-  s_305db4e5ed28a6::t_c30a8719f972f7 1,265,276,287,315-498
+  s_305db4e5ed28a6::t_70dd24ea360689 1,265,276,287,315-498
 src/components/grid/grid-trade-entry-modal.tsx
-  s_121fa477b646b5::t_0dcddb0fa8fd3e 78-114,150,171
+  s_121fa477b646b5::t_cc6174566d7b3d 78-114,150,171
 ---
 {
   "schema_version": "authorship/3.0.0",
