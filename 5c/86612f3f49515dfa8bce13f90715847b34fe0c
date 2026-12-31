@@ -1,7 +1,7 @@
 __tests__/strategy-comparison.test.ts
-  s_5d2a14adb003bc::t_800996cf4ceba4 1-2,8,131-164
+  s_5d2a14adb003bc::t_2b4512f77a695c 1-2,8,131-164
 src/lib/strategy-comparison.ts
-  s_5d2a14adb003bc::t_8f926f3e8fd8fa 49-56,61,63,69-70,72,102,104,113,120,122
+  s_5d2a14adb003bc::t_1cc3c6665cb79e 49-56,61,63,69-70,72,102,104,113,120,122
 ---
 {
   "schema_version": "authorship/3.0.0",
