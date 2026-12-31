@@ -1,5 +1,5 @@
-__tests__/family-finance/auth-gate.test.ts
-  s_96aa0e159bc14a::t_04eaadcbe0aeb8 244-319
+src/components/auth/auth-gate.tsx
+  s_121fa477b646b5::t_68ec03d88301d1 43-44,54,250-253,263-274,279,287-288,292-302,305,312,320,325-338
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -7,11 +7,11 @@ __tests__/family-finance/auth-gate.test.ts
   "base_commit_sha": "dd86962bafa80c38263fdb1b736a12defbcbce87",
   "prompts": {},
   "sessions": {
-    "s_96aa0e159bc14a": {
+    "s_121fa477b646b5": {
       "agent_id": {
-        "tool": "claude",
-        "id": "fc3f80e1-6193-4f92-8525-9ed8e2a6e5c6",
-        "model": "unknown"
+        "tool": "cursor",
+        "id": "af47c19f-7793-4824-bebb-29adf27a1a79",
+        "model": "claude-opus-5-5"
       },
       "human_author": "AbnerSun <sunyujiejohn@sina.com>"
     }
