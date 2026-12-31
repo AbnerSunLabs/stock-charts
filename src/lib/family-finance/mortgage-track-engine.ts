@@ -1,15 +1,13 @@
 /**
- * 单轨房贷按天分段计息引擎（对齐建行 / 万户楼台 ACT/360 实测口径）。
+ * 单轨房贷按天分段计息引擎（遵循中国银行 App「还款当日结清利息」ACT/360 实测口径）。
  *
  * 核心规则：
  * 1. 放款日统一按首次扣款日减 1 个月推算；
- * 2. 常规整月按年利率 / 12 计息，期中调息或期中提前还款按实际天数以年利率 / 360 分段计息；
- * 3. 等额本息月供按银行惯例向上取整至分（ceil2），期中调息或减供按吸收分段利息闭式公式求解；
- *    若大额减供导致当期仅够还分段利息（还本为 0），次期起按扣后真实本金重算标准等额月供，防止期限错算；
- * 4. 同日顺序严格为：利率调整生效 → 常规期次扣款 → 提前还款（按录入顺序稳定执行）；
- * 5. 同一计息期内发生多笔调息/提前还款时按时间与录入顺序逐步生效，不丢弃前一笔策略；
- * 6. 期中缩短期限先按生效月供完成过渡扣款，再以扣后真实余额与后续有效利率持久化修订到期期数，
- *    若升息后原月供不足以在剩余期限内摊还，自动重算月供杜绝巨额尾款。
+ * 2. 常规整月按年利率 / 12 计息，等额本息月供四舍五入至分（round2）；
+ * 3. 纯期中调息按标准 30 天月基以日利率（年利率 / 360）分段计息，并以新利率与剩余期数重算月供；
+ * 4. 期中提前还款在还款当日同步结清自上期扣款日（或上笔提前还款日）起按实际天数计算的应计利息（年利率 / 360），
+ *    下个扣款日仅收剩余天数的利息；减供立即按扣后余本与剩余期数重算月供，缩期保持原月供并在扣款后持久化修订到期期数；
+ * 5. 同日顺序严格为：利率调整生效 → 常规期次扣款 → 提前还款（按录入顺序稳定执行）。
  */
 
 import type {
@@ -23,7 +21,6 @@ import type {
 } from '@/types/family-mortgage';
 import {
   addMonthsKeepDay,
-  ceil2,
   diffDays,
   parseISODate,
   round2,
@@ -67,34 +64,16 @@ interface TrackMutableState {
   executionMap: Map<string, PrepayExecutionSummary>;
 }
 
-/** 标准等额本息月供（向上取整至分）。 */
+/** 标准等额本息月供（四舍五入至分，对齐中国银行账单口径）。 */
 export function calcAnnuityPayment(
   principal: number,
   monthlyRate: number,
   periods: number
 ): number {
   if (periods <= 0 || principal <= 0) return 0;
-  if (monthlyRate <= 0) return ceil2(principal / periods);
+  if (monthlyRate <= 0) return round2(principal / periods);
   const factor = Math.pow(1 + monthlyRate, periods);
-  return ceil2((principal * monthlyRate * factor) / (factor - 1));
-}
-
-/** 期中调息或期中减供：吸收当期分段利息的等额月供闭式公式。 */
-export function calcTransitionAnnuityPayment(
-  principal: number,
-  periodInterest: number,
-  monthlyRate: number,
-  remPeriodsInclCurrent: number
-): number {
-  if (remPeriodsInclCurrent <= 1 || principal <= 0) {
-    return round2(principal + periodInterest);
-  }
-  if (monthlyRate <= 0) {
-    return ceil2((principal + periodInterest) / remPeriodsInclCurrent);
-  }
-  const fNext = Math.pow(1 + monthlyRate, remPeriodsInclCurrent - 1);
-  const kFactor = (monthlyRate * fNext) / (fNext - 1);
-  return ceil2(((principal + periodInterest) * kFactor) / (1 + kFactor));
+  return round2((principal * monthlyRate * factor) / (factor - 1));
 }
 
 /** 等额本金每期应还本金（极小余额/长残期下不低于 0.01 元，避免生成连续零扣款期）。 */
@@ -194,7 +173,7 @@ function recordUnusedPrepay(
   });
 }
 
-/** 提前还款后重算扣款计划（扣款日立即生效；期中多笔按顺序同步状态防前笔丢失或过渡月供偏离）。 */
+/** 提前还款后重算扣款计划（中国银行口径：减供立即按扣后余本与剩余期数重算，缩期保持月供）。 */
 function updateScheduleAfterPrepay(
   ctx: TrackMutableState,
   method: RepaymentMethod,
@@ -202,26 +181,16 @@ function updateScheduleAfterPrepay(
   basePeriod: number,
   isOnPayDate: boolean,
   hasLaterMidEvent: boolean,
-  estPeriodInterest = 0
+  estTailInterest = 0
 ): void {
   const remLimit = Math.max(1, ctx.effectiveEndPeriod - basePeriod + 1);
   if (strategy === 'reduce_payment') {
     if (method === 'equal_payment') {
-      if (isOnPayDate) {
-        ctx.fixedPayment = calcAnnuityPayment(
-          ctx.principal,
-          ctx.currentRate / 12,
-          remLimit
-        );
-      } else if (hasLaterMidEvent) {
-        // 期中减供后紧跟其他事件时，以当前已累计+剩余天数估算分段利息求过渡月供，与独立减供基准一致
-        ctx.fixedPayment = calcTransitionAnnuityPayment(
-          ctx.principal,
-          round2(estPeriodInterest),
-          ctx.currentRate / 12,
-          remLimit
-        );
-      }
+      ctx.fixedPayment = calcAnnuityPayment(
+        ctx.principal,
+        ctx.currentRate / 12,
+        remLimit
+      );
     } else {
       ctx.fixedPrincipal = calcFixedPrincipalPerPeriod(ctx.principal, remLimit);
     }
@@ -255,7 +224,7 @@ function updateScheduleAfterPrepay(
     return;
   }
 
-  // 期中缩期且同周期后面仍有事件：保留已达成的缩短期限；仅在强行当期结清会超过原月供时至少保留 2 期防尾款暴涨
+  // 期中缩期且同周期后面仍有事件：保留已达成的缩短期限；仅在当期强行结清会超过原月供时保留 2 期防尾款暴涨
   if (hasLaterMidEvent && remLimit > 1) {
     const res = calcShortenedRemPeriods(
       ctx.principal,
@@ -268,14 +237,17 @@ function updateScheduleAfterPrepay(
     const canFinishThisPeriodWithoutSpike =
       method === 'equal_principal'
         ? ctx.principal <= ctx.fixedPrincipal + 0.005
-        : ctx.principal + round2(estPeriodInterest) <= ctx.fixedPayment + 0.005;
+        : ctx.principal + round2(estTailInterest) <= ctx.fixedPayment + 0.005;
     const minRem = canFinishThisPeriodWithoutSpike ? 1 : 2;
     const safeRem = Math.min(remLimit, Math.max(minRem, res.remPeriods));
     ctx.effectiveEndPeriod = basePeriod + safeRem - 1;
   }
 }
 
-/** 执行单笔提前还款（含全额结清利息结算与计划更新）。 */
+/**
+ * 执行单笔提前还款（中国银行「还款当日结清利息」口径）：
+ * 无论部分提前还还是全额结清，当日同步结清已产生的应计利息 accruedInterestBefore。
+ */
 function applyPrepayment(
   ctx: TrackMutableState,
   method: RepaymentMethod,
@@ -284,7 +256,7 @@ function applyPrepayment(
   accruedInterestBefore: number,
   isOnPayDate: boolean,
   hasLaterMidEvent = false,
-  estPeriodInterest = 0
+  estTailInterest = 0
 ): boolean {
   if (ctx.principal <= 0.005) {
     recordUnusedPrepay(ctx.executionMap, pp, false);
@@ -295,8 +267,8 @@ function applyPrepayment(
   ctx.totalPaidPrincipal = round2(ctx.totalPaidPrincipal + actualPrepay);
 
   const isPayoff = ctx.principal <= 0.005;
-  const settleInterest = isPayoff ? round2(accruedInterestBefore) : 0;
-  if (isPayoff) ctx.totalInterest = round2(ctx.totalInterest + settleInterest);
+  const settleInterest = isOnPayDate ? 0 : round2(accruedInterestBefore);
+  ctx.totalInterest = round2(ctx.totalInterest + settleInterest);
 
   if (pp.id) {
     ctx.executionMap.set(pp.id, {
@@ -333,7 +305,7 @@ function applyPrepayment(
       basePeriod,
       isOnPayDate,
       hasLaterMidEvent,
-      estPeriodInterest
+      estTailInterest
     );
   }
   return isPayoff;
@@ -372,6 +344,42 @@ function calcStandardPeriodPayment(
   return { interest, principal, payment: round2(principal + interest) };
 }
 
+/** 处理纯期中调息（无提前还款）：按 30 天标准月基分段计息，并以新利率重算月供。 */
+function processPureMidRateChange(
+  ctx: TrackMutableState,
+  method: RepaymentMethod,
+  period: number,
+  prevDate: string,
+  midRates: InternalRateChange[]
+): { interest: number; principal: number; payment: number; interestOnlyTransition: boolean } {
+  let cursor = prevDate;
+  let accrued = 0;
+  for (const rc of midRates) {
+    const days = Math.max(0, diffDays(cursor, rc.date));
+    if (days > 0 && ctx.principal > 0) {
+      accrued += ctx.principal * (ctx.currentRate / 360) * days;
+    }
+    cursor = rc.date;
+    ctx.currentRate = rc.ratePct / 100;
+  }
+  const usedDays = Math.max(0, diffDays(prevDate, cursor));
+  const rem30Days = Math.max(0, 30 - usedDays);
+  if (rem30Days > 0 && ctx.principal > 0) {
+    accrued += ctx.principal * (ctx.currentRate / 360) * rem30Days;
+  }
+  const interest = round2(accrued);
+  const remIncl = Math.max(1, ctx.effectiveEndPeriod - period + 1);
+  if (method === 'equal_payment') {
+    ctx.fixedPayment = calcAnnuityPayment(
+      ctx.principal,
+      ctx.currentRate / 12,
+      remIncl
+    );
+  }
+  const calc = calcMidPeriodPayment(ctx, method, period, interest);
+  return { interest, ...calc };
+}
+
 type MidPeriodEvent =
   | { date: string; kind: 'rate'; order: 0; seq: number; rate: number }
   | {
@@ -408,8 +416,8 @@ function buildMidPeriodEvents(
   );
 }
 
-/** 处理期中事件切片计息，按时间与录入顺序逐步应用调息和提前还款。 */
-function processMidPeriodEvents(
+/** 处理含期中提前还款的切片计息（每笔提前还款当日同步结清应计利息并清零累计利息）。 */
+function processMidPeriodWithPrepays(
   ctx: TrackMutableState,
   method: RepaymentMethod,
   period: number,
@@ -421,8 +429,6 @@ function processMidPeriodEvents(
   paidOffEarly: boolean;
   interest: number;
   rateChanged: boolean;
-  lastEventKind: 'rate' | 'prepay' | null;
-  lastStrategy: PrepaymentStrategy | null;
   hasTailShorten: boolean;
 } {
   const events = buildMidPeriodEvents(midRates, midPrepays);
@@ -445,15 +451,10 @@ function processMidPeriodEvents(
     if (ev.kind === 'rate') {
       ctx.currentRate = ev.rate;
       rateChanged = true;
-      // 调息后紧跟其他事件时，以吸收分段利息的过渡公式重锚月供，防巨额尾款并保持基准连贯
-      if (method === 'equal_payment' && hasLaterEvent) {
+      if (method === 'equal_payment') {
         const remIncl = Math.max(1, ctx.effectiveEndPeriod - period + 1);
-        const remDays = Math.max(0, diffDays(ev.date, payDate));
-        const estInterest =
-          accrued + ctx.principal * (ctx.currentRate / 360) * remDays;
-        ctx.fixedPayment = calcTransitionAnnuityPayment(
+        ctx.fixedPayment = calcAnnuityPayment(
           ctx.principal,
-          round2(estInterest),
           ctx.currentRate / 12,
           remIncl
         );
@@ -461,9 +462,11 @@ function processMidPeriodEvents(
     } else {
       lastStrategy = ev.pp.strategy;
       const remDays = Math.max(0, diffDays(ev.date, payDate));
-      const principalAfterEst = round2(Math.max(0, ctx.principal - ev.pp.amountYuan));
-      const estPeriodInterest =
-        accrued + principalAfterEst * (ctx.currentRate / 360) * remDays;
+      const principalAfterEst = round2(
+        Math.max(0, ctx.principal - ev.pp.amountYuan)
+      );
+      const estTailInterest =
+        principalAfterEst * (ctx.currentRate / 360) * remDays;
       const paidOff = applyPrepayment(
         ctx,
         method,
@@ -472,8 +475,10 @@ function processMidPeriodEvents(
         accrued,
         false,
         hasLaterEvent,
-        estPeriodInterest
+        estTailInterest
       );
+      // 提前还款当日已结清应计利息，后续仅按剩余天数对新余本计息
+      accrued = 0;
       if (paidOff) {
         for (let j = i + 1; j < events.length; j++) {
           const rem = events[j];
@@ -485,8 +490,6 @@ function processMidPeriodEvents(
           paidOffEarly: true,
           interest: 0,
           rateChanged,
-          lastEventKind,
-          lastStrategy,
           hasTailShorten: false,
         };
       }
@@ -503,8 +506,6 @@ function processMidPeriodEvents(
     paidOffEarly: false,
     interest: round2(accrued),
     rateChanged,
-    lastEventKind,
-    lastStrategy,
     hasTailShorten,
   };
 }
@@ -514,8 +515,7 @@ function calcMidPeriodPayment(
   ctx: TrackMutableState,
   method: RepaymentMethod,
   period: number,
-  interest: number,
-  useTransitionAnnuity: boolean
+  interest: number
 ): { principal: number; payment: number; interestOnlyTransition: boolean } {
   if (period >= ctx.effectiveEndPeriod) {
     return {
@@ -532,15 +532,6 @@ function calcMidPeriodPayment(
       payment: round2(principal + interest),
       interestOnlyTransition: false,
     };
-  }
-  if (useTransitionAnnuity) {
-    const remIncl = Math.max(1, ctx.effectiveEndPeriod - period + 1);
-    ctx.fixedPayment = calcTransitionAnnuityPayment(
-      ctx.principal,
-      interest,
-      ctx.currentRate / 12,
-      remIncl
-    );
   }
   let payment = ctx.fixedPayment;
   let principal = payment <= interest ? 0 : round2(payment - interest);
@@ -564,7 +555,6 @@ function finalizePeriodPostPayment(
 ): void {
   if (ctx.principal <= 0.005) return;
 
-  // 若扣款日当天同步调息，新利率自该日起对后续各期生效，先切换利率再排修订期限
   if (payDateRate) {
     ctx.currentRate = payDateRate.ratePct / 100;
     ctx.rows[ctx.rows.length - 1].hasRateChange = true;
@@ -597,7 +587,6 @@ function finalizePeriodPostPayment(
     return;
   }
 
-  // 大额减供当期仅够付分段利息（还本 0）或扣款日调息：次期起按扣后真实本金重算标准等额月供
   if (method === 'equal_payment' && (interestOnlyTransition || payDateRate)) {
     ctx.fixedPayment = calcAnnuityPayment(
       ctx.principal,
@@ -631,8 +620,15 @@ function executeSinglePeriod(
     interest = res.interest;
     principal = res.principal;
     payment = res.payment;
+  } else if (midPrepays.length === 0) {
+    const res = processPureMidRateChange(ctx, method, period, prevDate, midRates);
+    interest = res.interest;
+    principal = res.principal;
+    payment = res.payment;
+    rateChangedInPeriod = true;
+    interestOnlyTransition = res.interestOnlyTransition;
   } else {
-    const mid = processMidPeriodEvents(
+    const mid = processMidPeriodWithPrepays(
       ctx,
       method,
       period,
@@ -650,16 +646,7 @@ function executeSinglePeriod(
     interest = mid.interest;
     rateChangedInPeriod = mid.rateChanged;
     hasTailShorten = mid.hasTailShorten;
-    const useTransitionAnnuity =
-      !mid.hasTailShorten &&
-      (mid.lastStrategy === 'reduce_payment' || mid.rateChanged);
-    const calc = calcMidPeriodPayment(
-      ctx,
-      method,
-      period,
-      interest,
-      useTransitionAnnuity
-    );
+    const calc = calcMidPeriodPayment(ctx, method, period, interest);
     principal = calc.principal;
     payment = calc.payment;
     interestOnlyTransition = calc.interestOnlyTransition;

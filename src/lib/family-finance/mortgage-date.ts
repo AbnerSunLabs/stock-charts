@@ -30,11 +30,6 @@ export function formatRatePct(ratePct: number): string {
   return `${r.toFixed(thirdDigit === 0 ? 2 : 3)}%`;
 }
 
-/** 等额本息月供向上取整至分（对齐建行 / 万户楼台口径，防拖出尾期）。 */
-export function ceil2(value: number): number {
-  return Math.ceil((value - 1e-12) * 100) / 100;
-}
-
 /** 解析 YYYY-MM-DD 为 UTC Date。 */
 export function parseISODate(iso: string): Date {
   const [y, m, d] = iso.split('-').map(Number);

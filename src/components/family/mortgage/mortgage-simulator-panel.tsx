@@ -729,7 +729,7 @@ export function MortgageSimulatorPanel({
                     : ''}
                 </span>
                 <span>
-                  结清应计利息：
+                  当日应计利息：
                   <strong className="text-slate-800">
                     <FamilyAmountText amount={compareResult.settleInterest} />
                   </strong>
@@ -1031,7 +1031,7 @@ export function MortgageSimulatorPanel({
                     </span>
                   ) : null}
                   <span>
-                    结清应计利息{' '}
+                    当日应计利息{' '}
                     {formatCny(reduceResult.settleInterest, { visible })}
                   </span>
                   <span>
@@ -1243,7 +1243,7 @@ export function MortgageSimulatorPanel({
                   </span>
                 ) : null}
                 <span>
-                  结清应计利息{' '}
+                  当日应计利息{' '}
                   {formatCny(payoffResult.settleInterest, { visible })}
                 </span>
                 <span>
