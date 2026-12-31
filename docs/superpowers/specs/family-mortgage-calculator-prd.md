@@ -1,7 +1,7 @@
 # 家庭财务 · 房贷计算器（组合贷增强版）PRD（v1.1）
 
 - **所属模块**：家禾 · 家庭财务（`/view/family/mortgage`）
-- **文档状态**：已按首轮审查修订，待复核确认（配交互 Demo：`output/family-mortgage-calculator-demo.html`）
+- **文档状态**：已按方案审查修订并完成业务开发，待代码审查与验收（预览 Demo：`output/family-mortgage-calculator-demo.html`）
 - **参考来源**：吸取「万户楼台」房贷计算器的按天分段计息与正反向试算思路，针对家庭常见**组合贷（商贷 + 公积金贷）**场景扩展双轨独立建模、跨账户分配顺延、结清应计利息拆解与双轨反向求解能力。
 - **视觉与交互依据**：
   - 布局与表单组件：`docs/design/focus-colors-design-language.md`、`.cursor/rules/form-field-chrome.mdc`

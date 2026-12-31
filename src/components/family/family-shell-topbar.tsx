@@ -8,6 +8,7 @@ const FAMILY_SUBNAV_ITEMS: ReadonlyArray<{ href: string; label: string }> = [
   { href: '/view/family', label: '财务总览' },
   { href: '/view/family/ledger', label: '资产记账' },
   { href: '/view/family/policies', label: '保单管理' },
+  { href: '/view/family/mortgage', label: '房贷计算' },
 ];
 
 export interface FamilyShellTopbarProps {

@@ -1089,6 +1089,50 @@ body::after {
   }
 }
 
+/* 房贷计算器页面局部排版与表格高亮（作用域严格限定在 .family-mortgage-page 内） */
+.family-finance-page.family-mortgage-page .mortgage-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+@media (min-width: 1120px) {
+  .family-finance-page.family-mortgage-page .mortgage-workspace-grid {
+    grid-template-columns: 392px minmax(0, 1fr);
+  }
+}
+
+.family-finance-page.family-mortgage-page .mortgage-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-body, #4b526c);
+}
+
+.family-finance-page.family-mortgage-page .mortgage-field-req {
+  color: #ef4444;
+  font-weight: 700;
+}
+
+.family-finance-page.family-mortgage-page .mortgage-field-error {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #dc2626;
+}
+
+.family-finance-page.family-mortgage-page .mortgage-row-current > td {
+  background-color: #eef2ff !important;
+}
+
+.family-finance-page.family-mortgage-page .mortgage-row-prepay > td {
+  background-color: #fffbeb !important;
+}
+
 /* 可点控件的按压：缩放走 token，减少动态效果时 token 为 1，看起来不动。
    首页大卡片有自己的按压语言，不在这里再缩一整张。 */
 :where(button, .ant-btn, .ant-segmented-item, [aria-label='查看说明']):not(.feature-panel):active:not(:disabled):not(.ant-segmented-item-disabled) {

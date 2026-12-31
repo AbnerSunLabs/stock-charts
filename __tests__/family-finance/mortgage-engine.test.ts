@@ -96,9 +96,9 @@ describe('mortgage-engine 核心算法与 PRD §6.1 确定性账单核验', () =
       },
     });
     const basePort = runMortgagePortfolio(plan, [], '2026-11-20');
-    const r4500 = solveReverseReduceMonthly(plan, basePort, '2026-11-20', 4500, 'high_rate_first');
-    const r4000 = solveReverseReduceMonthly(plan, basePort, '2026-11-20', 4000, 'high_rate_first');
-    const r3500 = solveReverseReduceMonthly(plan, basePort, '2026-11-20', 3500, 'high_rate_first');
+    const r4500 = solveReverseReduceMonthly(plan, basePort, '2026-11-20', 4500, 'high_rate');
+    const r4000 = solveReverseReduceMonthly(plan, basePort, '2026-11-20', 4000, 'high_rate');
+    const r3500 = solveReverseReduceMonthly(plan, basePort, '2026-11-20', 3500, 'high_rate');
     expect(r4500.error).toBeUndefined();
     expect(r4500.totalExactYuan).toBe(140468.67);
     expect(r4000.totalExactYuan).toBe(241523.73);
@@ -209,10 +209,10 @@ describe('mortgage-engine 核心算法与 PRD §6.1 确定性账单核验', () =
     expect(port.commSim?.disburseDate).toBe('2027-06-01');
 
     // 放款前 2027-05-01 正反向试算全部拦截
-    const alloc = allocatePrepayBudget('commercial', port, '2027-05-01', 100_000, 'high_rate_first', 0);
+    const alloc = allocatePrepayBudget('commercial', port, '2027-05-01', 100_000, 'high_rate', 0);
     expect(alloc.error).toContain('早于贷款放款日');
 
-    const revReduce = solveReverseReduceMonthly(plan, port, '2027-05-01', 2000, 'high_rate_first');
+    const revReduce = solveReverseReduceMonthly(plan, port, '2027-05-01', 2000, 'high_rate');
     expect(revReduce.error).toContain('尚未放款');
 
     const revPayoff = solveReverseEarlyPayoff(plan, port, '2027-05-01', '2035-01', 'all');
@@ -250,13 +250,13 @@ describe('mortgage-engine 核心算法与 PRD §6.1 确定性账单核验', () =
     const basePort = runMortgagePortfolio(plan, [], '2028-02-10');
 
     // 2028-02-10 公积金 3.00% > 商贷 2.40%，优先还该日利率较高的一笔 → 全部投向公积金
-    const alloc = allocatePrepayBudget('combo', basePort, '2028-02-10', 50_000, 'high_rate_first', 0);
+    const alloc = allocatePrepayBudget('combo', basePort, '2028-02-10', 50_000, 'high_rate', 0);
     expect(alloc.error).toBeUndefined();
     expect(alloc.commYuan).toBe(0);
     expect(alloc.fundYuan).toBe(50000);
 
     // 倒算降低 2028-03 参考月供至 8,000.00 元
-    const revB = solveReverseReduceMonthly(plan, basePort, '2028-02-10', 8000, 'high_rate_first');
+    const revB = solveReverseReduceMonthly(plan, basePort, '2028-02-10', 8000, 'high_rate');
     expect(revB.error).toBeUndefined();
     expect(revB.refYM).toBe('2028-03');
     expect(revB.baseTotalInRef).toBe(9923.74);

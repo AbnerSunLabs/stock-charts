@@ -445,6 +445,7 @@ describe('AuthGate 路由切换与会话变更核验', () => {
       '/view/family',
       '/view/family/ledger',
       '/view/family/policies',
+      '/view/family/mortgage',
     ]);
     expect(
       container
