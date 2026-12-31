@@ -196,7 +196,6 @@ function TrackConfigCard({
             min={0.0001}
             max={5000}
             step={5}
-            precision={6}
             suffix="万元"
             placeholder="例如 150"
             ariaLabel={`${title}贷款金额（万元）`}
@@ -266,9 +265,8 @@ function TrackConfigCard({
             min={0.1}
             max={15}
             step={0.05}
-            precision={3}
             suffix={<span className="text-xs text-slate-400">%</span>}
-            placeholder="例如 3.15"
+            placeholder="例如 3.2"
             status={errors.ratePct ? 'error' : undefined}
             controls={false}
             className="w-full tabular-nums"
@@ -528,10 +526,9 @@ function RateChangesCard({
                 min={0.1}
                 max={15}
                 step={0.05}
-                precision={3}
                 suffix="%"
                 controls={false}
-                placeholder="例如 3.15"
+                placeholder="例如 3.2"
               />
             </div>
             <div>
@@ -881,7 +878,6 @@ function PrepaymentsCard({
                 min={0.000001}
                 max={5000}
                 step={1}
-                precision={6}
                 suffix="万元"
                 placeholder="例如 15"
                 ariaLabel="提前还本金（万元）"

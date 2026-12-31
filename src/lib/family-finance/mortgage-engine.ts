@@ -65,7 +65,7 @@ export function createDefaultMortgagePlanPayload(): FamilyMortgagePlanPayload {
         id: 'rc_demo_2',
         track: 'commercial',
         date: '2025-01-01',
-        ratePct: 3.15,
+        ratePct: 3.2,
         note: 'LPR 重定价',
       },
       {

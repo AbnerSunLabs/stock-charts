@@ -577,7 +577,6 @@ export function MortgageSimulatorPanel({
                 min={0.000001}
                 max={maxBudgetWan}
                 step={1}
-                precision={6}
                 suffix="万元"
                 placeholder="输入金额（万元）"
                 ariaLabel="准备提前还本金（万元）"
@@ -669,7 +668,6 @@ export function MortgageSimulatorPanel({
                       min={0}
                       max={budgetWan}
                       step={0.5}
-                      precision={6}
                       suffix="万元"
                       ariaLabel="商贷自定义拆分金额（万元）"
                     />
@@ -695,7 +693,6 @@ export function MortgageSimulatorPanel({
                       min={0}
                       max={budgetWan}
                       step={0.5}
-                      precision={6}
                       suffix="万元"
                       ariaLabel="公积金自定义拆分金额（万元）"
                     />
@@ -961,7 +958,6 @@ export function MortgageSimulatorPanel({
                 onChange={setReduceDeltaYuan}
                 min={0.01}
                 step={100}
-                precision={2}
                 suffix="元/月"
                 placeholder="例如 1000"
                 ariaLabel="每月少还金额（元/月）"

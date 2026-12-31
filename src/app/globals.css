@@ -1104,13 +1104,21 @@ body::after {
 }
 
 .family-finance-page.family-mortgage-page .mortgage-field-label {
-  display: inline-flex;
+  display: flex;
+  width: 100%;
   align-items: center;
   gap: 4px;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
   font-size: 12px;
   font-weight: 500;
   color: var(--text-body, #4b526c);
+}
+
+.family-finance-page.family-mortgage-page .ant-input-number-affix-wrapper,
+.family-finance-page.family-mortgage-page .ant-input-number,
+.family-finance-page.family-mortgage-page .ant-picker,
+.family-finance-page.family-mortgage-page .ant-select {
+  width: 100%;
 }
 
 .family-finance-page.family-mortgage-page .mortgage-field-req {
