@@ -1,0 +1,21 @@
+src/components/family/family-ledger-page.tsx
+  s_121fa477b646b5::t_a73fc39a25ec25 218,220,488-494
+src/components/index-levels/index-essay-rail.tsx
+  s_121fa477b646b5::t_4ef19b9712f1ac 24,32-39,47-49,60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "1a2db8c728e282de88e2af6563d045a1a8442070",
+  "prompts": {},
+  "sessions": {
+    "s_121fa477b646b5": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "af47c19f-7793-4824-bebb-29adf27a1a79",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    }
+  }
+}
