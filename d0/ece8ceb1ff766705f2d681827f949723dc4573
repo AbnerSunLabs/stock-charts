@@ -1,27 +1,27 @@
 src/components/index-levels/index-level-chart.tsx
-  s_121fa477b646b5::t_2fb496a030b3dd 39-58,72,86-87,213
+  s_121fa477b646b5::t_ccbd899a9bbf94 39-58,72,86-87,213
 __tests__/index-levels/fund-nav-repository.test.ts
-  s_121fa477b646b5::t_56900d300a535c 1-17
+  s_121fa477b646b5::t_429c7e1da1f33d 1-17
 __tests__/index-levels/securities-trades.test.ts
-  s_121fa477b646b5::t_c2c9cfb68c8fd2 1-37
+  s_121fa477b646b5::t_83439eed58b0c0 1-37
 docs/superpowers/specs/2026-11-08-fund-nav-502010.md
-  s_121fa477b646b5::t_783ed4ab8f8bf3 1-23
+  s_121fa477b646b5::t_62a0eae2de2ccf 1-23
 e2e/index-levels.spec.ts
-  s_121fa477b646b5::t_bd54056ddbc3f6 15-17,45-59
+  s_121fa477b646b5::t_035171db903cfc 15-17,45-59
 src/app/view/index-levels/index-levels.css
-  s_121fa477b646b5::t_242b6152ddbb79 283-292
+  s_121fa477b646b5::t_376f67af86a277 283-292
 src/components/index-levels/index-level-tracker.tsx
-  s_121fa477b646b5::t_7b47b4fecdd325 17,19-20,27,112,130-131,133,292-301,326,337,339
+  s_121fa477b646b5::t_8582e1b4cea7c0 17,19-20,27,112,130-131,133,292-301,326,337,339
 src/lib/index-levels/catalog.ts
-  s_121fa477b646b5::t_ac509f0df3e4c2 22-23,234-238,333-338
+  s_121fa477b646b5::t_9ffd8cb82e1543 22-23,234-238,333-338
 src/lib/index-levels/fund-nav.ts
-  s_121fa477b646b5::t_ff67e89b54ed78 6
+  s_121fa477b646b5::t_d3ba05563f637d 6
 src/lib/index-levels/securities-etf-trades.ts
-  s_121fa477b646b5::t_a018b0995ab899 1-32
+  s_121fa477b646b5::t_648ccb852423ca 1-32
 src/lib/index-levels/securities-link-trades.ts
-  s_121fa477b646b5::t_a8af8948e49ebd 1-20
+  s_121fa477b646b5::t_71f9e2f32a4ec6 1-20
 src/lib/supabase/fund-nav-repository.ts
-  s_121fa477b646b5::t_e5a43e71275ed7 1-87
+  s_121fa477b646b5::t_2229040a3c75cb 1-87
 ---
 {
   "schema_version": "authorship/3.0.0",
