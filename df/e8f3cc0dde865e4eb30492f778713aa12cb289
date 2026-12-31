@@ -1,43 +1,43 @@
-.cursor/rules/form-field-chrome.mdc
-  s_f0b90bc1063809::t_4e6880308fa1aa 29
 .cursor/rules/kubai-line-icons.mdc
   s_f0b90bc1063809::t_22353aa2eef7b5 1-14
-__tests__/family-finance/amount-visibility-ui.test.ts
-  s_f0b90bc1063809::t_c8bb2d81f7b396 47-48
-src/app/home-final-b.css
-  s_f0b90bc1063809::t_ce1faf14bbe2df 169
-src/app/icon.svg
-  s_f0b90bc1063809::t_0a6949d21c34aa 1
-src/components/auth/user-menu.tsx
-  s_f0b90bc1063809::t_7e7788d52b609d 5,38
-src/components/family/family-amount-visibility-toggle.tsx
-  s_f0b90bc1063809::t_b952e836ca05e8 4,53,56
 src/components/family/family-mental-accounts-panel.tsx
   s_f0b90bc1063809::t_19fd76836a5fa4 50,310,331
-src/components/glossary/glossary-directory.tsx
-  s_f0b90bc1063809::t_92f13ad03260b3 3,102
-src/components/glossary/second-derivative-article.tsx
-  s_f0b90bc1063809::t_f2f24595afb5ac 3,150
-src/components/grid/grid-portfolio-card.tsx
-  s_305db4e5ed28a6::t_b25b19f86db559 3,106
 src/components/grid/grid-save-status-island.tsx
   s_f0b90bc1063809::t_86d99cf7ccafbe 3,95
-src/components/grid/grid-strategy-library-drawer.tsx
-  s_f0b90bc1063809::t_97eb20e2b6a500 5-8,157,229,251
+src/components/grid/grid-portfolio-card.tsx
+  s_305db4e5ed28a6::t_b25b19f86db559 3,106
+src/components/glossary/second-derivative-article.tsx
+  s_f0b90bc1063809::t_f2f24595afb5ac 3,150
+src/components/auth/user-menu.tsx
+  s_f0b90bc1063809::t_7e7788d52b609d 5,38
+src/components/glossary/glossary-directory.tsx
+  s_f0b90bc1063809::t_92f13ad03260b3 3,102
+src/components/research/research-shell.css
+  s_f0b90bc1063809::t_d139eab262e9e7 218
+.cursor/rules/form-field-chrome.mdc
+  s_f0b90bc1063809::t_4e6880308fa1aa 29
 src/components/grid/grid-strategy-name-overlay.tsx
   s_f0b90bc1063809::t_51710b508c196e 3,375
-src/components/home/home-final-b.tsx
-  s_f0b90bc1063809::t_f1fc86e8caf2e0 9,25,33
+src/app/icon.svg
+  s_f0b90bc1063809::t_0a6949d21c34aa 1
+src/components/grid/grid-strategy-library-drawer.tsx
+  s_f0b90bc1063809::t_97eb20e2b6a500 5-8,157,229,251
+src/app/home-final-b.css
+  s_f0b90bc1063809::t_ce1faf14bbe2df 169
+src/components/family/family-amount-visibility-toggle.tsx
+  s_f0b90bc1063809::t_b952e836ca05e8 4,53,56
 src/components/shared/help-tooltip.tsx
   s_f0b90bc1063809::t_f4b7f01c2d195b 3,118
-CLAUDE.md
-  s_f0b90bc1063809::t_bdd74c9dbc64f6 60
 docs/design/interaction-guidelines.md
   s_f0b90bc1063809::t_d36b08fbf47f4a 167,257
 src/components/icons/line-icon.tsx
   s_f0b90bc1063809::t_226644443ced29 1-147
-src/components/research/research-shell.css
-  s_f0b90bc1063809::t_d139eab262e9e7 218
+__tests__/family-finance/amount-visibility-ui.test.ts
+  s_f0b90bc1063809::t_c8bb2d81f7b396 47-48
+CLAUDE.md
+  s_f0b90bc1063809::t_bdd74c9dbc64f6 60
+src/components/home/home-final-b.tsx
+  s_f0b90bc1063809::t_f1fc86e8caf2e0 9,25,33
 src/components/research/research-shell.tsx
   s_f0b90bc1063809::t_93268011ba1f07 4-10,40-43,135,167,170
 ---
