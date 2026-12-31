@@ -1,13 +1,13 @@
 __tests__/index-levels/index-holdings-block.test.ts
-  s_06bbcc13fe5fc8::t_135c5849ce68e7 635,640
+  s_06bbcc13fe5fc8::t_f71c83c0d0c7b9 635,640
 __tests__/index-levels/index-top-holdings.test.ts
-  s_06bbcc13fe5fc8::t_69c45520388162 25,80,168-170,179-187,190-191
+  s_06bbcc13fe5fc8::t_e1f7ea009b690e 25,80,168-170,179-187,190-191
 docs/superpowers/specs/2026-12-04-index-top-holdings.md
-  s_06bbcc13fe5fc8::t_9c8cd3e5756f10 7,55
+  s_06bbcc13fe5fc8::t_5df623ca7bad96 7,55
 e2e/index-levels.spec.ts
-  s_06bbcc13fe5fc8::t_cc481180b2cdf1 268
+  s_06bbcc13fe5fc8::t_491ba23c17a363 268
 src/lib/market/index-top-holdings.ts
-  s_06bbcc13fe5fc8::t_69b9e95ffe60f4 31
+  s_06bbcc13fe5fc8::t_74a2c6b2d1c588 31
 ---
 {
   "schema_version": "authorship/3.0.0",
