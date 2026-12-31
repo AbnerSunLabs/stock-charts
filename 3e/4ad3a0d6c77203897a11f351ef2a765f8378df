@@ -1,9 +1,7 @@
-__tests__/grid/grid-trade-journal.test.ts
-  s_287b2ba9bb5fbc::t_12792ce651bc30 62-112,295,298-299,308-311,327,338-343,347-349,355,357,371,382-383,385-388,393-394,396
 e2e/grid-strategy.spec.ts
-  s_287b2ba9bb5fbc::t_477ffaf678b328 1,265,276,287,315-498
+  s_305db4e5ed28a6::t_c30a8719f972f7 1,265,276,287,315-498
 src/components/grid/grid-trade-entry-modal.tsx
-  s_287b2ba9bb5fbc::t_5d140c6400857f 78-114,150,171
+  s_121fa477b646b5::t_0dcddb0fa8fd3e 78-114,150,171
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -11,11 +9,19 @@ src/components/grid/grid-trade-entry-modal.tsx
   "base_commit_sha": "3e4ad3a0d6c77203897a11f351ef2a765f8378df",
   "prompts": {},
   "sessions": {
-    "s_287b2ba9bb5fbc": {
+    "s_121fa477b646b5": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "af47c19f-7793-4824-bebb-29adf27a1a79",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "AbnerSun <sunyujiejohn@sina.com>"
+    },
+    "s_305db4e5ed28a6": {
       "agent_id": {
         "tool": "codex",
-        "id": "01a2819a-854e-79b1-8524-5ba71169fe49",
-        "model": "unknown"
+        "id": "01a29cf1-8d95-7f01-883a-efc5ffc78f21",
+        "model": "gpt-6.2-sol"
       },
       "human_author": "AbnerSun <sunyujiejohn@sina.com>"
     }
