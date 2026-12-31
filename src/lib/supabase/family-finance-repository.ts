@@ -8,6 +8,14 @@ import type {
   FamilyMentalAccount,
   InsurancePolicy,
 } from '@/types/family-finance';
+import type {
+  FamilyMortgagePlan,
+  FamilyMortgagePlanPayload,
+} from '@/types/family-mortgage';
+import {
+  getMortgagePlan,
+  upsertMortgagePlan,
+} from './family-finance/mortgage';
 import {
   deleteLedgerItem,
   listAssetHistory,
@@ -119,5 +127,15 @@ export class FamilyFinanceRepository {
 
   deleteMentalAccount(id: string): Promise<void> {
     return deleteMentalAccount(this.client, id);
+  }
+
+  getMortgagePlan(): Promise<FamilyMortgagePlan | null> {
+    return getMortgagePlan(this.client);
+  }
+
+  upsertMortgagePlan(
+    payload: FamilyMortgagePlanPayload
+  ): Promise<FamilyMortgagePlan> {
+    return upsertMortgagePlan(this.client, payload);
   }
 }

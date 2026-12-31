@@ -1,0 +1,119 @@
+/**
+ * 房贷计算器日期与舍入纯函数（全程 UTC，规避跨时区与夏令时漂移）。
+ */
+
+const MS_PER_DAY = 86_400_000;
+
+/** 金额四舍五入至分（0.01 元）。 */
+export function round2(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+/** 等额本息月供向上取整至分（对齐建行 / 万户楼台口径，防拖出尾期）。 */
+export function ceil2(value: number): number {
+  return Math.ceil((value - 1e-12) * 100) / 100;
+}
+
+/** 解析 YYYY-MM-DD 为 UTC Date。 */
+export function parseISODate(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d));
+}
+
+/** 将 UTC Date 格式化为 YYYY-MM-DD。 */
+export function formatISODate(date: Date): string {
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(date.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/** 提取日期的 YYYY-MM 自然月键。 */
+export function ymKey(iso: string): string {
+  return iso.slice(0, 7);
+}
+
+/** 计算两个 YYYY-MM-DD 之间的实际天数（isoB - isoA）。 */
+export function diffDays(isoA: string, isoB: string): number {
+  return Math.round(
+    (parseISODate(isoB).getTime() - parseISODate(isoA).getTime()) / MS_PER_DAY
+  );
+}
+
+/** 按锚定日加减自然月（月末自动截断至当月最后一天）。 */
+export function addMonthsKeepDay(
+  iso: string,
+  months: number,
+  anchorDay?: number
+): string {
+  const dt = parseISODate(iso);
+  const targetDay = anchorDay ?? dt.getUTCDate();
+  const firstOfMonth = new Date(
+    Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + months, 1)
+  );
+  const lastDay = new Date(
+    Date.UTC(firstOfMonth.getUTCFullYear(), firstOfMonth.getUTCMonth() + 1, 0)
+  ).getUTCDate();
+  return formatISODate(
+    new Date(
+      Date.UTC(
+        firstOfMonth.getUTCFullYear(),
+        firstOfMonth.getUTCMonth(),
+        Math.min(targetDay, lastDay)
+      )
+    )
+  );
+}
+
+/** 对 YYYY-MM 加减月数。 */
+export function addMonthsYM(ym: string, delta: number): string {
+  const [y, m] = ym.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1 + delta, 1));
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+/** 获取本地今日 YYYY-MM-DD。 */
+export function todayISO(now = new Date()): string {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/** 将 YYYY-MM 格式化为中文「YYYY年M月」。 */
+export function formatYMCN(ym: string | null): string {
+  if (!ym) return '已还清';
+  const [y, m] = ym.split('-');
+  return `${y}年${Number(m)}月`;
+}
+
+/** 计算两个 YYYY-MM 的月差（ymB - ymA）。 */
+export function monthsDiff(ymA: string, ymB: string): number {
+  const [y1, m1] = ymA.split('-').map(Number);
+  const [y2, m2] = ymB.split('-').map(Number);
+  return (y2 - y1) * 12 + (m2 - m1);
+}
+
+/** 将总月数格式化为「X年Y个月」。 */
+export function formatDurationMonths(months: number): string {
+  if (months <= 0) return '0 个月';
+  const y = Math.floor(months / 12);
+  const m = months % 12;
+  if (y > 0 && m > 0) return `${y}年${m}个月`;
+  if (y > 0) return `${y}年`;
+  return `${m}个月`;
+}
+
+/** 校验合法 YYYY-MM-DD 日期串。 */
+export function isValidISODate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const dt = parseISODate(value);
+  return formatISODate(dt) === value;
+}
+
+/** 校验合法 YYYY-MM 年月串。 */
+export function isValidYM(value: string): boolean {
+  if (!/^\d{4}-\d{2}$/.test(value)) return false;
+  const month = Number(value.slice(5, 7));
+  return month >= 1 && month <= 12;
+}
