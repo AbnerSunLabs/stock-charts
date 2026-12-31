@@ -368,7 +368,7 @@ function RateChangesCard({
         (loanMode === 'commercial' && r.track === 'commercial') ||
         (loanMode === 'provident' && r.track === 'provident')
     )
-    .sort((a, b) => a.date.localeCompare(b.date));
+    .sort((a, b) => b.date.localeCompare(a.date));
 
   const handleAdd = () => {
     const activeTrack: LoanTrackKind =
@@ -625,7 +625,7 @@ function PrepaymentsCard({
         (loanMode === 'commercial' && item.track === 'commercial') ||
         (loanMode === 'provident' && item.track === 'provident')
     )
-    .sort((a, b) => a.item.date.localeCompare(b.item.date) || a.rawIndex - b.rawIndex);
+    .sort((a, b) => b.item.date.localeCompare(a.item.date) || b.rawIndex - a.rawIndex);
 
   const openCreate = () => {
     setErr(null);
