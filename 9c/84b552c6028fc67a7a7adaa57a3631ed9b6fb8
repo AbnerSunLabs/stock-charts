@@ -1,13 +1,13 @@
 __tests__/index-levels/index-holdings-block.test.ts
-  s_ffa5ba12c8e54f::t_a087f09afc57c5 635,640
+  s_06bbcc13fe5fc8::t_135c5849ce68e7 635,640
 __tests__/index-levels/index-top-holdings.test.ts
-  s_ffa5ba12c8e54f::t_ad7f9f303dc746 25,80,168-170,179-187,190-191
+  s_06bbcc13fe5fc8::t_69c45520388162 25,80,168-170,179-187,190-191
 docs/superpowers/specs/2026-12-04-index-top-holdings.md
-  s_ffa5ba12c8e54f::t_5fb140eaccc8b9 7,55
+  s_06bbcc13fe5fc8::t_9c8cd3e5756f10 7,55
 e2e/index-levels.spec.ts
-  s_ffa5ba12c8e54f::t_7778f3c5c56708 268
+  s_06bbcc13fe5fc8::t_cc481180b2cdf1 268
 src/lib/market/index-top-holdings.ts
-  s_ffa5ba12c8e54f::t_b662fe297e9c07 31
+  s_06bbcc13fe5fc8::t_69b9e95ffe60f4 31
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -15,10 +15,10 @@ src/lib/market/index-top-holdings.ts
   "base_commit_sha": "9c84b552c6028fc67a7a7adaa57a3631ed9b6fb8",
   "prompts": {},
   "sessions": {
-    "s_ffa5ba12c8e54f": {
+    "s_06bbcc13fe5fc8": {
       "agent_id": {
         "tool": "claude",
-        "id": "913337e0-6412-4404-a819-857a84598b6b",
+        "id": "6eab0e1f-ef5f-42e4-892b-6f8ff52d0d5d",
         "model": "unknown"
       },
       "human_author": "AbnerSun <sunyujiejohn@sina.com>"
