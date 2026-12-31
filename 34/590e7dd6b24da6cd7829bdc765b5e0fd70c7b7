@@ -1,24 +1,17 @@
-docs/architecture/architecture-map.md
-  s_305db4e5ed28a6::t_937b3d350e46b2 14
-src/components/grid/grid-portfolio-card.tsx
-  s_305db4e5ed28a6::t_937b3d350e46b2 5,76,83-84,98-106
-e2e/grid-strategy.spec.ts
-  s_305db4e5ed28a6::t_ed23bb9cb2cb23 56
-  s_305db4e5ed28a6::t_e4c25a3645afb8 13-23,30-35,38-48,50,54-55,57,60-62,64-66
-  s_305db4e5ed28a6::t_c89c49e61e2a54 36,58-59
-  s_305db4e5ed28a6::t_d9542fe5b4dcb6 63
-  s_305db4e5ed28a6::t_54ea27b35323a5 4-7,24-29,37,49,51-53
 __tests__/grid/use-grid-etf-indexes.test.ts
-  s_305db4e5ed28a6::t_e4c25a3645afb8 1-20,22-23,28-36,42-45
-  s_305db4e5ed28a6::t_c89c49e61e2a54 21,24-27,37-41
+  s_305db4e5ed28a6::t_f1a6a0fa0536dd 1-45
+docs/architecture/architecture-map.md
+  s_305db4e5ed28a6::t_40c3431b1fe925 14
+e2e/grid-strategy.spec.ts
+  s_305db4e5ed28a6::t_adf0e104cd34e4 4-7,13-66
 src/components/grid/grid-portfolio-board.tsx
-  s_305db4e5ed28a6::t_c89c49e61e2a54 249,423
-  s_305db4e5ed28a6::t_937b3d350e46b2 5
+  s_305db4e5ed28a6::t_49a472f1ff96be 5,249,423
+src/components/grid/grid-portfolio-card.tsx
+  s_305db4e5ed28a6::t_be05615405e19b 5,76,83-84,98-106
 src/hooks/use-grid-etf-indexes.ts
-  s_305db4e5ed28a6::t_c89c49e61e2a54 9-13,17,47
-  s_305db4e5ed28a6::t_937b3d350e46b2 1-8,14-16,18-46,48
+  s_305db4e5ed28a6::t_9d3401f6b4e372 1-48
 src/lib/supabase/etf-pool-repository.ts
-  s_305db4e5ed28a6::t_937b3d350e46b2 31-50
+  s_305db4e5ed28a6::t_919a3820ea50bd 31-50
 ---
 {
   "schema_version": "authorship/3.0.0",
