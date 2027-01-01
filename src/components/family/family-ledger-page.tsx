@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import {
   Alert,
   App,
@@ -178,11 +177,6 @@ export function FamilyLedgerPage() {
   );
   const syncedItems = ledgerSync.items;
   const totals = useMemo(() => computeLedgerTotals(syncedItems), [syncedItems]);
-  const isMortgageBoundEditing = Boolean(
-    editing &&
-      sideWatch === 'liability' &&
-      ledgerSync.bindingsByLedgerId.has(editing.id)
-  );
   const fourPotShares = useMemo(() => computeFourPotShares(items), [items]);
   const memberNameById = useMemo(
     () => new Map(members.map(m => [m.id, m.name])),
@@ -423,13 +417,15 @@ export function FamilyLedgerPage() {
       },
       {
         title: '操作',
-        width: 104,
+        width: side === 'liability' ? 68 : 104,
         fixed: 'right',
         render: (_, row) => (
           <Space size={0}>
-            <Button type="link" size="small" onClick={() => openEdit(row)}>
-              编辑
-            </Button>
+            {side === 'asset' ? (
+              <Button type="link" size="small" onClick={() => openEdit(row)}>
+                编辑
+              </Button>
+            ) : null}
             <Button
               type="link"
               size="small"
@@ -720,17 +716,6 @@ export function FamilyLedgerPage() {
         destroyOnHidden
       >
         <Form form={form} layout="vertical" className="mt-2">
-          {editing && ledgerSync.bindingsByLedgerId.has(editing.id) ? (
-            <Alert
-              type="info"
-              showIcon
-              className="mb-3"
-              message="该笔负债金额与「房贷计算」实时同步，以房贷计算结果为准"
-              description={
-                <Link href="/view/family/mortgage">前往房贷计算</Link>
-              }
-            />
-          ) : null}
           <Row gutter={16}>
             <Col xs={24} sm={12}>
               <Form.Item name="side" label="类型" rules={[{ required: true }]}>
@@ -773,16 +758,11 @@ export function FamilyLedgerPage() {
                 name="amount"
                 label="金额"
                 rules={[{ required: true, message: '请输入金额' }]}
-                extra={
-                  isMortgageBoundEditing
-                    ? '由房贷计算实时同步，如需修改请前往房贷计算'
-                    : undefined
-                }
               >
                 <InputNumber
                   min={0}
                   precision={2}
-                  disabled={isTransferring || isMortgageBoundEditing}
+                  disabled={isTransferring}
                   className="w-full"
                   style={{ width: '100%' }}
                 />
