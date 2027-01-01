@@ -25,7 +25,7 @@ test.describe('网格策略云端保存（认证）', () => {
 
     try {
       await pageA.goto('/view/grid');
-      await pageA.getByRole('button', { name: '生成策略' }).click();
+      await pageA.getByRole('button', { name: '生成策略', exact: true }).click();
       await expect(pageA.getByRole('button', { name: '保存策略' })).toBeEnabled({
         timeout: 15_000,
       });

@@ -50,7 +50,7 @@ test.describe('宏观经济观察看板', () => {
     await page.getByRole('link', { name: 'M1 与 M2 剪刀差', exact: true }).click();
     await expect(page).toHaveURL(/#m1m2Heading$/);
     const m1m2Card = page.getByRole('region', { name: 'M1 与 M2 同比及剪刀差' });
-    await expect(m1m2Card.getByText('-2.9%')).toBeVisible();
+    await expect(m1m2Card.getByText('-2.9 个百分点')).toBeVisible();
     await expect(m1m2Card.locator('.recharts-line')).toHaveCount(2);
     await expect(m1m2Card.locator('.recharts-area')).toHaveCount(1);
     await expect(

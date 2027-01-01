@@ -487,7 +487,7 @@ test.describe('西安楼市数据看板', () => {
       await expect(mobileDrill).toBeVisible();
       await expect(mobileCard.locator('.re-q-hover-tip')).toHaveCount(0);
       const mobileList = mobileDrill.locator('.re-q-mobile-list');
-      await expect(mobileList.getByText('单价变化 (元/㎡)').first()).toBeVisible();
+      await expect(mobileList.getByText('单价变化（元/㎡）').first()).toBeVisible();
       await expect(mobileList.getByText('+200')).toBeVisible();
       const overflow = await mobilePage.evaluate(() => {
         const card = document.querySelector('section[aria-label="小区季度均价与结构拆解"]');

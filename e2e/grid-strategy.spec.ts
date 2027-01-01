@@ -68,7 +68,7 @@ test.describe('网格策略', () => {
   test('默认参数可生成策略结果', async ({ page }) => {
     await openGridPage(page);
 
-    await page.getByRole('button', { name: '生成策略' }).click();
+    await page.getByRole('button', { name: '生成策略', exact: true }).click();
 
     await expect(page.getByText('网格计算结果')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/共 \d+ 个网格档位/)).toBeVisible();
@@ -82,7 +82,7 @@ test.describe('网格策略', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openGridPage(page);
 
-    await page.getByRole('button', { name: '生成策略' }).click();
+    await page.getByRole('button', { name: '生成策略', exact: true }).click();
     const stickyWrap = page.locator('.grid-summary-sticky-wrap');
     const summaryBar = page.locator('.grid-summary-bar');
     await expect(stickyWrap).toBeVisible({ timeout: 15_000 });
@@ -139,7 +139,7 @@ test.describe('网格策略', () => {
 
   test('结果态可打开参数抽屉并重新生成', async ({ page }) => {
     await openGridPage(page);
-    await page.getByRole('button', { name: '生成策略' }).click();
+    await page.getByRole('button', { name: '生成策略', exact: true }).click();
     await expect(page.getByRole('button', { name: '修改参数' })).toBeVisible({
       timeout: 15_000,
     });
@@ -167,7 +167,7 @@ test.describe('网格策略', () => {
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openGridPage(page);
-    await page.getByRole('button', { name: '生成策略' }).click();
+    await page.getByRole('button', { name: '生成策略', exact: true }).click();
     await expect(page.getByText('网格计算结果')).toBeVisible({ timeout: 15_000 });
 
     const scrollTop = await page.evaluate(() => {
@@ -203,7 +203,7 @@ test.describe('网格策略', () => {
 
   test('生成后表格处于全宽结果区', async ({ page }) => {
     await openGridPage(page);
-    await page.getByRole('button', { name: '生成策略' }).click();
+    await page.getByRole('button', { name: '生成策略', exact: true }).click();
     await expect(page.getByText('网格计算结果')).toBeVisible({ timeout: 15_000 });
 
     const table = page.locator('.grid-result-table');
@@ -221,7 +221,7 @@ test.describe('网格策略', () => {
     page.on('pageerror', err => pageErrors.push(err.message));
 
     await openGridPage(page);
-    await page.getByRole('button', { name: '生成策略' }).click();
+    await page.getByRole('button', { name: '生成策略', exact: true }).click();
     await expect(page.getByText('网格计算结果')).toBeVisible({ timeout: 15_000 });
 
     const marketValue = page.getByText('市值', { exact: true });
@@ -279,7 +279,7 @@ test.describe('网格策略', () => {
 
   test('导出表格图片后保持用户手动展开的聚合组', async ({ page }) => {
     await openGridPage(page);
-    await page.getByRole('button', { name: '生成策略' }).click();
+    await page.getByRole('button', { name: '生成策略', exact: true }).click();
     await expect(page.getByText('网格计算结果')).toBeVisible({ timeout: 15_000 });
 
     const expandBtn = page.getByRole('button', { name: '展开行' }).first();
@@ -300,7 +300,7 @@ test.describe('网格策略', () => {
 
   test('全部收起时导出表格图片不改变页面展开状态', async ({ page }) => {
     await openGridPage(page);
-    await page.getByRole('button', { name: '生成策略' }).click();
+    await page.getByRole('button', { name: '生成策略', exact: true }).click();
     await expect(page.getByText('网格计算结果')).toBeVisible({ timeout: 15_000 });
 
     await expect(page.getByRole('button', { name: '关闭行' })).toHaveCount(0);
@@ -322,7 +322,7 @@ test.describe('网格策略', () => {
 
     const errorAlert = page.getByRole('alert').filter({ hasText: '参数校验未通过' });
     await expect(errorAlert).toContainText('最低价必须小于基准价');
-    await expect(page.getByRole('button', { name: '生成策略' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: '生成策略', exact: true })).toBeDisabled();
   });
 
   test('未登录保存与我的策略弹出网格登录弹窗', async ({ page }) => {
@@ -336,7 +336,7 @@ test.describe('网格策略', () => {
     await libraryLogin.getByRole('button', { name: 'Close' }).click();
     await expect(libraryLogin).toBeHidden();
 
-    await page.getByRole('button', { name: '生成策略' }).click();
+    await page.getByRole('button', { name: '生成策略', exact: true }).click();
     await expect(page.getByRole('button', { name: '保存策略' })).toBeVisible({
       timeout: 15_000,
     });
