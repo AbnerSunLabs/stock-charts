@@ -975,3 +975,71 @@ describe('mortgage-engine 第 2 轮复审边界回归测试', () => {
     expect(ms).toBe(11_000);
   });
 });
+
+describe('合并明细提前还标记', () => {
+  it('非扣款日提前还款只标记发生当月，下月过渡扣款不标提前还', () => {
+    // 虚构商贷：首次扣款 2024-02-08；2024-02-29 提前还 3 万并缩短期限
+    const plan = makePlan({
+      loanMode: 'commercial',
+      commercialConfig: {
+        principalWan: 120,
+        years: 30,
+        ratePct: 4.0,
+        method: 'equal_payment',
+        firstPaymentDate: '2024-02-08',
+      },
+      prepayments: [
+        {
+          id: 'pp_20240229',
+          track: 'commercial',
+          date: '2024-02-29',
+          amountWan: 3,
+          strategy: 'shorten_term',
+          source: 'history',
+        },
+      ],
+    });
+    const portfolio = runMortgagePortfolio(plan, [], '2024-04-01');
+    const rows = buildCombinedMonthlyRows(portfolio);
+    const feb = rows.find(r => r.ym === '2024-02')!;
+    const mar = rows.find(r => r.ym === '2024-03')!;
+    const marPay = portfolio.commSim!.rows.find(
+      r => r.type === 'payment' && r.date === '2024-03-08'
+    )!;
+
+    expect(feb.commRows.some(r => r.type === 'prepayment' && r.date === '2024-02-29')).toBe(
+      true
+    );
+    expect(feb.hasPrepay).toBe(true);
+    // 3 月扣款仅承接期中提前还款后的剩余天数计息，当月没有提前还款事件
+    expect(mar.commRows.every(r => r.type !== 'prepayment')).toBe(true);
+    expect(marPay.hasPrepayEffect).toBe(true);
+    expect(mar.hasPrepay).toBe(false);
+  });
+
+  it('扣款日当天提前还款仍标记该自然月', () => {
+    const plan = makePlan({
+      loanMode: 'commercial',
+      commercialConfig: {
+        principalWan: 100,
+        years: 20,
+        ratePct: 3.6,
+        method: 'equal_payment',
+        firstPaymentDate: '2026-02-15',
+      },
+      prepayments: [
+        {
+          id: 'pp_on_pay',
+          track: 'commercial',
+          date: '2026-04-15',
+          amountWan: 5,
+          strategy: 'reduce_payment',
+          source: 'history',
+        },
+      ],
+    });
+    const rows = buildCombinedMonthlyRows(runMortgagePortfolio(plan, [], '2026-05-01'));
+    expect(rows.find(r => r.ym === '2026-04')?.hasPrepay).toBe(true);
+    expect(rows.find(r => r.ym === '2026-05')?.hasPrepay).toBe(false);
+  });
+});

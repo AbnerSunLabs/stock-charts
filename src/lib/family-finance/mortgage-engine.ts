@@ -339,7 +339,8 @@ function ingestTrackIntoBuckets(
     bucket.payment = round2(bucket.payment + r.payment);
     bucket.principal = round2(bucket.principal + r.principal);
     bucket.interest = round2(bucket.interest + r.interest);
-    if (r.type === 'prepayment' || r.hasPrepayEffect) bucket.hasPrepay = true;
+    // 仅当月真实发生提前还款事件才打标；下期扣款的 hasPrepayEffect 只表示过渡计息
+    if (r.type === 'prepayment') bucket.hasPrepay = true;
     if (r.hasRateChange) bucket.hasRateChange = true;
     bucket[key].push(r);
   }

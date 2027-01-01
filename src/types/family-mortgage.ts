@@ -104,6 +104,7 @@ export interface TrackScheduleRow {
   isPayoff?: boolean;
   onPayDate?: boolean;
   hasRateChange: boolean;
+  /** 常规扣款是否承接了本期期中提前还款后的过渡计息；提前还款事件行本身为 true */
   hasPrepayEffect: boolean;
 }
 
@@ -196,6 +197,7 @@ export interface CombinedMonthlyRow {
   fundRem: number;
   commRows: TrackScheduleRow[];
   fundRows: TrackScheduleRow[];
+  /** 该自然月是否发生过提前还款事件（不含仅受上月提前还款影响的过渡扣款） */
   hasPrepay: boolean;
   hasRateChange: boolean;
 }
