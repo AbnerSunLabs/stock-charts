@@ -117,6 +117,12 @@ describe('mortgage-engine 核心算法与 PRD §6.1 确定性账单核验', () =
     });
     expect(sim.prepayExecutionMap.get('pp_mid')?.settleInterestYuan).toBe(2795.97);
 
+    // 当月常规月供本息不含提前还款当日结清的本金与利息
+    const febSnap = getTrackSnapshotAt(sim, '2024-02-29');
+    expect(febSnap.displayMonthly).toBe(5728.98);
+    expect(febSnap.displayMonthlyPrincipal).toBe(1728.98);
+    expect(febSnap.displayMonthlyInterest).toBe(4000);
+
     // 2024-03-08 仅收剩余 8 天利息（1,148,271.02 × 4%/360 × 8 = 1,020.69），月供按扣后余本与剩余 359 期重算
     const marPay = sim.rows.find(r => r.type === 'payment' && r.date === '2024-03-08')!;
     expect(marPay.interest).toBe(1020.69);
@@ -669,6 +675,10 @@ describe('mortgage-engine 首轮审查边界回归测试', () => {
     expect(singleSnap.comm?.notDisbursed).toBe(false);
     expect(singleSnap.comm?.remainingPrincipal).toBe(0);
     expect(singleSnap.comm?.displayMonthly).toBe(0);
+    expect(singleSnap.comm?.displayMonthlyPrincipal).toBe(0);
+    expect(singleSnap.comm?.displayMonthlyInterest).toBe(0);
+    expect(singleSnap.totalMonthlyPrincipal).toBe(0);
+    expect(singleSnap.totalMonthlyInterest).toBe(0);
     expect(singleSnap.comm?.isPaidOff).toBe(true);
     expect(singleSnap.isPaidOff).toBe(true);
     assertFiniteSnapshot(singleSnap);
@@ -953,6 +963,12 @@ describe('mortgage-engine 第 2 轮复审边界回归测试', () => {
     expect(nextMonth.comm?.hasPaymentToday).toBe(false);
     expect(nextMonth.comm?.nextPaymentDate).toBe('2027-02-08');
     expect(nextMonth.totalMonthly).toBeLessThan(beforePay.totalMonthly);
+    expect(beforePay.totalMonthlyPrincipal + beforePay.totalMonthlyInterest).toBe(
+      beforePay.totalMonthly
+    );
+    expect(nextMonth.totalMonthlyPrincipal + nextMonth.totalMonthlyInterest).toBe(
+      nextMonth.totalMonthly
+    );
 
     // 5. 本地午夜倒计时辅助函数返回次日 00:00:01 毫秒差
     const ms = msUntilNextLocalMidnight(new Date(2027, 0, 1, 23, 59, 50, 0));

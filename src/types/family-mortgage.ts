@@ -145,6 +145,10 @@ export interface TrackSnapshot {
   isPaidOff: boolean;
   /** 指定日期所属自然月的实际常规扣款之和（无扣款时严格为 0） */
   displayMonthly: number;
+  /** 指定日期所属自然月常规扣款中的本金合计（不含提前还款） */
+  displayMonthlyPrincipal: number;
+  /** 指定日期所属自然月常规扣款中的利息合计（不含提前还款结息） */
+  displayMonthlyInterest: number;
   /** 指定日期当天是否正好为常规扣款日 */
   hasPaymentToday: boolean;
   nextPaymentDate: string | null;
@@ -166,6 +170,10 @@ export interface PortfolioSnapshot {
   fund: TrackSnapshot | null;
   totalRemaining: number;
   totalMonthly: number;
+  /** 当月常规扣款中的本金合计 */
+  totalMonthlyPrincipal: number;
+  /** 当月常规扣款中的利息合计 */
+  totalMonthlyInterest: number;
   paidPrincipal: number;
   paidInterest: number;
   remainingInterest: number;
