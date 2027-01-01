@@ -9,17 +9,17 @@ import { Filter, Shield } from "lucide-react";
 const GRID_STEP_FORMULA_TOOLTIP = (
   <>
     <div className="mb-2 font-semibold text-[var(--foreground)]">
-      计算逻辑公式：
+      步长计算公式：
     </div>
     <div className="space-y-1 font-mono text-[11px] text-[var(--muted-foreground)]">
       <div>P₁ = 基准价</div>
-      <div>P₂ = P₁ × (1 - Step_initial)</div>
+      <div>P₂ = P₁ × (1 - 初始步长)</div>
       <div>Pₙ = Pₙ₋₁ × (1 - Stepₙ₋₁)</div>
       <div className="mt-2 border-t border-[var(--border)] pt-2">
         <div className="text-[var(--foreground)]">动态步长更新：</div>
-        <div>Stepₙ = Stepₙ₋₁ × (1 + Scale)</div>
+        <div>Stepₙ = Stepₙ₋₁ × (1 + 扩张系数)</div>
         <div className="mt-1 text-[11px] leading-snug">
-          稳健模式 Scale=0.3 · 抄底模式 Scale=0.6
+          稳健模式 扩张系数 = 0.3 · 抄底模式 扩张系数 = 0.6
         </div>
       </div>
     </div>
@@ -118,7 +118,7 @@ export function GridStepConfig({
     '放大价格步长（越跌档位越疏），不改变单档金额。单档买多少请调「金额加码系数」。';
 
   const alignLastGridTooltip =
-    '关掉：最后一档买在最低价，这一档跌幅可能小于步长。打开：按步长继续排，第一次低于最低价后收网，不再改写成最低价。';
+    '关闭：最后一档买在最低价，跌幅可能小于设定步长。开启：按步长顺延，首次低于最低价后结束，不再改写为最低价。';
 
   const alignSwitch = (
     <div className="flex shrink-0 items-center gap-2 sm:pt-1">
@@ -350,7 +350,7 @@ export function GridStepConfig({
                         步长放大较缓，档位更密一些，适合常规波动
                       </div>
                       <div className="mt-2 font-mono text-[11px] text-[var(--muted-foreground)]">
-                        Scale = 0.3
+                        扩张系数 0.3
                       </div>
                     </div>
                   </div>
@@ -379,10 +379,10 @@ export function GridStepConfig({
                         抄底模式
                       </div>
                       <div className="text-xs leading-relaxed text-[var(--muted-foreground)]">
-                        步长放大更快，档位更疏，适合更深接飞刀
+                        步长放大更快，档位更疏，适合深度回调时分批抄底
                       </div>
                       <div className="mt-2 font-mono text-[11px] text-[var(--muted-foreground)]">
-                        Scale = 0.6
+                        扩张系数 0.6
                       </div>
                     </div>
                   </div>
@@ -404,8 +404,8 @@ export function GridStepConfig({
                   当前生效逻辑：
                   <span className="font-semibold text-[var(--foreground)]">
                     {dynamicEnabled
-                      ? ` 动态步长（基础 ${baseStep}%，系数 ${getScaleFactor()}）`
-                      : " 固定步长"}
+                      ? `动态步长（基础 ${baseStep}%，扩张系数 ${getScaleFactor()}）`
+                      : "固定步长"}
                   </span>
                 </p>
               </div>

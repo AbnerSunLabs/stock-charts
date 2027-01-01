@@ -167,7 +167,7 @@ export function GridPortfolioCard({
             打开计算器
           </Button>
           <Button onClick={() => onOpenJournal(s.id)}>
-            流水
+            查看流水
           </Button>
         </Space>
       </Space>

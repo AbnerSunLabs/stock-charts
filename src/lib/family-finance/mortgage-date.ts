@@ -96,6 +96,20 @@ export function todayISO(now = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
+/** 计算距离本地次日 00:00:01 的毫秒数（用于不关页自动跨天刷新）。 */
+export function msUntilNextLocalMidnight(now = new Date()): number {
+  const next = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() + 1,
+    0,
+    0,
+    1,
+    0
+  );
+  return Math.max(1000, next.getTime() - now.getTime());
+}
+
 /** 将 YYYY-MM 格式化为中文「YYYY年M月」。 */
 export function formatYMCN(ym: string | null): string {
   if (!ym) return '已还清';

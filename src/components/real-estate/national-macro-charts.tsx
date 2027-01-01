@@ -505,7 +505,7 @@ function PrivateDsrCompareCard() {
             <XAxis
               dataKey="offset"
               {...SHARP_X_AXIS_PROPS}
-              tickFormatter={(v: number) => (v === 0 ? '0(起点)' : v > 0 ? `+${v}Q` : `${v}Q`)}
+              tickFormatter={(v: number) => (v === 0 ? '0（起点）' : v > 0 ? `+${v}Q` : `${v}Q`)}
               minTickGap={22}
             />
             <YAxis
@@ -523,7 +523,7 @@ function PrivateDsrCompareCard() {
                 const tag = row.offset === 0 ? '起点 T=0' : row.offset > 0 ? `T+${row.offset} 季度` : `T${row.offset} 季度`;
                 return (
                   <RealEstateTooltipCard
-                    title="私营非金融部门偿债率 (DSR)"
+                    title="私人部门偿债率（DSR）"
                     date={tag}
                     rows={[
                       {
@@ -600,7 +600,7 @@ function HouseholdSameMonthLoanCard() {
             数据由中国人民银行历年《金融机构人民币信贷收支表》住户贷款余额环比差值计算，正值代表居民当月净借入贷款，负值代表当月净偿还贷款（提前还贷与新增不足叠加）。
           </p>
           <p>
-            默认展示 8 月历年同期（2026 年 8 月录得 −2,008 亿元，为 2015 年以来 8 月首次转负），可通过右上角下拉自由切换 1–12 月任意月份对比。
+            默认展示 8 月历年同期（2026 年 8 月录得 −2,008 亿元，为 2015 年以来 8 月首次转负），可通过上方月份下拉菜单切换 1–12 月任意月份对比。
           </p>
         </>
       }

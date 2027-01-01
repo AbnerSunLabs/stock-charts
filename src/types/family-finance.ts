@@ -276,7 +276,7 @@ export const FOUR_POT_LABELS: Record<FourPot, string> = {
   liquid: '活钱',
   stable: '稳钱',
   long_term: '长钱',
-  insurance: '保险（资金标签）',
+  insurance: '保险',
 };
 
 export const POLICY_TYPE_LABELS: Record<PolicyType, string> = {

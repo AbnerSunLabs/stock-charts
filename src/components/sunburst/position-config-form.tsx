@@ -320,14 +320,15 @@ export function PositionConfigForm({
               总投资额
             </label>
             <div className="text-xs text-[var(--text-muted)] tabular-nums">
-              已分配 {formatYuan(allocated)} 元（{allocatedPct}）· 未分配 {formatYuan(unallocated)} 元
-              {autoTotal ? '（按持仓合计）' : ''}
+              {autoTotal
+                ? `已分配 ${formatYuan(allocated)} 元（按持仓合计作图）`
+                : `已分配 ${formatYuan(allocated)} 元（${allocatedPct}）· 未分配 ${formatYuan(unallocated)} 元`}
             </div>
           </div>
           <YuanInput
             value={totalInvestment}
             onChange={onTotalInvestmentChange}
-            placeholder="请输入总投资额"
+            placeholder="选填，留空按持仓合计"
           />
         </div>
 

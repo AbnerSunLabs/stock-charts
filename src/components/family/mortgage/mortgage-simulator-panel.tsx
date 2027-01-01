@@ -15,6 +15,7 @@ import {
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type {
+  AppliedMortgageSimulation,
   CompareAllocMode,
   FamilyMortgagePlanPayload,
   LoanTrackKind,
@@ -60,11 +61,36 @@ import {
 
 type SimTab = 'compare' | 'reduce' | 'payoff';
 
+type CommittedSimInput =
+  | {
+      tab: 'compare';
+      simDate: string;
+      budgetWan: number;
+      allocMode: CompareAllocMode;
+      customCommWan: number;
+    }
+  | {
+      tab: 'reduce';
+      simDate: string;
+      reduceDeltaYuan: number;
+      reverseOrder: ReverseOrderMode;
+    }
+  | {
+      tab: 'payoff';
+      simDate: string;
+      targetPayoffYM: string;
+      payoffScope: PayoffScopeMode;
+    };
+
 interface MortgageSimulatorPanelProps {
   plan: FamilyMortgagePlanPayload;
   basePortfolio: PortfolioSimulation;
   baseSnapshot: PortfolioSnapshot;
   todayDate: string;
+  resetCounter?: number;
+  appliedSimulation?: AppliedMortgageSimulation | null;
+  onApplySimulation?: (sim: AppliedMortgageSimulation) => void;
+  onClearSimulation?: () => void;
 }
 
 interface QuickTierRow {
@@ -82,7 +108,7 @@ function formatSavedTerm(baseYM: string | null, nextYM: string | null): string {
   if (diff <= 0) return '期限不变';
   const y = Math.floor(diff / 12);
   const m = diff % 12;
-  return `提前 ${y > 0 ? `${y}年` : ''}${m > 0 ? `${m}个月` : ''}`;
+  return `提前 ${y > 0 ? `${y} 年` : ''}${y > 0 && m > 0 ? ' ' : ''}${m > 0 ? `${m} 个月` : ''}`;
 }
 
 /** 渲染带正负号的总利息差额（正数为省息，负数为按日分段导致的利息增加）。 */
@@ -119,12 +145,16 @@ function maskInlineCny(text: string, visible: boolean): string {
   return text.replace(/¥[\d,]+(?:\.\d{1,2})?/g, MASKED_AMOUNT);
 }
 
-/** 右侧提前还款试算工作台（纯只读测算：比较方案 / 降低月供 / 早点还清，不写入左侧还款记录）。 */
+/** 右侧提前还款测算工作台（支持手动确认生成/清空测算，并联动下方逐期还款明细）。 */
 export function MortgageSimulatorPanel({
   plan,
   basePortfolio,
   baseSnapshot,
   todayDate,
+  resetCounter = 0,
+  appliedSimulation = null,
+  onApplySimulation,
+  onClearSimulation,
 }: MortgageSimulatorPanelProps) {
   const visible = useFamilyAmountVisibility();
   const [tab, setTab] = useState<SimTab>('compare');
@@ -147,6 +177,23 @@ export function MortgageSimulatorPanel({
     }
     return addMonthsYM(ymKey(todayDate), 60);
   });
+  const [committed, setCommitted] = useState<CommittedSimInput | null>(null);
+  const [compareScheduleStrategy, setCompareScheduleStrategy] =
+    useState<PrepaymentStrategy>('reduce_payment');
+
+  // 云端重读时清空已确认测算态，避免沿用旧方案结果
+  useEffect(() => {
+    if (resetCounter > 0) {
+      setCommitted(null);
+    }
+  }, [resetCounter]);
+
+  // 同步外部明细表切换的「比较方案」预览策略
+  useEffect(() => {
+    if (appliedSimulation?.sourceTab === 'compare') {
+      setCompareScheduleStrategy(appliedSimulation.strategy);
+    }
+  }, [appliedSimulation]);
 
   // 切换单贷模式时归一化组合贷残留筛选选项
   useEffect(() => {
@@ -194,31 +241,50 @@ export function MortgageSimulatorPanel({
       ? `请输入 0.01 元–${maxBudgetWan.toLocaleString('zh-CN')} 万元之间的提前还本金额`
       : null;
 
-  /** 转场到「比较方案」并严格保留分精度逐轨金额。 */
-  const transferToCompare = (commYuan: number, fundYuan: number) => {
+  /** 转场到「比较方案」并保留分精度逐轨金额，同时立即生成比较测算并同步明细。 */
+  const transferToCompare = (
+    commYuan: number,
+    fundYuan: number,
+    preferredStrategy: PrepaymentStrategy
+  ) => {
     const totalWan = yuanToExactWan(round2(commYuan + fundYuan));
     const commWan = yuanToExactWan(round2(commYuan));
+    const nextAllocMode: CompareAllocMode =
+      plan.loanMode === 'combo' ? 'custom' : 'high_rate';
     setBudgetWan(totalWan);
     if (plan.loanMode === 'combo') {
       setAllocMode('custom');
       setCustomCommWan(commWan);
     }
+    setCompareScheduleStrategy(preferredStrategy);
     setTab('compare');
+    if (isValidISODate(simDate) && totalWan > 0) {
+      setCommitted({
+        tab: 'compare',
+        simDate,
+        budgetWan: totalWan,
+        allocMode: nextAllocMode,
+        customCommWan: commWan,
+      });
+    }
   };
 
-  // ==================== 模式 A：比较方案（仅当前页签为 compare 时计算，不依赖 visible） ====================
+  // ==================== 模式 A：比较方案（仅已确认生成 compare 测算时计算） ====================
+  const committedCompare =
+    committed && committed.tab === 'compare' ? committed : null;
+
   const compareResult = useMemo(() => {
-    if (tab !== 'compare' || dateError || budgetError || budgetWan === null) {
-      return null;
-    }
-    const budgetYuan = round2(budgetWan * 10000);
+    if (!committedCompare) return null;
+    const budgetYuan = round2(committedCompare.budgetWan * 10000);
+    const activeAllocMode: CompareAllocMode =
+      plan.loanMode === 'combo' ? committedCompare.allocMode : 'high_rate';
     const alloc = allocatePrepayBudget(
       plan.loanMode,
       basePortfolio,
-      simDate,
+      committedCompare.simDate,
       budgetYuan,
-      allocMode,
-      effectiveCustomCommWan,
+      activeAllocMode,
+      committedCompare.customCommWan,
       true
     );
     if (alloc.error) return { ok: false, error: alloc.error } as const;
@@ -229,7 +295,7 @@ export function MortgageSimulatorPanel({
         list.push({
           id: `__sim_cmp_${strategy}_c`,
           track: 'commercial',
-          date: simDate,
+          date: committedCompare.simDate,
           amountWan: alloc.commYuan / 10000,
           strategy,
           source: 'planned',
@@ -239,7 +305,7 @@ export function MortgageSimulatorPanel({
         list.push({
           id: `__sim_cmp_${strategy}_f`,
           track: 'provident',
-          date: simDate,
+          date: committedCompare.simDate,
           amountWan: alloc.fundYuan / 10000,
           strategy,
           source: 'planned',
@@ -252,7 +318,11 @@ export function MortgageSimulatorPanel({
     const extraShorten = makeExtra('shorten_term');
     const reducePort = runMortgagePortfolio(plan, extraReduce, todayDate);
     const shortenPort = runMortgagePortfolio(plan, extraShorten, todayDate);
-    const refYM = getReferenceComparisonYM(basePortfolio, simDate, allScope);
+    const refYM = getReferenceComparisonYM(
+      basePortfolio,
+      committedCompare.simDate,
+      allScope
+    );
 
     const monthlyOf = (p: PortfolioSimulation) =>
       round2(
@@ -260,9 +330,18 @@ export function MortgageSimulatorPanel({
           getTrackRegularPaymentInYM(p.fundSim, refYM)
       );
 
-    const baseSnapAt = getPortfolioSnapshot(basePortfolio, simDate);
-    const reduceSnapAt = getPortfolioSnapshot(reducePort, simDate);
-    const shortenSnapAt = getPortfolioSnapshot(shortenPort, simDate);
+    const baseSnapAt = getPortfolioSnapshot(
+      basePortfolio,
+      committedCompare.simDate
+    );
+    const reduceSnapAt = getPortfolioSnapshot(
+      reducePort,
+      committedCompare.simDate
+    );
+    const shortenSnapAt = getPortfolioSnapshot(
+      shortenPort,
+      committedCompare.simDate
+    );
     const settleInterest = getExtraSettleInterest(
       reducePort,
       extraReduce.map(x => x.id)
@@ -271,9 +350,10 @@ export function MortgageSimulatorPanel({
 
     return {
       ok: true,
+      simDate: committedCompare.simDate,
       alloc,
       refYM,
-      simYM: ymKey(simDate),
+      simYM: ymKey(committedCompare.simDate),
       totalPrincipal,
       settleInterest,
       actualCashOut: round2(totalPrincipal + settleInterest),
@@ -298,21 +378,9 @@ export function MortgageSimulatorPanel({
       reducePortfolio: reducePort,
       shortenPortfolio: shortenPort,
     } as const;
-  }, [
-    tab,
-    dateError,
-    budgetError,
-    budgetWan,
-    plan,
-    basePortfolio,
-    simDate,
-    allocMode,
-    effectiveCustomCommWan,
-    todayDate,
-    allScope,
-  ]);
+  }, [committedCompare, plan, basePortfolio, todayDate, allScope]);
 
-  // ==================== 模式 B：降低月供（仅当前页签为 reduce 时计算，不依赖 visible） ====================
+  // ==================== 模式 B：降低月供（实时预览参考目标，确认后生成测算） ====================
   const reduceRefInfo = useMemo(() => {
     if (tab !== 'reduce' || dateError) return null;
     const refYM = getReferenceComparisonYM(basePortfolio, simDate, allScope);
@@ -335,45 +403,52 @@ export function MortgageSimulatorPanel({
       ? round2(reduceRefInfo.baseTotalInRef - reduceDeltaYuan)
       : null;
 
+  const committedReduce =
+    committed && committed.tab === 'reduce' ? committed : null;
+
+  const committedReduceRefInfo = useMemo(() => {
+    if (!committedReduce) return null;
+    const refYM = getReferenceComparisonYM(
+      basePortfolio,
+      committedReduce.simDate,
+      allScope
+    );
+    const baseTotalInRef = round2(
+      getTrackRegularPaymentInYM(basePortfolio.commSim, refYM) +
+        getTrackRegularPaymentInYM(basePortfolio.fundSim, refYM)
+    );
+    return { refYM, baseTotalInRef };
+  }, [committedReduce, basePortfolio, allScope]);
+
   const reduceResult = useMemo(() => {
-    if (
-      tab !== 'reduce' ||
-      dateError ||
-      reduceDeltaError ||
-      reduceTargetMonthly === null
-    ) {
-      return null;
-    }
+    if (!committedReduce || !committedReduceRefInfo) return null;
+    const activeOrder: ReverseOrderMode =
+      plan.loanMode === 'combo' ? committedReduce.reverseOrder : 'high_rate';
+    const targetMonthly = round2(
+      committedReduceRefInfo.baseTotalInRef - committedReduce.reduceDeltaYuan
+    );
     return solveReverseReduceMonthly(
       plan,
       basePortfolio,
-      simDate,
-      reduceTargetMonthly,
-      reverseOrder,
+      committedReduce.simDate,
+      targetMonthly,
+      activeOrder,
       true
     );
-  }, [
-    tab,
-    dateError,
-    reduceDeltaError,
-    reduceTargetMonthly,
-    plan,
-    basePortfolio,
-    simDate,
-    reverseOrder,
-  ]);
+  }, [committedReduce, committedReduceRefInfo, plan, basePortfolio]);
 
   const quickTierRows = useMemo<QuickTierRow[]>(() => {
     if (
-      tab !== 'reduce' ||
-      dateError ||
-      !reduceRefInfo ||
-      reduceRefInfo.baseTotalInRef <= 0.005
+      !committedReduce ||
+      !committedReduceRefInfo ||
+      committedReduceRefInfo.baseTotalInRef <= 0.005
     ) {
       return [];
     }
+    const activeOrder: ReverseOrderMode =
+      plan.loanMode === 'combo' ? committedReduce.reverseOrder : 'high_rate';
     return [500, 1000, 1500, 2000].map(delta => {
-      const target = round2(reduceRefInfo.baseTotalInRef - delta);
+      const target = round2(committedReduceRefInfo.baseTotalInRef - delta);
       if (target < 0) {
         return {
           key: delta,
@@ -386,9 +461,9 @@ export function MortgageSimulatorPanel({
       const res = solveReverseReduceMonthly(
         plan,
         basePortfolio,
-        simDate,
+        committedReduce.simDate,
         target,
-        reverseOrder,
+        activeOrder,
         true
       );
       if (res.error) {
@@ -407,7 +482,7 @@ export function MortgageSimulatorPanel({
         exactPrincipalYuan: res.totalExactYuan,
       };
     });
-  }, [tab, dateError, reduceRefInfo, plan, basePortfolio, simDate, reverseOrder]);
+  }, [committedReduce, committedReduceRefInfo, plan, basePortfolio]);
 
   const tierColumns: ColumnsType<QuickTierRow> = [
     {
@@ -443,26 +518,205 @@ export function MortgageSimulatorPanel({
     },
   ];
 
-  // ==================== 模式 C：早点还清（仅当前页签为 payoff 时计算） ====================
+  // ==================== 模式 C：早点还清（确认后生成测算） ====================
   const targetYMError = !isValidYM(targetPayoffYM) ? '请选择目标还清年月' : null;
+  const committedPayoff =
+    committed && committed.tab === 'payoff' ? committed : null;
+
   const payoffResult = useMemo(() => {
-    if (tab !== 'payoff' || dateError || targetYMError) return null;
+    if (!committedPayoff) return null;
+    const activeScope: PayoffScopeMode =
+      plan.loanMode === 'combo' ? committedPayoff.payoffScope : 'all';
     return solveReverseEarlyPayoff(
       plan,
       basePortfolio,
+      committedPayoff.simDate,
+      committedPayoff.targetPayoffYM,
+      activeScope
+    );
+  }, [committedPayoff, plan, basePortfolio]);
+
+  // 将当前已确认测算结果同步到父组件，驱动「逐期还款明细」叠加或清除测算数据
+  useEffect(() => {
+    if (!committed) {
+      onClearSimulation?.();
+      return;
+    }
+    if (committed.tab === 'compare') {
+      if (compareResult?.ok) {
+        onApplySimulation?.({
+          sourceTab: 'compare',
+          date: committed.simDate,
+          strategy: compareScheduleStrategy,
+          commYuan: compareResult.alloc.commYuan,
+          fundYuan: compareResult.alloc.fundYuan,
+        });
+      } else {
+        onClearSimulation?.();
+      }
+      return;
+    }
+    if (committed.tab === 'reduce') {
+      if (reduceResult && !reduceResult.error) {
+        onApplySimulation?.({
+          sourceTab: 'reduce',
+          date: committed.simDate,
+          strategy: 'reduce_payment',
+          commYuan: reduceResult.commYuan,
+          fundYuan: reduceResult.fundYuan,
+        });
+      } else {
+        onClearSimulation?.();
+      }
+      return;
+    }
+    if (payoffResult && !payoffResult.error) {
+      onApplySimulation?.({
+        sourceTab: 'payoff',
+        date: committed.simDate,
+        strategy: 'shorten_term',
+        commYuan: payoffResult.commYuan,
+        fundYuan: payoffResult.fundYuan,
+      });
+    } else {
+      onClearSimulation?.();
+    }
+  }, [
+    committed,
+    compareResult,
+    compareScheduleStrategy,
+    reduceResult,
+    payoffResult,
+    onApplySimulation,
+    onClearSimulation,
+  ]);
+
+  const currentTabInvalid =
+    tab === 'compare'
+      ? Boolean(dateError || budgetError || budgetWan === null)
+      : tab === 'reduce'
+        ? Boolean(dateError || reduceDeltaError || reduceDeltaYuan === null)
+        : Boolean(dateError || targetYMError);
+
+  const isCommittedDirty = useMemo(() => {
+    if (!committed || committed.tab !== tab) return false;
+    if (committed.tab === 'compare') {
+      return (
+        committed.simDate !== simDate ||
+        committed.budgetWan !== budgetWan ||
+        committed.allocMode !== allocMode ||
+        (allocMode === 'custom' &&
+          committed.customCommWan !== effectiveCustomCommWan)
+      );
+    }
+    if (committed.tab === 'reduce') {
+      return (
+        committed.simDate !== simDate ||
+        committed.reduceDeltaYuan !== reduceDeltaYuan ||
+        committed.reverseOrder !== reverseOrder
+      );
+    }
+    return (
+      committed.simDate !== simDate ||
+      committed.targetPayoffYM !== targetPayoffYM ||
+      committed.payoffScope !== payoffScope
+    );
+  }, [
+    committed,
+    tab,
+    simDate,
+    budgetWan,
+    allocMode,
+    effectiveCustomCommWan,
+    reduceDeltaYuan,
+    reverseOrder,
+    targetPayoffYM,
+    payoffScope,
+  ]);
+
+  const handleConfirmSim = () => {
+    if (currentTabInvalid) return;
+    if (tab === 'compare' && budgetWan !== null) {
+      setCommitted({
+        tab: 'compare',
+        simDate,
+        budgetWan,
+        allocMode: plan.loanMode === 'combo' ? allocMode : 'high_rate',
+        customCommWan: effectiveCustomCommWan,
+      });
+      return;
+    }
+    if (tab === 'reduce' && reduceDeltaYuan !== null) {
+      setCommitted({
+        tab: 'reduce',
+        simDate,
+        reduceDeltaYuan,
+        reverseOrder: plan.loanMode === 'combo' ? reverseOrder : 'high_rate',
+      });
+      return;
+    }
+    setCommitted({
+      tab: 'payoff',
       simDate,
       targetPayoffYM,
-      payoffScope
-    );
-  }, [tab, dateError, targetYMError, plan, basePortfolio, simDate, targetPayoffYM, payoffScope]);
+      payoffScope: plan.loanMode === 'combo' ? payoffScope : 'all',
+    });
+  };
+
+  const handleClearSim = () => {
+    setCommitted(null);
+    onClearSimulation?.();
+  };
+
+  const renderSimActions = () => (
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+      <div className="text-xs text-slate-400">
+        {isCommittedDirty ? (
+          <span className="font-medium text-amber-600">
+            参数已修改，点击「开始测算」更新测算结果与逐期明细
+          </span>
+        ) : committed && committed.tab === tab ? (
+          <span>测算结果已同步至下方「逐期还款明细」</span>
+        ) : (
+          <span>填写参数后点击「开始测算」查看结果并联动逐期明细</span>
+        )}
+      </div>
+      <Space size={8}>
+        <Button
+          data-testid="sim-clear-btn"
+          className="family-finance-secondary-action family-finance-action--secondary"
+          disabled={!committed && !appliedSimulation}
+          onClick={handleClearSim}
+        >
+          清空测算
+        </Button>
+        <Button
+          type="primary"
+          data-testid="sim-confirm-btn"
+          className="family-finance-primary-action family-finance-action--primary"
+          disabled={currentTabInvalid}
+          onClick={handleConfirmSim}
+        >
+          开始测算
+        </Button>
+      </Space>
+    </div>
+  );
 
   if (baseSnapshot.isPaidOff) {
+    const contractPrincipal =
+      (baseSnapshot.comm?.contractPrincipal ?? 0) +
+      (baseSnapshot.fund?.contractPrincipal ?? 0);
     return (
-      <Card className="family-finance-section-card" title="提前还款试算">
+      <Card className="family-finance-section-card" title="提前还款测算">
         <Alert
           type="info"
           showIcon
-          message="当前房贷已全部结清，无需试算提前还款"
+          message={
+            contractPrincipal <= 0.005
+              ? '当前暂无待还房贷，无需测算提前还款'
+              : '当前房贷已全部还清，无需再测算提前还款'
+          }
         />
       </Card>
     );
@@ -472,12 +726,7 @@ export function MortgageSimulatorPanel({
     <Card
       className="family-finance-section-card"
       title={
-        <div>
-          <div className="text-base font-semibold text-slate-800">提前还款试算</div>
-          <div className="text-xs font-normal text-slate-400">
-            仅作测算参考，不会改动左侧提前还款记录
-          </div>
-        </div>
+        <div className="text-base font-semibold text-slate-800">提前还款测算</div>
       }
       extra={
         <Segmented
@@ -497,7 +746,7 @@ export function MortgageSimulatorPanel({
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             <div>
-              <MortgageFieldLabel label="准备哪天提前还" required />
+              <MortgageFieldLabel label="提前还款日期" required />
               <DatePicker
                 data-testid="sim-compare-date"
                 className="w-full"
@@ -515,7 +764,7 @@ export function MortgageSimulatorPanel({
             </div>
 
             <div>
-              <MortgageFieldLabel label="准备提前还本金" required />
+              <MortgageFieldLabel label="提前还本金额" required />
               <MaskedAmountInput
                 testId="sim-compare-amount"
                 value={budgetWan}
@@ -525,7 +774,7 @@ export function MortgageSimulatorPanel({
                 step={1}
                 suffix="万元"
                 placeholder="输入金额（万元）"
-                ariaLabel="准备提前还本金（万元）"
+                ariaLabel="提前还本金额（万元）"
                 status={budgetError ? 'error' : undefined}
               />
               {budgetError ? (
@@ -551,7 +800,7 @@ export function MortgageSimulatorPanel({
                       label: '优先还该日利率较高的一笔（推荐）',
                       value: 'high_rate',
                     },
-                    { label: '优先还公积金', value: 'provident_first' },
+                    { label: '优先还公积金贷款', value: 'provident_first' },
                     { label: '自定义拆分', value: 'custom' },
                   ]}
                 />
@@ -574,7 +823,7 @@ export function MortgageSimulatorPanel({
               <div className="space-y-2 rounded-lg border border-slate-200/80 bg-slate-50/70 px-4 py-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 tabular-nums">
                   <span>
-                    自定义拆分：商业贷款{' '}
+                    自定义拆分：商贷{' '}
                     <strong>
                       {formatCny(round2(effectiveCustomCommWan * 10000))}
                     </strong>{' '}
@@ -599,7 +848,7 @@ export function MortgageSimulatorPanel({
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <div>
                     <span className="mb-1 block text-[11px] text-slate-500">
-                      商贷分配（万元，支持分精度）
+                      商贷分配（万元，精确到分）
                     </span>
                     <MaskedAmountInput
                       testId="sim-custom-comm-wan"
@@ -647,6 +896,8 @@ export function MortgageSimulatorPanel({
               </div>
             )
           ) : null}
+
+          {renderSimActions()}
 
           {compareResult && !compareResult.ok ? (
             <Alert
@@ -708,12 +959,34 @@ export function MortgageSimulatorPanel({
                 </div>
 
                 {/* 方案 2：减少月供 */}
-                <div className="rounded-xl border border-indigo-200 bg-indigo-50/20 p-4">
-                  <div className="mb-2 flex items-center justify-between">
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setCompareScheduleStrategy('reduce_payment')}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setCompareScheduleStrategy('reduce_payment');
+                    }
+                  }}
+                  className={`cursor-pointer rounded-xl border p-4 transition-colors ${
+                    compareScheduleStrategy === 'reduce_payment'
+                      ? 'border-indigo-400 bg-indigo-50/35 ring-1 ring-indigo-300'
+                      : 'border-indigo-200 bg-indigo-50/20 hover:border-indigo-300'
+                  }`}
+                >
+                  <div className="mb-2 flex items-center justify-between gap-2">
                     <span className="font-semibold text-indigo-900">减少月供</span>
-                    <Tag color="geekblue" className="m-0">
-                      月供减负
-                    </Tag>
+                    <Space size={4}>
+                      {compareScheduleStrategy === 'reduce_payment' ? (
+                        <Tag color="processing" className="m-0">
+                          明细联动
+                        </Tag>
+                      ) : null}
+                      <Tag color="geekblue" className="m-0">
+                        月供减负
+                      </Tag>
+                    </Space>
                   </div>
                   <div className="text-xs text-slate-500">
                     {formatYMCN(compareResult.refYM)} 合计月供
@@ -761,19 +1034,41 @@ export function MortgageSimulatorPanel({
                 </div>
 
                 {/* 方案 3：缩短期限 */}
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/20 p-4">
-                  <div className="mb-2 flex items-center justify-between">
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setCompareScheduleStrategy('shorten_term')}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setCompareScheduleStrategy('shorten_term');
+                    }
+                  }}
+                  className={`cursor-pointer rounded-xl border p-4 transition-colors ${
+                    compareScheduleStrategy === 'shorten_term'
+                      ? 'border-emerald-400 bg-emerald-50/35 ring-1 ring-emerald-300'
+                      : 'border-emerald-200 bg-emerald-50/20 hover:border-emerald-300'
+                  }`}
+                >
+                  <div className="mb-2 flex items-center justify-between gap-2">
                     <span className="font-semibold text-emerald-900">缩短期限</span>
-                    {compareResult.shortenSavedInterest >
-                    compareResult.reduceSavedInterest + 1 ? (
-                      <Tag color="success" className="m-0">
-                        更省息
-                      </Tag>
-                    ) : (
-                      <Tag color="green" className="m-0">
-                        早点还清
-                      </Tag>
-                    )}
+                    <Space size={4}>
+                      {compareScheduleStrategy === 'shorten_term' ? (
+                        <Tag color="processing" className="m-0">
+                          明细联动
+                        </Tag>
+                      ) : null}
+                      {compareResult.shortenSavedInterest >
+                      compareResult.reduceSavedInterest + 1 ? (
+                        <Tag color="success" className="m-0">
+                          更省息
+                        </Tag>
+                      ) : (
+                        <Tag color="green" className="m-0">
+                          早点还清
+                        </Tag>
+                      )}
+                    </Space>
                   </div>
                   <div className="text-xs text-slate-500">
                     {formatYMCN(compareResult.refYM)} 合计月供
@@ -804,7 +1099,7 @@ export function MortgageSimulatorPanel({
                     {compareResult.shortenSavedInterest >
                     compareResult.reduceSavedInterest + 1 ? (
                       <div className="text-emerald-700">
-                        比减月供多省{' '}
+                        比「减少月供」多省{' '}
                         <FamilyAmountText
                           amount={round2(
                             compareResult.shortenSavedInterest -
@@ -818,7 +1113,7 @@ export function MortgageSimulatorPanel({
               </div>
 
               <MortgageComparisonChart
-                prepayDate={simDate}
+                prepayDate={compareResult.simDate}
                 basePortfolio={basePortfolio}
                 reducePortfolio={compareResult.reducePortfolio}
                 shortenPortfolio={compareResult.shortenPortfolio}
@@ -903,7 +1198,7 @@ export function MortgageSimulatorPanel({
                       label: '优先还该日利率较高的一笔（推荐）',
                       value: 'high_rate',
                     },
-                    { label: '优先还公积金', value: 'provident_first' },
+                    { label: '优先还公积金贷款', value: 'provident_first' },
                     { label: '仅还商业贷款', value: 'commercial_only' },
                     { label: '仅还公积金贷款', value: 'provident_only' },
                   ]}
@@ -911,6 +1206,8 @@ export function MortgageSimulatorPanel({
               </div>
             ) : null}
           </div>
+
+          {renderSimActions()}
 
           {reduceResult?.error ? (
             <Alert
@@ -959,7 +1256,7 @@ export function MortgageSimulatorPanel({
                 </div>
                 {reduceResult.hasEqualPrincipal ? (
                   <div className="mt-2 text-xs text-slate-500">
-                    含等额本金轨道：参考月达标后，后续各期月供还将逐月自然递减。
+                    包含等额本金贷款：达到目标月供后，后续各期月供还将逐月递减。
                   </div>
                 ) : null}
 
@@ -970,11 +1267,12 @@ export function MortgageSimulatorPanel({
                     onClick={() =>
                       transferToCompare(
                         reduceResult.commYuan,
-                        reduceResult.fundYuan
+                        reduceResult.fundYuan,
+                        'reduce_payment'
                       )
                     }
                   >
-                    转到比较方案查看曲线
+                    带入「比较方案」对比
                   </Button>
                 </Space>
               </div>
@@ -1071,6 +1369,8 @@ export function MortgageSimulatorPanel({
             ) : null}
           </div>
 
+          {renderSimActions()}
+
           {payoffResult?.error ? (
             <Alert
               type="warning"
@@ -1081,7 +1381,8 @@ export function MortgageSimulatorPanel({
             <div className="rounded-xl border border-emerald-200 bg-emerald-50/25 p-4">
               <div className="text-xs text-slate-500">
                 为使「{payoffResult.scopeLabel}」最迟于{' '}
-                {formatYMCN(targetPayoffYM)}（含当月）结清，精确需提前还本金
+                {formatYMCN(committedPayoff?.targetPayoffYM ?? targetPayoffYM)}
+                （含当月）结清，精确需提前还本金
               </div>
               <div
                 data-testid="reverse-payoff-exact-principal"
@@ -1129,11 +1430,12 @@ export function MortgageSimulatorPanel({
                   onClick={() =>
                     transferToCompare(
                       payoffResult.commYuan,
-                      payoffResult.fundYuan
+                      payoffResult.fundYuan,
+                      'shorten_term'
                     )
                   }
                 >
-                  转到比较方案查看曲线
+                  带入「比较方案」对比
                 </Button>
               </Space>
             </div>

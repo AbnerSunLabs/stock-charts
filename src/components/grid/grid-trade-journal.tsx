@@ -223,7 +223,7 @@ export function GridTradeJournal({
         strategyName: s?.name ?? '未命名策略',
         symbol: s?.symbol ?? '',
         side: t.side,
-        level: leg ? leg.positionRatio.toFixed(2) : '-',
+        level: leg ? leg.positionRatio.toFixed(2) : '—',
         price: t.price,
         priceUnit: s?.config.params.priceUnit ?? 0.001,
         qty: t.qty,
@@ -294,13 +294,13 @@ export function GridTradeJournal({
       ),
     },
     {
-      title: '盈利金额',
+      title: '已实现盈亏',
       dataIndex: 'pnl',
       width: 116,
       align: 'right',
       render: (v: number | null) =>
         v == null ? (
-          '-'
+          '—'
         ) : (
           <span
             className="font-mono tabular-nums"
@@ -434,7 +434,7 @@ export function GridTradeJournal({
         </div>
       ) : tradeView.phase === 'error' ? null : rows.length === 0 ? (
         trades.length > 0 && hasFilter ? (
-          <Empty description="当前筛选没有流水">
+          <Empty description="当前筛选条件下暂无成交流水">
             <Button
               onClick={() => {
                 onStrategyChange('all');
@@ -445,7 +445,7 @@ export function GridTradeJournal({
             </Button>
           </Empty>
         ) : (
-          <Empty description="还没有成交流水。保存策略后，可在档位表中记录每一笔买入与卖出。" />
+          <Empty description="还没有成交流水。保存策略后，可在「计算器」的网格计算结果中记录买入与卖出。" />
         )
       ) : (
         <Table

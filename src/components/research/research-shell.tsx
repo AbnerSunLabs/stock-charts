@@ -161,7 +161,7 @@ function ResearchRail({
         </button>
       ) : null}
       <Tooltip title={iconOnly ? '家禾 · 返回首页' : null} placement="right">
-        <Link className="research-rail-home" href="/" aria-label="家禾首页">
+        <Link className="research-rail-home" href="/" aria-label="家禾，返回首页">
           <SiteTitle />
         </Link>
       </Tooltip>
@@ -362,8 +362,7 @@ export function ResearchShell({ children }: { children: ReactNode }) {
       : 'research-rail';
 
   const currentKey = resolveResearchMenuKey(pathname);
-  const activeToolLabel =
-    RAIL_ITEMS.find((item) => item.href === currentKey)?.label ?? '投研工具';
+  const activeToolLabel = RAIL_ITEMS.find((item) => item.href === currentKey)?.label;
 
   return (
     <div className="research-shell">
@@ -403,7 +402,7 @@ export function ResearchShell({ children }: { children: ReactNode }) {
             <RailToggleIcon folded={!expanded} />
           </button>
           <span className="research-head-title" aria-hidden="true">
-            投研工具 / {activeToolLabel}
+            {activeToolLabel ? `投研工具 / ${activeToolLabel}` : '投研工具'}
           </span>
           <ResearchHeadUserSlot />
         </div>

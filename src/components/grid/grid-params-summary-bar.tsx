@@ -41,7 +41,7 @@ export function GridParamsSummaryBar({
   saveReason,
   onSave,
 }: GridParamsSummaryBarProps) {
-  const editLabel = draftDirty ? '去重新生成' : '修改参数';
+  const editLabel = draftDirty ? '重新生成' : '修改参数';
   const [sentinelRef, isStuck] = useStickySentinel();
 
   return (
@@ -81,7 +81,7 @@ export function GridParamsSummaryBar({
         >
           <div className="grid-summary-bar__reveal-inner">
             <p className="grid-summary-bar__dirty-hint" role="status">
-              参数已改，下方结果仍是旧快照。请重新生成后再保存。
+              参数已修改，下方仍为修改前的计算结果，请重新生成后再保存。
             </p>
           </div>
         </div>

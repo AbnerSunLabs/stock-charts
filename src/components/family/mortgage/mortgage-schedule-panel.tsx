@@ -4,13 +4,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button, Card, Collapse, Segmented, Select, Space, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type {
+  AppliedMortgageSimulation,
   CombinedMonthlyRow,
   LoanMode,
   PortfolioSimulation,
+  PrepaymentStrategy,
   TrackScheduleRow,
 } from '@/types/family-mortgage';
 import { buildCombinedMonthlyRows } from '@/lib/family-finance/mortgage-engine';
-import { formatRatePct, ymKey } from '@/lib/family-finance/mortgage-date';
+import { formatRatePct, round2, ymKey } from '@/lib/family-finance/mortgage-date';
 import { HelpTooltip } from '@/components/shared/help-tooltip';
 import { FamilyAmountText } from '@/components/family/family-amount-text';
 
@@ -20,10 +22,18 @@ interface MortgageSchedulePanelProps {
   loanMode: LoanMode;
   portfolio: PortfolioSimulation;
   todayDate: string;
+  appliedSimulation?: AppliedMortgageSimulation | null;
+  onChangeSimulationStrategy?: (strategy: PrepaymentStrategy) => void;
 }
 
 /** 渲染合并明细单月展开后的商贷 / 公积金逐笔细目。 */
-function CombinedExpandedDetail({ row }: { row: CombinedMonthlyRow }) {
+function CombinedExpandedDetail({
+  row,
+  simDate,
+}: {
+  row: CombinedMonthlyRow;
+  simDate: string | null;
+}) {
   const entries: Array<{ label: string; color: string; item: TrackScheduleRow }> = [
     ...row.commRows.map(item => ({ label: '商贷', color: 'geekblue', item })),
     ...row.fundRows.map(item => ({ label: '公积金', color: 'green', item })),
@@ -42,9 +52,16 @@ function CombinedExpandedDetail({ row }: { row: CombinedMonthlyRow }) {
             </Tag>
             <span className="font-mono text-slate-600">{entry.item.date}</span>
             {entry.item.type === 'prepayment' ? (
-              <Tag color="gold" className="m-0">
-                {entry.item.isPayoff ? '提前结清' : '提前还本'}
-              </Tag>
+              <>
+                <Tag color="gold" className="m-0">
+                  {entry.item.isPayoff ? '提前结清' : '提前还本'}
+                </Tag>
+                {simDate && entry.item.date === simDate ? (
+                  <Tag color="geekblue" className="m-0">
+                    测算
+                  </Tag>
+                ) : null}
+              </>
             ) : (
               <span className="text-slate-400">第 {entry.item.period} 期</span>
             )}
@@ -63,7 +80,7 @@ function CombinedExpandedDetail({ row }: { row: CombinedMonthlyRow }) {
               利息 <FamilyAmountText amount={entry.item.interest} />
             </span>
             <span>
-              余本 <FamilyAmountText amount={entry.item.remainingPrincipal} />
+              剩余本金 <FamilyAmountText amount={entry.item.remainingPrincipal} />
             </span>
           </Space>
         </div>
@@ -77,12 +94,19 @@ export function MortgageSchedulePanel({
   loanMode,
   portfolio,
   todayDate,
+  appliedSimulation = null,
+  onChangeSimulationStrategy,
 }: MortgageSchedulePanelProps) {
   const [view, setView] = useState<ScheduleView>('combined');
   const [yearFilter, setYearFilter] = useState<string>('all');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(24);
   const currentYM = ymKey(todayDate);
+  const simYM = appliedSimulation ? ymKey(appliedSimulation.date) : null;
+  const simDate = appliedSimulation ? appliedSimulation.date : null;
+  const simTotalYuan = appliedSimulation
+    ? round2(appliedSimulation.commYuan + appliedSimulation.fundYuan)
+    : 0;
 
   const effectiveView: ScheduleView =
     loanMode === 'commercial'
@@ -168,6 +192,11 @@ export function MortgageSchedulePanel({
               提前还
             </Tag>
           ) : null}
+          {simYM && ym === simYM && row.hasPrepay ? (
+            <Tag color="geekblue" className="m-0">
+              测算
+            </Tag>
+          ) : null}
           {row.hasRateChange ? (
             <Tag color="purple" className="m-0">
               调息
@@ -209,9 +238,16 @@ export function MortgageSchedulePanel({
       width: 96,
       render: (v: number, row) =>
         row.type === 'prepayment' ? (
-          <Tag color="gold" className="m-0">
-            {row.isPayoff ? '结清' : '提前还'}
-          </Tag>
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+            <Tag color="gold" className="m-0">
+              {row.isPayoff ? '结清' : '提前还'}
+            </Tag>
+            {simDate && row.date === simDate ? (
+              <Tag color="geekblue" className="m-0">
+                测算
+              </Tag>
+            ) : null}
+          </span>
         ) : (
           <span className="font-mono whitespace-nowrap text-slate-500">
             第 {v} 期
@@ -280,7 +316,20 @@ export function MortgageSchedulePanel({
     <div className="space-y-4">
       <Card
         className="family-finance-section-card"
-        title="逐期还款明细"
+        title={
+          <span className="inline-flex items-center gap-2">
+            <span>逐期还款明细</span>
+            {appliedSimulation ? (
+              <Tag
+                color="geekblue"
+                className="m-0 font-normal"
+                data-testid="schedule-sim-badge"
+              >
+                含测算结果
+              </Tag>
+            ) : null}
+          </span>
+        }
         extra={
           <Space size={8} wrap>
             {loanMode === 'combo' ? (
@@ -319,6 +368,40 @@ export function MortgageSchedulePanel({
           </Space>
         }
       >
+        {appliedSimulation ? (
+          <div
+            data-testid="schedule-sim-bar"
+            className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-200/80 bg-indigo-50/40 px-3.5 py-2 text-xs text-slate-700"
+          >
+            <span className="tabular-nums">
+              已叠加测算：{appliedSimulation.date} 提前还本{' '}
+              <strong className="text-indigo-700">
+                <FamilyAmountText amount={simTotalYuan} />
+              </strong>
+              （
+              {appliedSimulation.strategy === 'shorten_term'
+                ? '缩短期限'
+                : '减少月供'}
+              ）
+            </span>
+            {appliedSimulation.sourceTab === 'compare' &&
+            onChangeSimulationStrategy ? (
+              <Segmented
+                size="small"
+                data-testid="schedule-sim-strategy-segmented"
+                value={appliedSimulation.strategy}
+                onChange={v =>
+                  onChangeSimulationStrategy(v as PrepaymentStrategy)
+                }
+                options={[
+                  { label: '减少月供', value: 'reduce_payment' },
+                  { label: '缩短期限', value: 'shorten_term' },
+                ]}
+              />
+            ) : null}
+          </div>
+        ) : null}
+
         {effectiveView === 'combined' ? (
           <Table<CombinedMonthlyRow>
             size="small"
@@ -334,7 +417,9 @@ export function MortgageSchedulePanel({
                   : ''
             }
             expandable={{
-              expandedRowRender: row => <CombinedExpandedDetail row={row} />,
+              expandedRowRender: row => (
+                <CombinedExpandedDetail row={row} simDate={simDate} />
+              ),
               rowExpandable: row => row.commRows.length + row.fundRows.length > 0,
             }}
             pagination={{
@@ -397,11 +482,11 @@ export function MortgageSchedulePanel({
                 </li>
                 <li>
                   <strong>同日顺序与利率说明</strong>
-                  ：同一天内按「利率调整生效 → 常规期次扣款 → 提前还款（按录入顺序）」执行；若调息落在扣款日当天，当期明细的「计息利率」展示的是本计息区间已采用的旧利率，新利率自该扣款日起对后续各期生效。
+                  ：同一天内按「利率调整生效 → 常规期次扣款 → 提前还款（按录入顺序）」执行；若调息落在扣款日当天，当期明细的「期末利率」展示的是本期采用的旧利率，新利率自该扣款日起对后续各期生效。
                 </li>
                 <li>
                   <strong>缩短期限</strong>
-                  ：期中缩短期限时，当期扣款日先按生效月供完成过渡扣款，再以扣后真实余额与后续有效利率持久化修订到期期数；后续再调息或减少月供均基于修订期限重算，不会拉回原合同到期日。
+                  ：期中缩短期限时，当期扣款日先按生效月供完成过渡扣款，再按扣后剩余本金与后续利率重新确定到期期数；之后若再调息或减少月供，均以缩短后的期限为准，不会恢复原合同到期日。
                 </li>
                 <li>
                   <strong>组合贷独立建模</strong>

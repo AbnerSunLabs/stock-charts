@@ -46,7 +46,7 @@ export function FundCoefficientConfig({
             className="flex items-center gap-1 text-xs font-semibold text-[var(--foreground)]"
           >
             <span className="text-[var(--danger)]">*</span>
-            每份金额
+            单格金额
           </label>
           <InputNumber
             id="amountPerGrid"

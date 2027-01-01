@@ -70,7 +70,7 @@ export async function upsertLedgerItem(
   client: SupabaseClient,
   input: UpsertLedgerItemInput
 ): Promise<FamilyLedgerItem> {
-  const userId = await requireAuthenticatedUserId(client, '未登录');
+  const userId = await requireAuthenticatedUserId(client);
   if (input.side === 'asset' && !input.memberId) {
     throw new Error('资产条目必须选择成员');
   }
@@ -138,7 +138,7 @@ export async function transferLedgerAmount(
   if (input.fromId === input.toId) {
     throw new Error('不能转移到自身');
   }
-  await requireAuthenticatedUserId(client, '未登录');
+  await requireAuthenticatedUserId(client);
 
   const { data, error } = await client
     .from('family_ledger_items')
@@ -172,7 +172,7 @@ export async function transferLedgerAmount(
     .maybeSingle();
   if (sourceError) throw new Error(sourceError.message);
   if (!sourceRow) {
-    throw new Error('源条目余额已变更，请关闭后重新打开再转移');
+    throw new Error('转出条目的余额已发生变化，请关闭弹窗重新打开后再试');
   }
 
   const { data: targetRow, error: targetError } = await client
@@ -191,13 +191,13 @@ export async function transferLedgerAmount(
       .select('*')
       .maybeSingle();
     if (rollbackError || !rolledBack) {
-      throw new Error(
-        `目标更新失败且源回滚未确认，请核对两侧余额（${targetError?.message ?? '目标余额已变更'}；回滚：${rollbackError?.message ?? '未匹配到可回滚行'}）`
-      );
+      console.error('ledger transfer rollback failed', {
+        targetError,
+        rollbackError,
+      });
+      throw new Error('转入失败，且转出金额未能自动退回，请刷新后核对双方余额');
     }
-    throw new Error(
-      targetError?.message ?? '目标条目余额已变更，源金额已回滚，请重试'
-    );
+    throw new Error('转入条目的余额已发生变化，已自动退回本次转出金额，请重试');
   }
 
   return {

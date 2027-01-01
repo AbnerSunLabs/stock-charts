@@ -4,7 +4,7 @@ import './index-levels.css';
 
 export const metadata: Metadata = {
   title: '点位跟踪',
-  description: '用官方收盘对照跟踪指数的判断点位',
+  description: '对照官方收盘价与关键点位，跟踪指数估值与买卖节奏。',
 };
 
 /**

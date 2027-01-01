@@ -190,7 +190,7 @@ export function GridCalculatorView({
                   <p className="text-[13px] leading-relaxed text-[var(--muted-foreground)]">
                     {calculationErrors.length > 0
                       ? calculationErrors[0]
-                      : '完成左侧参数配置后点击「生成策略」，策略优势推演与明细表格将在此呈现'}
+                      : '完成参数配置后点击「生成策略」，策略优势推演与明细表格将在此呈现'}
                   </p>
                   {calculationErrors.length > 0 ? (
                     <Button
@@ -207,7 +207,7 @@ export function GridCalculatorView({
                       disabled={errors.length > 0}
                       onClick={onGenerate}
                     >
-                      按当前参数开始推演
+                      按当前参数生成策略
                     </Button>
                   )}
                 </div>

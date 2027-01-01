@@ -124,11 +124,11 @@ function MoneyKpiStrip({ summary }: { summary: MoneySupplySummary }) {
         <span
           className={`eco-kpi-val ${latest.scissors < 0 ? 'eco-kpi-val--neg' : 'eco-kpi-val--cn'}`}
         >
-          {formatSignedNumber(latest.scissors, 1, '%')}
+          {formatSignedNumber(latest.scissors, 1, ' 个百分点')}
         </span>
         <span className="eco-meta">
           {previous && scissorsDeltaPp != null
-            ? `较前值（${previous.ym} ${formatSignedNumber(previous.scissors, 1, '%')}）变化 ${formatSignedNumber(scissorsDeltaPp, 1, ' 个百分点')}`
+            ? `较前值（${previous.ym} ${formatSignedNumber(previous.scissors, 1, ' 个百分点')}）变化 ${formatSignedNumber(scissorsDeltaPp, 1, ' 个百分点')}`
             : '—'}
         </span>
       </div>
@@ -170,7 +170,7 @@ function MoneySupplyTooltip({ row }: { row: MoneySupplyPoint }) {
       rows={[
         {
           label: 'M1 − M2 剪刀差',
-          value: formatSignedNumber(row.scissors, 1, '%'),
+          value: formatSignedNumber(row.scissors, 1, ' 个百分点'),
           color: SHARP_PALETTE.teal,
         },
         { label: 'M1 同比', value: formatSignedNumber(row.m1Yoy, 1, '%'), color: SHARP_PALETTE.crimson },

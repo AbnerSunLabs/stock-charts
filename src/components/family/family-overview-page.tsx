@@ -33,6 +33,9 @@ import {
   type FamilyMentalAccount,
 } from '@/types/family-finance';
 import { computeLedgerTotals } from '@/lib/family-finance/aggregates';
+import { resolveMortgageLedgerBindings } from '@/lib/family-finance/mortgage-ledger-sync';
+import { useLocalToday } from '@/hooks/use-local-today';
+import type { FamilyMortgagePlan } from '@/types/family-mortgage';
 import { FamilyAmountVisibilityProvider } from '@/components/family/family-amount-visibility';
 import { FamilyAmountVisibilityButton } from '@/components/family/family-amount-visibility-toggle';
 import { FamilyChartAmountFade } from '@/components/family/family-chart-amount-fade';
@@ -60,6 +63,10 @@ export function FamilyOverviewPage() {
   const [balanceSnapshots, setBalanceSnapshots] = useState<FamilyBalanceSnapshot[]>(
     []
   );
+  const [mortgagePlan, setMortgagePlan] = useState<FamilyMortgagePlan | null>(
+    null
+  );
+  const todayDate = useLocalToday();
   const [memberDrawer, setMemberDrawer] = useState(false);
   /** 成员添加提交中（按钮原位 loading + 「添加中…」文案，防连点） */
   const [memberSaving, setMemberSaving] = useState(false);
@@ -78,16 +85,18 @@ export function FamilyOverviewPage() {
     setLoadError(null);
     try {
       await repo.ensureSelfMember();
-      const [ledgerItems, m, mental, snapshots] = await Promise.all([
+      const [ledgerItems, m, mental, snapshots, plan] = await Promise.all([
         repo.listLedgerItems(),
         repo.listMembers(),
         repo.listMentalAccounts(),
         repo.listBalanceSnapshots(),
+        repo.getMortgagePlan().catch(() => null),
       ]);
       setItems(ledgerItems);
       setMembers(m);
       setMentalAccounts(mental);
       setBalanceSnapshots(snapshots);
+      setMortgagePlan(plan);
       loadedOnceRef.current = true;
       setFetched(true);
     } catch (e) {
@@ -141,7 +150,12 @@ export function FamilyOverviewPage() {
     [reload]
   );
 
-  const totals = useMemo(() => computeLedgerTotals(items), [items]);
+  const ledgerSync = useMemo(
+    () => resolveMortgageLedgerBindings(items, mortgagePlan, todayDate),
+    [items, mortgagePlan, todayDate]
+  );
+  const syncedItems = ledgerSync.items;
+  const totals = useMemo(() => computeLedgerTotals(syncedItems), [syncedItems]);
   const hasLedger = items.length > 0;
   const overviewView = resolveResourceView({
     fetched,
@@ -190,7 +204,7 @@ export function FamilyOverviewPage() {
   const pageHeader = (
     <header className="family-finance-header">
       <div>
-        <div className="family-finance-eyebrow">家庭资产</div>
+        <div className="family-finance-eyebrow">家庭财务</div>
         <div className="family-finance-header__title-row">
           <h1>家庭财务总览</h1>
           {/* 状态变化：金额显隐切换——图标叠层 crossfade，四类图表与文本金额统一淡切 */}
@@ -242,8 +256,8 @@ export function FamilyOverviewPage() {
                     // 改名提交：失败时提示并抛回，确认弹窗保持打开；回车与确认共用同一条路径
                     const submitRename = async (name: string) => {
                       if (!name.trim()) {
-                        message.error('名称不能为空');
-                        throw new Error('名称不能为空');
+                        message.error('姓名不能为空');
+                        throw new Error('姓名不能为空');
                       }
                       try {
                         await repo.renameMember(row.id, name.trim());
@@ -256,7 +270,7 @@ export function FamilyOverviewPage() {
                     };
                     // 消费 confirm 返回的 thenable：onOk 抛错保留弹窗的同时不冒泡 unhandledrejection
                     void modal.confirm({
-                      title: `修改成员「${row.name}」的姓名？`,
+                      title: `修改成员「${row.name}」的姓名`,
                       icon: null,
                       okText: '保存',
                       cancelText: '取消',
@@ -374,9 +388,12 @@ export function FamilyOverviewPage() {
           {pageHeader}
           {overviewNotice}
           <Card className="family-finance-section-card family-finance-empty-card">
-            <Empty description="还没有资产条目，前往资产记账添加后，总览会即时展示。">
+            <Empty description="还没有资产条目，前往资产记账添加后，总览会即时展示">
               <Link href="/view/family/ledger">
-                <Button type="primary">
+                <Button
+                  type="primary"
+                  className="family-finance-primary-action family-finance-action--primary"
+                >
                   前往资产记账
                 </Button>
               </Link>
@@ -440,7 +457,11 @@ export function FamilyOverviewPage() {
             </div>
           </Col>
           <Col xs={24} lg={16} xxl={18}>
-            <FamilyBalanceTrendChart points={balanceSnapshots} loading={overviewView.phase === 'loading'} />
+            <FamilyBalanceTrendChart
+              points={balanceSnapshots}
+              loading={overviewView.phase === 'loading'}
+              liveTotals={totals}
+            />
           </Col>
         </Row>
 
@@ -459,7 +480,11 @@ export function FamilyOverviewPage() {
           >
             {/* 金额显隐：桑基节点文案（含金额）延迟到淡出到底后原地更新 */}
             <FamilyChartAmountFade>
-              <FamilyAssetSankey items={items} members={members} />
+              <FamilyAssetSankey
+                items={syncedItems}
+                members={members}
+                mortgageBindings={ledgerSync.bindingsByLedgerId}
+              />
             </FamilyChartAmountFade>
           </Card>
 

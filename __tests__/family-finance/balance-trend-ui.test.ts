@@ -9,23 +9,40 @@ describe('FamilyBalanceTrendChart source contract', () => {
     'utf8'
   );
 
-  it('默认范围为近 90 天，并提供空态文案', () => {
+  it('默认范围为近 90 天，并提供空态文案与 M1-M2 剪刀差同源图表契约', () => {
     expect(source).toContain("useState<BalanceTrendRange>('90d')");
     expect(source).toContain('暂无历史趋势，更新资产后将按日累计');
     expect(source).toContain('该范围内暂无数据');
-    expect(source).toContain("defaultSelect: ['总资产', '总负债']");
+    // 对齐 M1-M2 剪刀差：默认同时展示净资产阴影、总资产与总负债（不额外画 0 轴黑线）
+    expect(source).toContain('netWorth: true');
+    expect(source).toContain('totalAssets: true');
+    expect(source).toContain('totalLiabilities: true');
+    expect(source).not.toContain('SHARP_ZERO_LINE_PROPS');
+    expect(source).toContain('computeZeroGradientOffset');
     expect(source).toContain('family-balance-trend-chart-body');
-    expect(source).toContain('ResizeObserver');
-    expect(source).toContain('seriesField="type"');
-    expect(source).toContain('colorField="type"');
-    // 金额显隐：图表区由 FamilyChartAmountFade 统一原地淡切，
-    // Y 轴 / tooltip 文案走 formatter 遮罩（G2 update 通道），不再 key 重挂载整图
+    expect(source).toContain('SHARP_GRID_PROPS');
+    expect(source).toContain('family-editorial-segmented');
+    expect(source).toContain('family-editorial-legend-btn');
+    // 金额显隐：图表区由 FamilyChartAmountFade 统一原地淡切，不重挂载整图
     expect(source).toContain('FamilyChartAmountFade');
     expect(source).toContain('useFamilyAmountVisibility');
-    expect(source).toContain('labelFormatter: formatYAxisLabel');
-    expect(source).toContain('formatCny(datum.amount, { visible: amountsVisible })');
+    expect(source).toContain('formatCny(row[item.key], { visible: amountsVisible })');
     // 防回退到 key={amountsVisible} 重挂载方案（图例点选状态会随之丢失）
     expect(source).not.toContain('key={amountsVisible');
+  });
+
+  it('展示日期随上海今日同步，并以窗口最新日作为截至日与 KPI 时间标签', () => {
+    expect(source).toContain('useState(() => shanghaiTodayIso())');
+    expect(source).toContain('msUntilNextLocalMidnight');
+    expect(source).toContain("document.addEventListener('visibilitychange'");
+    expect(source).toContain("window.addEventListener('focus'");
+    expect(source).toContain(
+      'filtered.length > 0 ? filtered[filtered.length - 1].date : asOfDate'
+    );
+    expect(source).toContain('数据截至 ${latestDate}（日频快照）');
+    expect(source).toContain('const dateTag = latest.date');
+    expect(source).not.toContain('latestSnapshotDate');
+    expect(source).not.toContain('useMemo(() => shanghaiTodayIso(), [])');
   });
 });
 

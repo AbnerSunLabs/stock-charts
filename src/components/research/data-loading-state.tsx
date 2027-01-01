@@ -10,7 +10,7 @@ export function DataLoadingState() {
       role="status"
       aria-live="polite"
     >
-      <Spin size="large" tip="数据正在加载中">
+      <Spin size="large" tip="正在加载数据…">
         <div className="h-24 w-64" aria-hidden />
       </Spin>
     </div>

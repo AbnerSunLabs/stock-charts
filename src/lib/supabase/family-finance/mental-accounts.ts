@@ -190,13 +190,13 @@ export async function upsertMentalAccount(
   client: SupabaseClient,
   input: UpsertMentalAccountInput
 ): Promise<FamilyMentalAccount> {
-  const userId = await requireAuthenticatedUserId(client, '未登录');
+  const userId = await requireAuthenticatedUserId(client);
   const name = input.name.trim();
   if (!name || name.length > 32) {
     throw new Error('名称必填且不超过 32 字');
   }
   if (!(input.targetAmount > 0)) {
-    throw new Error('预期目标必须大于 0');
+    throw new Error('目标金额必须大于 0');
   }
   if (!isValidMentalAccountPriority(input.priority)) {
     throw new Error('请选择优先级');

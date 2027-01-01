@@ -94,7 +94,7 @@ function SunburstStage({
           disabled={!hasChart || chartStale}
           title={chartStale ? '金额已修改，重新生成后可下载' : undefined}
         >
-          下载图表 PNG
+          导出图表图片
         </button>
       </div>
 
@@ -106,7 +106,7 @@ function SunburstStage({
           aria-hidden={hasChart}
         >
           <p className="m-0 text-[0.9375rem] text-[var(--text-muted)] text-center max-w-[36ch]">
-            填写左侧各分类持仓金额后点击「生成图表」；总投资额可留空，将按持仓合计作图。
+            填写各分类持仓金额后点击「生成图表」；总投资额可留空，将按持仓合计作图。
           </p>
           <button
             type="button"
@@ -190,8 +190,8 @@ export default function SunburstPage() {
     if (!canGenerateSunburstChart(total)) {
       message.error(
         totalInvestment == null
-          ? '请先填写持仓金额，或填写总投资额'
-          : '请先填写总投资额（大于 0）'
+          ? '请先填写各分类持仓金额或总投资额'
+          : '总投资额须大于 0，或留空以按持仓合计作图'
       );
       return;
     }
@@ -239,7 +239,7 @@ export default function SunburstPage() {
   const handleFillSample = useCallback(() => {
     setTotalInvestment(SAMPLE_TOTAL_INVESTMENT);
     setLeafAmounts({ ...SAMPLE_LEAF_AMOUNTS });
-    message.info('已填入示例配置，点击「生成图表」查看效果');
+    message.info('已填入示例数据，点击「生成图表」查看效果');
   }, [message]);
 
   const handleReset = useCallback(() => {
@@ -268,7 +268,7 @@ export default function SunburstPage() {
       a.href = url;
       a.download = `${SUNBURST_EXPORT_FILE_PREFIX}${dateStr}${SUNBURST_EXPORT_FILE_EXT}`;
       a.click();
-      message.success('已下载图片');
+      message.success('已导出图表图片');
     } catch {
       message.error('下载失败，请重试');
     }
@@ -298,7 +298,7 @@ export default function SunburstPage() {
           onClick={handleReset}
           disabled={!hasAnyInput}
         >
-          清空重置
+          清空
         </button>
       </div>
       <button

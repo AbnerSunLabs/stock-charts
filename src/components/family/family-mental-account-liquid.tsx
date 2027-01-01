@@ -14,7 +14,7 @@ import type { MentalAccountProgress } from '@/types/family-finance';
 const Liquid = dynamic(() => import('@ant-design/charts').then(mod => mod.Liquid), {
   ssr: false,
   /* 状态变化：图表库异步加载占位——骨架扫光统一走 motion-skeleton（--bg-muted 未定义会导致透明洞） */
-  loading: () => <div className="motion-skeleton h-[140px] w-[140px] rounded-full" />,
+  loading: () => <div className="motion-skeleton h-[116px] w-[116px] rounded-full" />,
 });
 
 /** 与 focus-colors 方案 A 主色一致（靛紫）。 */
@@ -84,7 +84,7 @@ export function FamilyMentalAccountLiquid({
   targetDate,
   linkedAccountNames,
   showLinkedAccounts,
-  height = 140,
+  height = 116,
 }: FamilyMentalAccountLiquidProps) {
   const percentLabel = formatPercent(progress.chartPercent);
   const amountsVisible = useFamilyAmountVisibility();
@@ -107,7 +107,7 @@ export function FamilyMentalAccountLiquid({
           ref={liquidBoxRef}
           tabIndex={0}
           role="group"
-          aria-label={`存款进度 ${percentLabel}，当前已攒 ${currentAmountLabel}`}
+          aria-label={`存款进度 ${percentLabel}，当前金额 ${currentAmountLabel}`}
           className="family-mental-account-liquid-chart shrink-0 cursor-default rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
           style={{ width: height, height }}
         >
@@ -135,23 +135,23 @@ export function FamilyMentalAccountLiquid({
           ) : null}
         </div>
       </Tooltip>
-      <dl className="w-full min-w-0 flex-1 space-y-1.5 text-sm m-0">
-        <div className="flex justify-between gap-3">
-          <dt className="shrink-0 text-[var(--text-muted)]">当前已攒</dt>
-          <dd className="family-finance-monetary-value m-0 font-medium text-[var(--text)]">
+      <dl className="m-0 w-full min-w-0 flex-1 space-y-1.5 text-[13px] tabular-nums">
+        <div className="flex items-baseline justify-between gap-2">
+          <dt className="shrink-0 text-[var(--text-muted)]">当前金额</dt>
+          <dd className="family-finance-monetary-value m-0 whitespace-nowrap font-medium text-[var(--text)]">
             <FamilyAmountText amount={progress.current} />
           </dd>
         </div>
-        <div className="flex justify-between gap-3">
+        <div className="flex items-baseline justify-between gap-2">
           <dt className="shrink-0 text-[var(--text-muted)]">目标金额</dt>
-          <dd className="family-finance-monetary-value m-0 text-[var(--text)]">
+          <dd className="family-finance-monetary-value m-0 whitespace-nowrap text-[var(--text)]">
             <FamilyAmountText amount={targetAmount} />
           </dd>
         </div>
         {showLinkedAccounts ? (
-          <div className="flex items-start justify-between gap-3">
-            <dt className="shrink-0 pt-0.5 text-[var(--text-muted)]">关联账户</dt>
-            <dd className="m-0 flex max-w-[70%] flex-wrap justify-end gap-1">
+          <div className="flex items-start justify-between gap-2">
+            <dt className="shrink-0 pt-0.5 text-[var(--text-muted)]">关联账目</dt>
+            <dd className="m-0 flex max-w-[68%] flex-wrap justify-end gap-1">
               {linkedAccountNames.length === 0 ? (
                 <span className="text-[var(--text-muted)]">—</span>
               ) : (
@@ -164,22 +164,22 @@ export function FamilyMentalAccountLiquid({
             </dd>
           </div>
         ) : null}
-        <div className="flex justify-between gap-3">
+        <div className="flex items-baseline justify-between gap-2">
           <dt className="shrink-0 text-[var(--text-muted)]">时间进度</dt>
-          <dd className="m-0 font-medium text-[var(--text)]">{formatPercent(timePercent)}</dd>
+          <dd className="m-0 whitespace-nowrap font-medium text-[var(--text)]">{formatPercent(timePercent)}</dd>
         </div>
-        <div className="flex justify-between gap-3">
+        <div className="flex items-baseline justify-between gap-2">
           <dt className="shrink-0 text-[var(--text-muted)]">开始日期</dt>
-          <dd className="m-0 text-[var(--text)]">{startDate}</dd>
+          <dd className="m-0 whitespace-nowrap text-[var(--text)]">{startDate}</dd>
         </div>
-        <div className="flex justify-between gap-3">
+        <div className="flex items-baseline justify-between gap-2">
           <dt className="shrink-0 text-[var(--text-muted)]">预期达成</dt>
-          <dd className="m-0 text-[var(--text)]">{targetDate}</dd>
+          <dd className="m-0 whitespace-nowrap text-[var(--text)]">{targetDate}</dd>
         </div>
         {progress.overflow > 0 ? (
-          <div className="flex justify-between gap-3">
+          <div className="flex items-baseline justify-between gap-2">
             <dt className="shrink-0 text-[var(--text-muted)]">已超额</dt>
-            <dd className="family-finance-monetary-value m-0 text-[var(--text)]">
+            <dd className="family-finance-monetary-value m-0 whitespace-nowrap text-[var(--text)]">
               <FamilyAmountText amount={progress.overflow} />
             </dd>
           </div>

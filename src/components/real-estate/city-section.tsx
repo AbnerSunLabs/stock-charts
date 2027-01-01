@@ -121,9 +121,9 @@ export function CitySection({ zjjMonthly, lprMonthly }: CitySectionProps) {
             </span>
             <span className="re-meta">
               住宅面积 {latestZjj.res_area_wan_sqm.toFixed(2)} 万㎡ · 套均{' '}
-              {((latestZjj.res_area_wan_sqm * 10000) / latestZjj.res_units).toFixed(1)}㎡
+              {((latestZjj.res_area_wan_sqm * 10000) / latestZjj.res_units).toFixed(1)} ㎡
               {latestBucket?.roll3Yoy != null
-                ? ` · 近 3 月同比 ${formatSignedPct(latestBucket.roll3Yoy)}`
+                ? ` · 近 3 个月同比 ${formatSignedPct(latestBucket.roll3Yoy)}`
                 : ''}
             </span>
           </div>
@@ -195,7 +195,7 @@ export function CitySection({ zjjMonthly, lprMonthly }: CitySectionProps) {
                         ? [{ label: '1–2 月合计套数', value: `${row.sumUnits.toLocaleString('zh-CN')} 套` }]
                         : []),
                       {
-                        label: '近 3 月同比',
+                        label: '近 3 个月同比',
                         value: formatSignedPct(row.roll3Yoy),
                         color: SHARP_PALETTE.ink,
                         tone:

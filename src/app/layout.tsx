@@ -15,17 +15,17 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(baseUrl),
   title: { default: siteTitle, template: '%s | 家禾' },
-  description: '私有投资图表与仓位分布',
+  description: '家庭财务记账与投研分析工具',
   openGraph: {
     title: siteTitle,
-    description: '私有投资图表与仓位分布',
+    description: '家庭财务记账与投研分析工具',
     type: 'website',
     locale: 'zh_CN',
   },
   twitter: {
     card: 'summary_large_image',
     title: siteTitle,
-    description: '私有投资图表与仓位分布',
+    description: '家庭财务记账与投研分析工具',
   },
 };
 

@@ -9,11 +9,11 @@ import { useState } from 'react';
 const { Paragraph } = Typography;
 
 /** 家庭财务默认登录标题（未传 title 时） */
-export const DEFAULT_LOGIN_MODAL_TITLE = '登录以使用家庭财务';
+export const DEFAULT_LOGIN_MODAL_TITLE = '登录家庭财务';
 
 /** 家庭财务默认登录说明（未传 description 时） */
 export const DEFAULT_LOGIN_MODAL_DESCRIPTION =
-  '本工具仅限家庭账号使用。请使用已授权的 GitHub 账号登录。';
+  '家庭财务仅对已授权的 GitHub 账号开放，请登录后使用。';
 
 export interface LoginModalProps {
   open: boolean;

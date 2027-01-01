@@ -77,7 +77,7 @@ function TrajectoryChart({
   return (
     <div>
       <div className="glossary-stage-head">
-        <strong>三期真实走势曲率</strong>
+        <strong>三期走势折线</strong>
         <span>{evaluation.curveHint}</span>
       </div>
       <svg
@@ -263,7 +263,7 @@ function PhasePlane({
   return (
     <div className="glossary-instrument-right">
       <div className="glossary-stage-head">
-        <strong>二维状态相平面</strong>
+        <strong>四象限状态图</strong>
         <span>纵轴 = 环比（涨跌） · 横轴 = 二阶导（强弱）</span>
       </div>
 

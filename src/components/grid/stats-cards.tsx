@@ -68,7 +68,7 @@ export function StatsCards({
               : v2.realizedGridProfit < 0
                 ? "var(--loss)"
                 : null,
-          tooltip: "假设全档回补后的推演净利润，非成交记账",
+          tooltip: "假设所有档位完成一轮买卖后的推演净利润，非实盘成交统计",
         },
         {
           label: "扣费后收益率",
@@ -112,16 +112,16 @@ export function StatsCards({
               : stressTest.profitRate < 0
                 ? "var(--loss)"
                 : null,
-          tooltip: "利润 / 买入金额 × 100",
+          tooltip: "利润 / 买入金额 × 100%",
         },
       ];
 
   const baseCards: StatCardItem[] = v2
     ? [
         {
-          label: "底仓份额",
+          label: "底仓股数",
           value: v2.basePositionShares.toLocaleString(),
-          tooltip: "所有网格累积留利底仓份额",
+          tooltip: "所有网格累计保留的利润底仓股数",
         },
         {
           label: "底仓成本",

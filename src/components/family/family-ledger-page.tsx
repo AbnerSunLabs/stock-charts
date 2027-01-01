@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
   Alert,
   App,
@@ -16,6 +17,7 @@ import {
   Space,
   Table,
   Empty,
+  Tag,
   Tooltip,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
@@ -56,6 +58,9 @@ import {
 import { FamilyAssetStructurePie } from '@/components/family/family-asset-structure-pie';
 import { FamilyAssetHistoryLine } from '@/components/family/family-asset-history-line';
 import { buildFamilyAssetHistory } from '@/lib/family-finance/history';
+import { resolveMortgageLedgerBindings } from '@/lib/family-finance/mortgage-ledger-sync';
+import { useLocalToday } from '@/hooks/use-local-today';
+import type { FamilyMortgagePlan } from '@/types/family-mortgage';
 
 /**
  * 家庭资产记账主界面。
@@ -68,6 +73,10 @@ export function FamilyLedgerPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [members, setMembers] = useState<FamilyMember[]>([]);
   const [items, setItems] = useState<FamilyLedgerItem[]>([]);
+  const [mortgagePlan, setMortgagePlan] = useState<FamilyMortgagePlan | null>(
+    null
+  );
+  const todayDate = useLocalToday();
   const [assetHistory, setAssetHistory] =
     useState<FamilyAssetHistory>([]);
   const [itemModalOpen, setItemModalOpen] = useState(false);
@@ -103,7 +112,7 @@ export function FamilyLedgerPage() {
       : amountAfterTransfer < 0
         ? '转移金额不能超过当前余额'
         : amountAfterTransfer === 0
-          ? '转移后本条目余额为 0，转空后仍保留本条目'
+          ? '转移后余额将归零，但仍会保留该条目'
           : `转移后本条目余额 ${formatCny(amountAfterTransfer)}`;
 
   const reload = useCallback(async () => {
@@ -113,21 +122,23 @@ export function FamilyLedgerPage() {
     setLoadError(null);
     try {
       await repo.ensureSelfMember();
-      const [m, i, historyRows] = await Promise.all([
+      const [m, i, historyRows, plan] = await Promise.all([
         repo.listMembers(),
         repo.listLedgerItems(),
         repo.listAssetHistory(),
+        repo.getMortgagePlan().catch(() => null),
       ]);
       setMembers(m);
       setItems(i);
       setAssetHistory(buildFamilyAssetHistory(historyRows));
+      setMortgagePlan(plan);
       loadedOnceRef.current = true;
     } catch (e) {
       // 纯英文技术报错替换为可行动的中文兜底（describeError），再按首屏/静默两种口径呈现
       const reason = describeError(e, '账目加载失败，请重试');
       setLoadError(reason);
       // 静默刷新失败：保留旧数据（回滚提示），明确告知当前展示的是最近一次数据
-      message.error(silent ? `数据刷新失败，当前展示的是最近一次数据（${reason}）` : reason);
+      message.error(silent ? `刷新失败，当前仍显示上次数据（${reason}）` : reason);
     } finally {
       if (!silent) setLoading(false);
       // 刷新落定后清算删除淡出标记：失败时旧数据仍在的行恢复可见，杜绝幽灵行
@@ -152,7 +163,7 @@ export function FamilyLedgerPage() {
           message.error(describeError(e, '删除失败，请重试'));
           throw e;
         }
-        message.success('已删除该条流水');
+        message.success('已删除该条目');
         // 状态变化：删除确认成功 → 该行先淡出（exit-small）再静默刷新数据
         await fadeOutRow(id);
         setItems(prev => prev.filter(item => item.id !== id));
@@ -161,7 +172,17 @@ export function FamilyLedgerPage() {
     [repo, message, fadeOutRow, reload, runInFlight]
   );
 
-  const totals = useMemo(() => computeLedgerTotals(items), [items]);
+  const ledgerSync = useMemo(
+    () => resolveMortgageLedgerBindings(items, mortgagePlan, todayDate),
+    [items, mortgagePlan, todayDate]
+  );
+  const syncedItems = ledgerSync.items;
+  const totals = useMemo(() => computeLedgerTotals(syncedItems), [syncedItems]);
+  const isMortgageBoundEditing = Boolean(
+    editing &&
+      sideWatch === 'liability' &&
+      ledgerSync.bindingsByLedgerId.has(editing.id)
+  );
   const fourPotShares = useMemo(() => computeFourPotShares(items), [items]);
   const memberNameById = useMemo(
     () => new Map(members.map(m => [m.id, m.name])),
@@ -176,8 +197,8 @@ export function FamilyLedgerPage() {
     });
   }, [assetItems, assetFourPotFilter, assetMemberFilter]);
   const liabilityItems = useMemo(
-    () => items.filter(i => i.side === 'liability'),
-    [items]
+    () => syncedItems.filter(i => i.side === 'liability'),
+    [syncedItems]
   );
 
   const openCreate = () => {
@@ -308,13 +329,26 @@ export function FamilyLedgerPage() {
       {
         title: '名称',
         dataIndex: 'name',
-        width: 128,
+        width: side === 'liability' ? 200 : 128,
         ellipsis: { showTitle: false },
-        render: (name: string) => (
-          <Tooltip placement="topLeft" title={name}>
-            <span>{name}</span>
-          </Tooltip>
-        ),
+        render: (name: string, row: FamilyLedgerItem) => {
+          const binding = ledgerSync.bindingsByLedgerId.get(row.id);
+          const syncTitle = binding
+            ? `同步自房贷计算「${binding.track === 'commercial' ? '商业贷款余额' : '公积金贷款余额'}」`
+            : name;
+          return (
+            <Tooltip placement="topLeft" title={syncTitle}>
+              <span className="inline-flex max-w-full items-center gap-1">
+                <span className="truncate">{name}</span>
+                {binding ? (
+                  <Tag color="geekblue" className="m-0 shrink-0">
+                    {binding.track === 'commercial' ? '商贷同步' : '公积金同步'}
+                  </Tag>
+                ) : null}
+              </span>
+            </Tooltip>
+          );
+        },
       },
       {
         title: '分类',
@@ -439,8 +473,7 @@ export function FamilyLedgerPage() {
         </div>
         <Button
           type="primary"
-          size="large"
-          className="family-finance-primary-action"
+          className="family-finance-primary-action family-finance-action--primary"
           onClick={openCreate}
         >
           + 添加资产/负债
@@ -455,7 +488,7 @@ export function FamilyLedgerPage() {
           description={loadError}
           action={
             <Button size="small" onClick={() => void reload()}>
-              重试
+              重新加载
             </Button>
           }
         />
@@ -491,7 +524,7 @@ export function FamilyLedgerPage() {
                   description={
                     loadError && items.length === 0
                       ? '资产结构加载失败，请点击上方重试'
-                      : '还没有活钱/稳钱/长钱标注的资产'
+                      : '还没有标注活钱、稳钱或长钱的资产'
                   }
                 />
               </div>
@@ -631,7 +664,7 @@ export function FamilyLedgerPage() {
           <div className="family-finance-section__eyebrow">成员资产</div>
           <h2 className="family-finance-section__title">成员资产变动</h2>
           <p className="family-finance-section__description">
-            每次保存条目都会刷新当天快照，分别跟踪活钱、稳钱和长钱
+            每次保存条目都会刷新当日记录，分别跟踪活钱、稳钱和长钱。
           </p>
         </div>
 
@@ -687,6 +720,17 @@ export function FamilyLedgerPage() {
         destroyOnHidden
       >
         <Form form={form} layout="vertical" className="mt-2">
+          {editing && ledgerSync.bindingsByLedgerId.has(editing.id) ? (
+            <Alert
+              type="info"
+              showIcon
+              className="mb-3"
+              message="该笔负债金额与「房贷计算」实时同步，以房贷计算结果为准"
+              description={
+                <Link href="/view/family/mortgage">前往房贷计算</Link>
+              }
+            />
+          ) : null}
           <Row gutter={16}>
             <Col xs={24} sm={12}>
               <Form.Item name="side" label="类型" rules={[{ required: true }]}>
@@ -729,11 +773,16 @@ export function FamilyLedgerPage() {
                 name="amount"
                 label="金额"
                 rules={[{ required: true, message: '请输入金额' }]}
+                extra={
+                  isMortgageBoundEditing
+                    ? '由房贷计算实时同步，如需修改请前往房贷计算'
+                    : undefined
+                }
               >
                 <InputNumber
                   min={0}
                   precision={2}
-                  disabled={isTransferring}
+                  disabled={isTransferring || isMortgageBoundEditing}
                   className="w-full"
                   style={{ width: '100%' }}
                 />

@@ -162,7 +162,7 @@ function QuarterlyHoverTooltip({
       <div className="re-q-hover-row">
         <span className="re-q-hover-lbl">当季均价</span>
         <strong>
-          {formatYuan(row.avgPriceYuan)} 元/㎡ ({row.dealCount}套)
+          {formatYuan(row.avgPriceYuan)} 元/㎡（{row.dealCount} 套）
         </strong>
       </div>
       <div className="re-q-hover-row">
@@ -174,7 +174,7 @@ function QuarterlyHoverTooltip({
           整体{modeWord}
         </span>
         <strong className={quarterlyToneClass(summary.deltaYuan)}>
-          {formatSignedQuarterPct(summary.deltaPct)} ({formatSignedYuan(summary.deltaYuan)}元)
+          {formatSignedQuarterPct(summary.deltaPct)}（{formatSignedYuan(summary.deltaYuan)} 元）
         </strong>
       </div>
       <div className="re-q-hover-row">
@@ -191,9 +191,9 @@ function QuarterlyHoverTooltip({
           }
         >
           {hasMatched
-            ? `${formatSignedQuarterPct(summary.priceEffectPct)} (${formatSignedYuan(
+            ? `${formatSignedQuarterPct(summary.priceEffectPct)}（${formatSignedYuan(
                 summary.priceEffectYuan
-              )}元)`
+              )} 元）`
             : '—'}
         </strong>
       </div>
@@ -206,8 +206,8 @@ function QuarterlyHoverTooltip({
           结构效应
         </span>
         <strong className={quarterlyToneClass(summary.structureEffectYuan)}>
-          {formatSignedQuarterPct(summary.structureEffectPct)} (
-          {formatSignedYuan(summary.structureEffectYuan)}元)
+          {formatSignedQuarterPct(summary.structureEffectPct)}（
+          {formatSignedYuan(summary.structureEffectYuan)} 元）
         </strong>
       </div>
     </div>

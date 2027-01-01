@@ -52,7 +52,7 @@ export function formatSharePair(baseShare: number, curShare: number): string {
     diffPt === 0
       ? '0.0 百分点'
       : `${diffPt > 0 ? '+' : '−'}${Math.abs(diffPt).toFixed(1)} 百分点`;
-  return `${basePct.toFixed(1)}% → ${curPct.toFixed(1)}% (${diffStr})`;
+  return `${basePct.toFixed(1)}% → ${curPct.toFixed(1)}%（${diffStr}）`;
 }
 
 /** 根据变动数值返回涨跌颜色类名（红涨绿跌）。 */
@@ -108,7 +108,7 @@ function EditorialEquationStrip({ detail }: { detail: CommunityQuarterDecomposit
             {formatSignedYuan(detail.totalDeltaYuan)}
             <span className="re-q-eq-unit">
               {' '}
-              元/㎡ ({formatSignedQuarterPct(detail.totalDeltaPct)})
+              元/㎡（{formatSignedQuarterPct(detail.totalDeltaPct)}）
             </span>
           </span>
         </div>
@@ -142,7 +142,7 @@ function EditorialEquationStrip({ detail }: { detail: CommunityQuarterDecomposit
                 {formatSignedYuan(detail.priceEffectYuan)}
                 <span className="re-q-eq-unit">
                   {' '}
-                  元/㎡ ({formatSignedQuarterPct(detail.priceEffectPct)})
+                  元/㎡（{formatSignedQuarterPct(detail.priceEffectPct)}）
                 </span>
               </>
             ) : (
@@ -168,7 +168,7 @@ function EditorialEquationStrip({ detail }: { detail: CommunityQuarterDecomposit
             {formatSignedYuan(detail.structureEffectYuan)}
             <span className="re-q-eq-unit">
               {' '}
-              元/㎡ ({formatSignedQuarterPct(detail.structureEffectPct)})
+              元/㎡（{formatSignedQuarterPct(detail.structureEffectPct)}）
             </span>
           </span>
         </div>
@@ -176,7 +176,7 @@ function EditorialEquationStrip({ detail }: { detail: CommunityQuarterDecomposit
 
       {hasRoundingDiff ? (
         <p className="re-q-rounding-hint">
-          注：各项独立四舍五入，显示之和与总变动存在细微取整差（原始精度严格闭合）。
+          注：分项数值各自四舍五入，相加可能与总变动相差 ±1 元或 ±0.1%，属正常取整尾差。
         </p>
       ) : null}
     </div>
@@ -282,14 +282,14 @@ function MobileFloorPlanList({ detail }: { detail: CommunityQuarterDecomposition
             <div className="re-q-m-kv">
               <div className="re-q-m-kv-item">
                 <span className="re-q-m-kv-lbl">
-                  均价 ({detail.baseQuarter} → {detail.quarter})
+                  均价（{detail.baseQuarter} → {detail.quarter}）
                 </span>
                 <span className="re-q-m-kv-val">
                   {formatYuan(item.baseAvgPrice)} → {formatYuan(item.curAvgPrice)}
                 </span>
               </div>
               <div className="re-q-m-kv-item">
-                <span className="re-q-m-kv-lbl">单价变化 (元/㎡)</span>
+                <span className="re-q-m-kv-lbl">单价变化（元/㎡）</span>
                 <span
                   className={`re-q-m-kv-val ${quarterlyToneClass(item.priceDeltaYuan)}`}
                 >
@@ -303,7 +303,7 @@ function MobileFloorPlanList({ detail }: { detail: CommunityQuarterDecomposition
                 </span>
               </div>
               <div className="re-q-m-kv-item">
-                <span className="re-q-m-kv-lbl">价格效应 (元/㎡)</span>
+                <span className="re-q-m-kv-lbl">价格效应（元/㎡）</span>
                 <span
                   className={`re-q-m-kv-val ${
                     isSingle ? 're-q-flat' : quarterlyToneClass(item.priceEffectYuan)
@@ -313,7 +313,7 @@ function MobileFloorPlanList({ detail }: { detail: CommunityQuarterDecomposition
                 </span>
               </div>
               <div className="re-q-m-kv-item">
-                <span className="re-q-m-kv-lbl">结构效应 (元/㎡)</span>
+                <span className="re-q-m-kv-lbl">结构效应（元/㎡）</span>
                 <span
                   className={`re-q-m-kv-val ${quarterlyToneClass(item.structureEffectYuan)}`}
                 >
@@ -327,7 +327,7 @@ function MobileFloorPlanList({ detail }: { detail: CommunityQuarterDecomposition
 
       <div className="re-q-m-row is-total">
         <div className="re-q-m-top">
-          <strong>合计闭环</strong>
+          <strong>合计</strong>
           <strong className={quarterlyToneClass(detail.totalDeltaYuan)}>
             总变动 {formatSignedYuan(detail.totalDeltaYuan)} 元/㎡
           </strong>
@@ -427,8 +427,8 @@ export function CommunityQuarterlyDrilldown({
               <th className="is-num">基期 → 当期均价</th>
               <th className="is-num">单价变化</th>
               <th className="is-num">面积占比变化</th>
-              <th className="is-num">价格效应 (元/㎡)</th>
-              <th className="is-num">结构效应 (元/㎡)</th>
+              <th className="is-num">价格效应（元/㎡）</th>
+              <th className="is-num">结构效应（元/㎡）</th>
             </tr>
           </thead>
           <tbody>

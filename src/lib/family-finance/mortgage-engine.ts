@@ -860,14 +860,14 @@ export function solveReverseReduceMonthly(
     );
     return reduceErrorResult(
       hasNotDisbursed
-        ? `所选还本范围内的贷款在 ${prepayDate} 尚未放款，无法在该日试算降月供。`
+        ? `所选还本范围内的贷款在 ${prepayDate} 尚未放款，无法在该日测算降月供。`
         : `所选还本范围内的贷款在 ${prepayDate} 已结清，无可还本金。`,
       refYM
     );
   }
 
   if (baseTotalInRef <= 0.005) {
-    return reduceErrorResult(`截至 ${prepayDate}，无可供试算降月供的未结清贷款。`, refYM);
+    return reduceErrorResult(`截至 ${prepayDate}，无可供测算降月供的未结清贷款。`, refYM);
   }
   if (
     !Number.isFinite(targetMonthlyYuan) ||
@@ -895,7 +895,7 @@ export function solveReverseReduceMonthly(
           : '公积金'
         : '所选贷款';
     return reduceErrorResult(
-      `仅还${label}在 ${formatYMCN(refYM)} 最多可降低月供 ${fmt(maxReducible)}/月（当前需降 ${fmt(needReduction)}/月），请放宽降幅或切换还本顺序。`,
+      `${eligibleOrder.length === 1 ? `仅还${label}` : '当前所选贷款'}在 ${formatYMCN(refYM)} 最多可降低月供 ${fmt(maxReducible)}/月（当前目标需降 ${fmt(needReduction)}/月），请调小降幅或调整还本顺序。`,
       refYM
     );
   }
@@ -929,7 +929,7 @@ export function solveReverseReduceMonthly(
     exactMonthly >= baseTotalInRef - 0.0001
   ) {
     return reduceErrorResult(
-      `经回代校验，${formatYMCN(refYM)} 合计月供仍为 ${fmt(exactMonthly)}，未能降至 ${fmt(targetMonthlyYuan)}。`,
+      `按当前参数测算，${formatYMCN(refYM)} 合计月供仍为 ${fmt(exactMonthly)}，无法降至 ${fmt(targetMonthlyYuan)}。`,
       refYM
     );
   }
@@ -1090,7 +1090,7 @@ export function solveReverseEarlyPayoff(
     );
     return payoffErrorResult(
       notDisb
-        ? `${scopeLabel}在 ${prepayDate} 尚未放款，无法在该日进行提前还款试算。`
+        ? `${scopeLabel}在 ${prepayDate} 尚未放款，无法在该日进行提前还款测算。`
         : `${scopeLabel}在 ${prepayDate} 已全部还清，无需额外提前还款。`,
       scopeLabel,
       scopeTracks
@@ -1107,7 +1107,7 @@ export function solveReverseEarlyPayoff(
   const scopeOrigMaxYM = scopeOrigYMs[scopeOrigYMs.length - 1];
   if (!scopeOrigMaxYM || scopeOrigMaxYM <= targetYM) {
     return payoffErrorResult(
-      `${scopeLabel}原预计最迟于 ${formatYMCN(scopeOrigMaxYM ?? null)} 已还清，无需为该目标额外提前还款。`,
+      `${scopeLabel}原计划最迟于 ${formatYMCN(scopeOrigMaxYM ?? null)} 即可还清，无需为此提前还款。`,
       scopeLabel,
       scopeTracks
     );
@@ -1131,7 +1131,7 @@ export function solveReverseEarlyPayoff(
   const scopeResultPayoffYM = maxPayoffYMForScope(exactPort, scopeTracks, prepayYM);
   if (scopeResultPayoffYM > targetYM) {
     return payoffErrorResult(
-      `经回代校验，所选目标对象在 ${prepayDate} 无法通过提前还款在 ${formatYMCN(targetYM)}（含当月）前结清。`,
+      `按当前参数测算，${scopeLabel}在 ${prepayDate} 无法通过提前还款在 ${formatYMCN(targetYM)}（含当月）前结清。`,
       scopeLabel,
       scopeTracks
     );
@@ -1178,7 +1178,7 @@ export function validateMortgagePlanPayload(
     if (
       typeof t.principalWan !== 'number' ||
       !Number.isFinite(t.principalWan) ||
-      t.principalWan <= 0 ||
+      t.principalWan < 0 ||
       t.principalWan > 5000
     ) {
       errors.push(`${label}贷款金额须在 0–5,000 万元之间`);
@@ -1257,7 +1257,7 @@ export function validateMortgagePlanPayload(
       break;
     }
     if (typeof pp.id !== 'string' || !pp.id || ppIds.has(pp.id) || pp.id.startsWith('__sim_')) {
-      errors.push('提前还款记录存在缺失、重复或保留前缀标识');
+      errors.push('提前还款记录存在无效或重复的数据，请刷新后重试');
       break;
     }
     ppIds.add(pp.id);

@@ -24,7 +24,7 @@ export function UserMenu({ user, onSignedOut }: UserMenuProps) {
     (typeof meta.user_name === 'string' && meta.user_name) ||
     (typeof meta.preferred_username === 'string' && meta.preferred_username) ||
     user.email ||
-    '已登录';
+    '当前用户';
 
   const items: MenuProps['items'] = [
     {

@@ -22,7 +22,7 @@ export function EconomyDashboard() {
     <div className="eco-shell">
       <header className="eco-header">
         <div>
-          <h1 className="eco-title">宏观经济观察</h1>
+          <h1 className="eco-title">经济观察</h1>
           <p className="eco-subtitle">
             按「资金价格 → 货币信用 → 实体需求 → 就业预期」四层传导链，一层层看清宏观冷暖。
           </p>

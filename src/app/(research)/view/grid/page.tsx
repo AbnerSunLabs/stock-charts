@@ -296,13 +296,13 @@ function GridStrategyPageInner() {
       title: '放弃未保存的修改？',
       content:
         kind === 'create'
-          ? '当前页面上未保存的结果和参数修改会被覆盖。云端已保存的策略会保留。'
-          : '当前页面上未保存的结果和参数修改会被覆盖。',
+          ? '当前未保存的参数修改与计算结果将会丢失，已保存的策略不受影响。'
+          : '当前未保存的参数修改与计算结果将会丢失。',
       icon: null,
       okText: kind === 'create' ? '放弃并新建' : '放弃并打开',
       okButtonProps: { danger: true },
       autoFocusButton: null,
-      cancelText: '取消',
+      cancelText: '继续编辑',
       onOk: onConfirm,
     }).then(() => undefined, () => undefined);
   };
@@ -517,7 +517,7 @@ function GridStrategyPageInner() {
       ? '登录以查看我的策略'
       : '登录以保存网格策略';
   const loginDescription =
-    '使用 GitHub 账号登录后即可保存和管理网格策略。任意已登录 GitHub 账号均可使用，不限家庭白名单。';
+    '使用任意 GitHub 账号登录后，即可保存并管理网格策略。';
 
   return (
     <div className="relative">
@@ -528,7 +528,7 @@ function GridStrategyPageInner() {
               网格交易策略
             </h1>
             <p className="mt-1.5 max-w-2xl text-[13px] text-[var(--muted-foreground)]">
-              配置价格边界与弹药，生成档位并查看资金压力与收益推演
+              配置价格区间与资金系数，生成档位并查看资金压力与收益推演
             </p>
           </div>
           <div className="grid-header-actions">
@@ -612,7 +612,7 @@ function GridStrategyPageInner() {
                   className="grid-card space-y-3 p-4 sm:p-6"
                   role="status"
                   aria-busy="true"
-                  aria-label="正在核验登录状态"
+                  aria-label="正在验证登录状态"
                 >
                   {[0, 1, 2, 3, 4].map(index => (
                     <div

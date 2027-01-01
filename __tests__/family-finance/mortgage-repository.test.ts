@@ -134,10 +134,10 @@ describe('FamilyFinanceRepository mortgage', () => {
     const { client } = createMortgageClient({ userId: null });
     const repo = new FamilyFinanceRepository(client);
 
-    await expect(repo.getMortgagePlan()).rejects.toThrow('未登录');
+    await expect(repo.getMortgagePlan()).rejects.toThrow('登录状态已失效，请重新登录');
     await expect(
       repo.upsertMortgagePlan(createDefaultMortgagePlanPayload())
-    ).rejects.toThrow('未登录');
+    ).rejects.toThrow('登录状态已失效，请重新登录');
     expect(client.from).not.toHaveBeenCalled();
   });
 
@@ -156,7 +156,7 @@ describe('FamilyFinanceRepository mortgage', () => {
         expectedUpdatedAt: null,
         expectedUserId: '',
       })
-    ).rejects.toThrow('登录账号已切换或尚未绑定');
+    ).rejects.toThrow('登录账号已变更');
   });
 
   it('读取到布尔值/数组等非数字金额时拒绝隐式强转并抛出 CorruptMortgagePlanError', async () => {
@@ -241,9 +241,81 @@ describe('FamilyFinanceRepository mortgage', () => {
     ).rejects.toThrow(CorruptMortgagePlanError);
   });
 
+  it('读写 linkedLedgerItemId：缺键保持 undefined，null 解绑，空串归一，非法类型拒绝', async () => {
+    const legacy = makeValidRow();
+    const { client: legacyClient } = createMortgageClient({ selectRow: legacy });
+    const legacyPlan = await new FamilyFinanceRepository(legacyClient).getMortgagePlan();
+    expect(legacyPlan?.commercialConfig.linkedLedgerItemId).toBeUndefined();
+    expect(
+      Object.prototype.hasOwnProperty.call(
+        legacyPlan?.commercialConfig ?? {},
+        'linkedLedgerItemId'
+      )
+    ).toBe(false);
+
+    const bound = makeValidRow({
+      commercial_config: {
+        ...createDefaultMortgagePlanPayload().commercialConfig,
+        linkedLedgerItemId: '  lia-comm  ',
+      },
+      provident_config: {
+        ...createDefaultMortgagePlanPayload().providentConfig,
+        linkedLedgerItemId: null,
+      },
+    });
+    const { client: boundClient } = createMortgageClient({ selectRow: bound });
+    const boundPlan = await new FamilyFinanceRepository(boundClient).getMortgagePlan();
+    expect(boundPlan?.commercialConfig.linkedLedgerItemId).toBe('lia-comm');
+    expect(boundPlan?.providentConfig.linkedLedgerItemId).toBeNull();
+
+    const emptyId = makeValidRow({
+      commercial_config: {
+        ...createDefaultMortgagePlanPayload().commercialConfig,
+        linkedLedgerItemId: '   ',
+      },
+    });
+    const { client: emptyClient } = createMortgageClient({ selectRow: emptyId });
+    const emptyPlan = await new FamilyFinanceRepository(emptyClient).getMortgagePlan();
+    expect(emptyPlan?.commercialConfig.linkedLedgerItemId).toBeNull();
+
+    const badType = makeValidRow({
+      commercial_config: {
+        ...createDefaultMortgagePlanPayload().commercialConfig,
+        linkedLedgerItemId: 12,
+      },
+    });
+    const { client: badClient } = createMortgageClient({ selectRow: badType });
+    await expect(
+      new FamilyFinanceRepository(badClient).getMortgagePlan()
+    ).rejects.toThrow(CorruptMortgagePlanError);
+
+    const payload = createDefaultMortgagePlanPayload();
+    payload.commercialConfig.linkedLedgerItemId = 'lia-comm';
+    payload.providentConfig.linkedLedgerItemId = null;
+    const savedRow = makeValidRow({
+      commercial_config: payload.commercialConfig,
+      provident_config: payload.providentConfig,
+    });
+    const { client: saveClient, upsert } = createMortgageClient({
+      upsertRow: savedRow,
+    });
+    await new FamilyFinanceRepository(saveClient).upsertMortgagePlan(payload);
+    expect(upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        commercial_config: expect.objectContaining({
+          linkedLedgerItemId: 'lia-comm',
+        }),
+        provident_config: expect.objectContaining({
+          linkedLedgerItemId: null,
+        }),
+      }),
+      { onConflict: 'user_id' }
+    );
+  });
+
   it('保存前拦截非法参数、跨账号切换与 RLS 42501 错误', async () => {
     const invalid = createDefaultMortgagePlanPayload();
-    invalid.commercialConfig.principalWan = 0;
+    invalid.commercialConfig.principalWan = -1;
     const { client } = createMortgageClient();
     await expect(
       new FamilyFinanceRepository(client).upsertMortgagePlan(invalid)
@@ -256,7 +328,7 @@ describe('FamilyFinanceRepository mortgage', () => {
         createDefaultMortgagePlanPayload(),
         { expectedUserId: 'user-A' }
       )
-    ).rejects.toThrow('登录账号已切换');
+    ).rejects.toThrow('登录账号已变更');
     expect(client.from).not.toHaveBeenCalled();
 
     const errSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -269,5 +341,33 @@ describe('FamilyFinanceRepository mortgage', () => {
       )
     ).rejects.toThrow('无权保存房贷方案');
     errSpy.mockRestore();
+  });
+
+  it('读写 principalWan 为 0 的方案严格对称且不报损坏', async () => {
+    const payload = createDefaultMortgagePlanPayload();
+    payload.commercialConfig.principalWan = 0;
+    payload.providentConfig.principalWan = 0;
+    const row = makeValidRow({
+      commercial_config: payload.commercialConfig,
+      provident_config: payload.providentConfig,
+    });
+    const { client: saveClient, upsert } = createMortgageClient({ upsertRow: row });
+    const saved = await new FamilyFinanceRepository(saveClient).upsertMortgagePlan(
+      payload
+    );
+    expect(upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        commercial_config: expect.objectContaining({ principalWan: 0 }),
+        provident_config: expect.objectContaining({ principalWan: 0 }),
+      }),
+      { onConflict: 'user_id' }
+    );
+    expect(saved.commercialConfig.principalWan).toBe(0);
+    expect(saved.providentConfig.principalWan).toBe(0);
+
+    const { client: readClient } = createMortgageClient({ selectRow: row });
+    const loaded = await new FamilyFinanceRepository(readClient).getMortgagePlan();
+    expect(loaded?.commercialConfig.principalWan).toBe(0);
+    expect(loaded?.providentConfig.principalWan).toBe(0);
   });
 });

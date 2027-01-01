@@ -14,6 +14,7 @@ import {
   Space,
   Tag,
 } from 'antd';
+import type { FamilyLedgerItem } from '@/types/family-finance';
 import type {
   LoanMode,
   LoanTrackKind,
@@ -45,6 +46,8 @@ export interface TrackDraft {
   ratePct: number | null;
   method: RepaymentMethod;
   firstPaymentDate: string;
+  /** string=显式绑定，null=显式解绑，undefined=老存档自动匹配 */
+  linkedLedgerItemId?: string | null;
 }
 
 export interface MortgagePlanDraft {
@@ -86,7 +89,7 @@ function validateTrackDraft(
   if (
     t.principalWan === null ||
     !Number.isFinite(t.principalWan) ||
-    t.principalWan <= 0 ||
+    t.principalWan < 0 ||
     t.principalWan > 5000
   ) {
     setErr('principalWan', '请输入 0–5,000 万元之间的贷款金额');
@@ -142,6 +145,9 @@ interface TrackCardProps {
   value: TrackDraft;
   errors: TrackFieldErrors;
   onChange: (next: TrackDraft) => void;
+  liabilityItems: FamilyLedgerItem[];
+  occupiedByOther: { id: string; label: string } | null;
+  autoMatchedId: string | null;
 }
 
 /** 单条贷款（商业贷款 / 公积金贷款）合同参数配置卡。 */
@@ -153,8 +159,20 @@ function TrackConfigCard({
   value,
   errors,
   onChange,
+  liabilityItems,
+  occupiedByOther,
+  autoMatchedId,
 }: TrackCardProps) {
   const prefix = `mortgage-${track}`;
+  const selectValue =
+    typeof value.linkedLedgerItemId === 'string' &&
+    value.linkedLedgerItemId.trim() !== ''
+      ? value.linkedLedgerItemId
+      : value.linkedLedgerItemId === undefined
+        ? autoMatchedId ?? undefined
+        : undefined;
+  const showAutoMatchHint =
+    value.linkedLedgerItemId === undefined && Boolean(autoMatchedId);
 
   return (
     <Card
@@ -193,7 +211,7 @@ function TrackConfigCard({
             testId={`${prefix}-principal`}
             value={value.principalWan}
             onChange={v => onChange({ ...value, principalWan: v })}
-            min={0.0001}
+            min={0}
             max={5000}
             step={5}
             suffix="万元"
@@ -205,7 +223,7 @@ function TrackConfigCard({
             <div className="mortgage-field-error" role="alert">
               {errors.principalWan}
             </div>
-          ) : value.principalWan !== null && value.principalWan > 0 ? (
+          ) : value.principalWan !== null && value.principalWan >= 0 ? (
             <div className="mt-1 text-xs text-slate-400">
               <FamilyAmountText amount={round2(value.principalWan * 10000)} />
             </div>
@@ -283,7 +301,7 @@ function TrackConfigCard({
             label="首次扣款日"
             required
             htmlFor={`${prefix}-firstPaymentDate`}
-            tooltip="银行第一次扣还月供的日期，用于确定每月固定扣款日与各期计息起止"
+            tooltip="银行第一次扣还月供的日期，用于确定每月固定扣款日与各期计息起止（放款日默认按首次扣款日减 1 个月推算）"
           />
           <DatePicker
             id={`${prefix}-firstPaymentDate`}
@@ -312,7 +330,7 @@ function TrackConfigCard({
         <MortgageFieldLabel
           label="还款方式"
           required
-          tooltip="放款日按银行常规口径默认取「首次扣款日减 1 个月」；等额本息每期还款总额固定，等额本金每期归还固定本金、月供逐月递减"
+          tooltip="等额本息每期还款总额固定；等额本金每期归还固定本金，月供逐月递减"
         />
         <Segmented
           block
@@ -323,6 +341,43 @@ function TrackConfigCard({
             { label: '等额本金', value: 'equal_principal' },
           ]}
         />
+      </div>
+
+      <div className="mt-3">
+        <MortgageFieldLabel
+          label="联动财务总览负债"
+          htmlFor={`${prefix}-linked-ledger`}
+          tooltip="关联后将以本页算出的剩余贷款余额为准，自动同步更新财务总览与资产记账中的对应负债"
+        />
+        <Select
+          id={`${prefix}-linked-ledger`}
+          data-testid={`${prefix}-linked-ledger`}
+          allowClear
+          className="w-full"
+          placeholder="选择要同步的负债条目（不选则不联动）"
+          value={selectValue}
+          options={liabilityItems.map(item => {
+            const occupied = occupiedByOther?.id === item.id;
+            return {
+              value: item.id,
+              label: occupied
+                ? `${item.name}（已被${occupiedByOther.label}绑定）`
+                : item.name,
+              disabled: occupied,
+            };
+          })}
+          onChange={next =>
+            onChange({
+              ...value,
+              linkedLedgerItemId: typeof next === 'string' ? next : null,
+            })
+          }
+        />
+        {showAutoMatchHint ? (
+          <div className="mt-1 text-xs text-slate-400">
+            已按名称自动匹配，点击「保存方案」即可保存关联
+          </div>
+        ) : null}
       </div>
     </Card>
   );
@@ -335,7 +390,7 @@ interface RateChangesCardProps {
   onChange: (next: MortgageRateChange[]) => void;
 }
 
-/** 利率调整记录卡片（支持按轨手工新增与删除，同轨同日重复拦截，重置时自动清理子表单）。 */
+/** 利率调整记录卡片（支持按轨手工新增与删除，同轨同日重复拦截，重读云端方案时自动清理子表单）。 */
 function RateChangesCard({
   loanMode,
   rateChanges,
@@ -601,7 +656,7 @@ function PrepaymentsCard({
     setErr(null);
   };
 
-  // 重置或重新读云端方案时立刻关闭正在编辑的子表单
+  // 重新读云端方案时立刻关闭正在编辑的子表单
   useEffect(() => {
     closeForm();
   }, [resetCounter]);
@@ -715,7 +770,7 @@ function PrepaymentsCard({
           </Checkbox>
           {!formDraft ? (
             <Button size="small" type="link" onClick={openCreate}>
-              + 添加
+              + 添加记录
             </Button>
           ) : null}
         </Space>
@@ -753,7 +808,7 @@ function PrepaymentsCard({
                         color={item.source === 'planned' ? 'purple' : 'default'}
                         className="m-0"
                       >
-                        {item.source === 'planned' ? '计划试算' : '历史已还'}
+                        {item.source === 'planned' ? '计划还款' : '历史已还'}
                       </Tag>
                       {loanMode === 'combo' ? (
                         <Tag
@@ -785,7 +840,7 @@ function PrepaymentsCard({
                           ? `早于放款日未执行（实际抵扣 ${formatCny(0, { visible })}）`
                           : exec.actualPrincipalYuan <= 0.005
                             ? `该笔贷款在此前已结清（实际抵扣 ${formatCny(0, { visible })}）`
-                            : `超出当日余本，实际抵扣 ${formatCny(exec.actualPrincipalYuan, { visible })}`}
+                            : `超出当日剩余本金，实际抵扣 ${formatCny(exec.actualPrincipalYuan, { visible })}`}
                       </div>
                     ) : null}
                   </div>
@@ -819,7 +874,7 @@ function PrepaymentsCard({
       {formDraft ? (
         <div className="mt-3 space-y-2.5 rounded-lg border border-indigo-100 bg-indigo-50/30 p-3">
           <div className="text-xs font-semibold text-slate-700">
-            {formDraft.editingId ? '编辑提前还款记录' : '新增提前还款记录'}
+            {formDraft.editingId ? '编辑提前还款记录' : '添加提前还款记录'}
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {loanMode === 'combo' ? (
@@ -850,7 +905,7 @@ function PrepaymentsCard({
                 }
                 options={[
                   { label: '历史已还', value: 'history' },
-                  { label: '计划试算', value: 'planned' },
+                  { label: '计划还款', value: 'planned' },
                 ]}
               />
             </div>
@@ -929,6 +984,25 @@ interface MortgageConfigPanelProps {
   onChange: (next: MortgagePlanDraft) => void;
   onSavePrepayment: (item: MortgagePrepayment, isEdit: boolean) => void;
   onDeletePrepayment: (item: MortgagePrepayment) => void;
+  liabilityItems?: FamilyLedgerItem[];
+  autoMatchedIds?: { commercial: string | null; provident: string | null };
+}
+
+function occupiedBinding(
+  draftValue: TrackDraft,
+  autoMatchedId: string | null,
+  label: string
+): { id: string; label: string } | null {
+  if (
+    typeof draftValue.linkedLedgerItemId === 'string' &&
+    draftValue.linkedLedgerItemId.trim() !== ''
+  ) {
+    return { id: draftValue.linkedLedgerItemId, label };
+  }
+  if (draftValue.linkedLedgerItemId === undefined && autoMatchedId) {
+    return { id: autoMatchedId, label };
+  }
+  return null;
 }
 
 /** 左侧参数配置总栏：贷款模式切换 + 商贷/公积金卡片 + 调息记录 + 提前还款记录。 */
@@ -940,7 +1014,19 @@ export function MortgageConfigPanel({
   onChange,
   onSavePrepayment,
   onDeletePrepayment,
+  liabilityItems = [],
+  autoMatchedIds = { commercial: null, provident: null },
 }: MortgageConfigPanelProps) {
+  const commercialOccupied = occupiedBinding(
+    draft.commercial,
+    autoMatchedIds.commercial,
+    '商贷'
+  );
+  const providentOccupied = occupiedBinding(
+    draft.provident,
+    autoMatchedIds.provident,
+    '公积金'
+  );
   return (
     <div className="space-y-4">
       <Card size="small" className="family-finance-section-card">
@@ -975,6 +1061,9 @@ export function MortgageConfigPanel({
           value={draft.commercial}
           errors={validation.commercial}
           onChange={commercial => onChange({ ...draft, commercial })}
+          liabilityItems={liabilityItems}
+          occupiedByOther={providentOccupied}
+          autoMatchedId={autoMatchedIds.commercial}
         />
       ) : null}
 
@@ -987,6 +1076,9 @@ export function MortgageConfigPanel({
           value={draft.provident}
           errors={validation.provident}
           onChange={provident => onChange({ ...draft, provident })}
+          liabilityItems={liabilityItems}
+          occupiedByOther={commercialOccupied}
+          autoMatchedId={autoMatchedIds.provident}
         />
       ) : null}
 

@@ -498,7 +498,7 @@ describe('GridTradeJournal', () => {
     await act(async () => setNativeInputValue(qtyInput, '1200'));
     await submitEditModal();
     expect(onEdit).not.toHaveBeenCalled();
-    expect(document.body.textContent).toContain('可卖上限 1000');
+    expect(document.body.textContent).toContain('当前持仓 1,000');
 
     await act(async () => {
       setNativeInputValue(priceInput, '1.150');

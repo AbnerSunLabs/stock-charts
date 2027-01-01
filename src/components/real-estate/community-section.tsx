@@ -173,7 +173,7 @@ export function CommunitySection({
             所有记录均严格按个人提供的「西安房小团」微信小程序截图录入，仅对已登录账号开放查看。
           </p>
           <p>
-            单价按截图从万元/㎡换算为元/㎡，“≈”表示约数，“—”表示原图未提供；比较单价时建议结合楼层、装修与户型综合判断。
+            单价按截图从万元/㎡换算为元/㎡，「≈」表示约数，「—」表示原图未提供；比较单价时建议结合楼层、装修与户型综合判断。
           </p>
         </>
       }
@@ -228,7 +228,7 @@ export function CommunitySection({
         <>
           <div className="re-legend-row">
             <span className="re-meta" style={{ marginRight: 'auto' }}>
-              成交单价（元/㎡）　共 {rows.length} 条记录
+              成交单价（元/㎡） · 共 {rows.length} 条记录
             </span>
             {estates.map((name) => (
               <span
@@ -313,7 +313,7 @@ export function CommunitySection({
               </ResponsiveContainer>
             ) : (
               <div className="re-meta" style={{ padding: '48px 0', textAlign: 'center' }}>
-                没有符合筛选条件的成交记录
+                暂无符合当前筛选条件的成交记录，可调整筛选条件查看
               </div>
             )}
           </div>
@@ -351,7 +351,7 @@ export function CommunitySection({
                         >
                           {row.community_name}
                         </td>
-                        <td>{row.area_sqm}㎡</td>
+                        <td>{row.area_sqm} ㎡</td>
                         <td>
                           <strong>{row.total_price_wan} 万元</strong>
                         </td>
@@ -363,7 +363,7 @@ export function CommunitySection({
                     ))
                   ) : (
                     <tr>
-                      <td colSpan={6}>没有符合筛选条件的成交记录。</td>
+                      <td colSpan={6}>暂无符合当前筛选条件的成交记录，可调整筛选条件查看</td>
                     </tr>
                   )}
                 </tbody>

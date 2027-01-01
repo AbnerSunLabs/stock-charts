@@ -99,7 +99,7 @@ function renderRoundsCell(
 ) {
   if (record.kind === 'group') {
     if (expandedRowKeys.includes(record.key)) {
-      return <span className="text-[var(--muted-foreground)]">-</span>;
+      return <span className="text-[var(--muted-foreground)]">—</span>;
     }
     return (
       <RoundsTag
@@ -701,7 +701,7 @@ export function GridResultTable({
         >
           <Download className="h-3.5 w-3.5" aria-hidden />
           {/* 导出进行中文案原位替换，交代「正在导出图片」 */}
-          {isDownloading ? '导出中…' : '下载表格'}
+          {isDownloading ? '导出中…' : '导出表格图片'}
         </button>
       </div>
 

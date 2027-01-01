@@ -40,9 +40,9 @@ describe('normalizeOAuthRedirectPath', () => {
 
 describe('LoginModal 默认文案', () => {
   it('未传 title/description 时保留家庭财务文案', () => {
-    expect(DEFAULT_LOGIN_MODAL_TITLE).toBe('登录以使用家庭财务');
-    expect(DEFAULT_LOGIN_MODAL_DESCRIPTION).toContain('家庭账号');
+    expect(DEFAULT_LOGIN_MODAL_TITLE).toBe('登录家庭财务');
     expect(DEFAULT_LOGIN_MODAL_DESCRIPTION).toContain('已授权');
+    expect(DEFAULT_LOGIN_MODAL_DESCRIPTION).toContain('请登录后使用');
   });
 });
 

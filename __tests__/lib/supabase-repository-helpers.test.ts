@@ -87,7 +87,7 @@ describe('family-finance mappers 运行时枚举校验', () => {
         created_at: '2026-01-01',
         updated_at: '2026-01-01',
       })
-    ).toThrow('成员角色枚举非法');
+    ).toThrow('成员角色数据异常，请刷新页面重试');
 
     expect(() =>
       mapLedgerItem({
@@ -102,7 +102,7 @@ describe('family-finance mappers 运行时枚举校验', () => {
         created_at: '2026-01-01',
         updated_at: '2026-01-01',
       })
-    ).toThrow('账目分类枚举非法');
+    ).toThrow('账目分类数据异常，请刷新页面重试');
 
     expect(() =>
       mapPolicy({
@@ -117,6 +117,6 @@ describe('family-finance mappers 运行时枚举校验', () => {
         created_at: '2026-01-01',
         updated_at: '2026-01-01',
       })
-    ).toThrow('保单状态枚举非法');
+    ).toThrow('保单状态数据异常，请刷新页面重试');
   });
 });

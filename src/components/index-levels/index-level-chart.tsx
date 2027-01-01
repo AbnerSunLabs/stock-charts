@@ -555,7 +555,7 @@ export function IndexLevelChart({
         ) : phase === "error" ? (
           <ChartError label={errorLabel} onRetry={onRetry} />
         ) : rows.length < 2 ? (
-          <ChartEmpty label={rows.length === 0 ? "当前时间范围暂无走势数据" : "数据点不足，暂无法绘制折线"} />
+          <ChartEmpty label={rows.length === 0 ? "当前时间范围暂无走势数据，可切换更长时间范围查看" : "当前区间数据点不足，可切换时间范围查看"} />
         ) : (
           <>
             {zoomed ? (
@@ -1127,19 +1127,19 @@ function TipBody({
   const cumulative = base === 0 ? 0 : (point.close / base - 1) * 100;
   const fromPeak = peak > 0 ? (point.close / peak - 1) * 100 : 0;
   const cumulativeStart = rangePoints[0]?.tradeDate ?? point.tradeDate;
-  const cumulativeLabel = `自${cumulativeStart}以来累计涨跌`;
+  const cumulativeLabel = `自 ${slashDate(cumulativeStart)} 以来累计涨跌`;
   const summary = (
     <>
       <div>
-        <em>收盘价{indexTip ? ":" : ""}</em>
+        <em>收盘价{indexTip ? "：" : ""}</em>
         {fmtClose(point.close, digits)}
       </div>
       <div>
-        <em>{cumulativeLabel}{indexTip ? ":" : ""}</em>
+        <em>{cumulativeLabel}{indexTip ? "：" : ""}</em>
         <Pct value={cumulative} />
       </div>
       <div>
-        <em>距离最高点（{peakDate}）{indexTip ? ":" : ""}</em>
+        <em>距离最高点（{slashDate(peakDate)}）{indexTip ? "：" : ""}</em>
         <Pct value={fromPeak} />
       </div>
     </>
@@ -1151,9 +1151,9 @@ function TipBody({
           <i className="tip-dot title" />
           <div>
             <div className="tip-title">
-              <b>{name}</b> <span className="tip-code">({code})</span>
+              <b>{name}</b> <span className="tip-code">（{code}）</span>
             </div>
-            <div className="tip-date">{point.tradeDate}</div>
+            <div className="tip-date">{slashDate(point.tradeDate)}</div>
           </div>
         </div>
       ) : (
@@ -1161,10 +1161,10 @@ function TipBody({
           <div className="tip-title">
             <i className="tip-dot" />
             <b>
-              {name} ({code})
+              {name}（{code}）
             </b>
           </div>
-          <div className="tip-date">{point.tradeDate}</div>
+          <div className="tip-date">{slashDate(point.tradeDate)}</div>
         </>
       )}
       {indexTip ? (
@@ -1204,7 +1204,7 @@ function SaluteNote({ salute, digits }: { salute: SaluteHover; digits: number })
       </div>
       {sell && salute.portion != null ? (
         <div>
-          <em>致敬卖出分割：</em>
+          <em>本次卖出占比：</em>
           {salute.portion}%
         </div>
       ) : null}
@@ -1261,21 +1261,21 @@ function PeNote({ stats }: { stats: PeHoverStats }) {
         <i className="dot gold" />
         <div>
           <div>
-            <b>市盈率:</b> {stats.peTtm.toFixed(2)}
+            <b>市盈率：</b> {stats.peTtm.toFixed(2)}
           </div>
-          <div className="sub">历史分位: {stats.historyRank.toFixed(2)}%</div>
-          <div className="sub">五年分位: {stats.fiveYearRank.toFixed(2)}%</div>
-          <div className="sub">十年分位: {stats.tenYearRank.toFixed(2)}%</div>
+          <div className="sub">历史分位： {stats.historyRank.toFixed(2)}%</div>
+          <div className="sub">5 年分位： {stats.fiveYearRank.toFixed(2)}%</div>
+          <div className="sub">10 年分位： {stats.tenYearRank.toFixed(2)}%</div>
         </div>
       </div>
       <div className="tip-pe-group">
         <i className="dot pink" />
         <div>
           <div>
-            <b>市盈五年均值:</b> {stats.fiveYearMean.toFixed(2)}
+            <b>市盈率 5 年均值：</b> {stats.fiveYearMean.toFixed(2)}
           </div>
           <div className="sub">
-            现值偏离: <Pct value={stats.fiveYearGap} />
+            现值偏离： <Pct value={stats.fiveYearGap} />
           </div>
         </div>
       </div>
@@ -1283,10 +1283,10 @@ function PeNote({ stats }: { stats: PeHoverStats }) {
         <i className="dot brown" />
         <div>
           <div>
-            <b>市盈十年均值:</b> {stats.tenYearMean.toFixed(2)}
+            <b>市盈率 10 年均值：</b> {stats.tenYearMean.toFixed(2)}
           </div>
           <div className="sub">
-            现值偏离: <Pct value={stats.tenYearGap} />
+            现值偏离： <Pct value={stats.tenYearGap} />
           </div>
         </div>
       </div>

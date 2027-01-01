@@ -1,6 +1,12 @@
 'use client';
 
-import dynamic from 'next/dynamic';
+import {
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+} from 'recharts';
 import {
   FOUR_POT_LABELS,
   STRUCTURE_FOUR_POTS,
@@ -11,18 +17,9 @@ import { FAMILY_STRUCTURE_COLORS } from '@/lib/family-finance/chart-colors';
 import { useFamilyAmountVisibility } from '@/components/family/family-amount-visibility';
 import { FamilyAmountText } from '@/components/family/family-amount-text';
 import { FamilyChartAmountFade } from '@/components/family/family-chart-amount-fade';
-import { useFamilyChartAnimate } from '@/components/family/family-motion';
 
-const Pie = dynamic(() => import('@ant-design/charts').then(mod => mod.Pie), {
-  ssr: false,
-  /* 状态变化：图表库异步加载占位——与成图高度对齐 */
-  loading: () => <div className="motion-skeleton h-[320px] rounded-lg" />,
-});
-
-/** 活钱 / 稳钱 / 长钱 固定配色（与桑基图、资产历史折线同源）。 */
+/** 活钱 / 稳钱 / 长钱 固定配色（与桑基图、资产历史折线同源，对齐楼市观察 SHARP_PALETTE）。 */
 const STRUCTURE_COLORS = FAMILY_STRUCTURE_COLORS;
-
-const STRUCTURE_COLOR_DOMAIN = STRUCTURE_FOUR_POTS.map(pot => FOUR_POT_LABELS[pot]);
 
 interface FamilyAssetStructurePieProps {
   shares: FourPotShare[];
@@ -34,6 +31,7 @@ interface FamilyAssetStructurePieProps {
 interface StructurePieDatum {
   type: string;
   value: number;
+  color: string;
   totalAssetRatio: number | null;
 }
 
@@ -45,10 +43,51 @@ function formatPercent(value: number | null): string {
   }).format(value);
 }
 
-/**
- * 环图本体：单独成组件以读取 FamilyChartAmountFade 提供的「延迟金额可见性」，
- * 使 tooltip formatter 在容器淡出到底后才切换（G2 原地 update，不重挂载）。
- */
+/** 刊物白纸风 Tooltip（对齐楼市观察 .re-tooltip）。 */
+function StructurePieTooltip({
+  active,
+  payload,
+  amountsVisible,
+}: {
+  active?: boolean;
+  payload?: ReadonlyArray<{ payload?: StructurePieDatum }>;
+  amountsVisible: boolean;
+}) {
+  if (!active) return null;
+  const row = payload?.[0]?.payload;
+  if (!row) return null;
+
+  return (
+    <div
+      className="family-editorial-tooltip"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+    >
+      <div className="family-editorial-tooltip__head">
+        <span>{row.type}</span>
+        <span className="family-editorial-tooltip__date">
+          {formatPercent(row.totalAssetRatio)}
+        </span>
+      </div>
+      <div className="family-editorial-tooltip__row">
+        <span className="family-editorial-tooltip__label">
+          <span
+            className="family-editorial-tooltip__chip"
+            style={{ backgroundColor: row.color }}
+            aria-hidden="true"
+          />
+          金额
+        </span>
+        <span className="family-editorial-tooltip__val">
+          {formatCny(row.value, { visible: amountsVisible })}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** 环图本体：读取 FamilyChartAmountFade 提供的延迟金额可见性，避免显隐切换重挂载。 */
 function StructurePieChart({
   data,
   height,
@@ -57,50 +96,52 @@ function StructurePieChart({
   height: number;
 }) {
   const amountsVisible = useFamilyAmountVisibility();
-  const chartAnimate = useFamilyChartAnimate();
 
   return (
-    <Pie
-      data={data}
-      angleField="value"
-      colorField="type"
-      radius={0.96}
-      innerRadius={0.6}
-      height={height}
-      animate={chartAnimate}
-      paddingLeft={8}
-      paddingRight={8}
-      scale={{
-        color: {
-          // 固定 domain，避免缺桶时颜色错位（如仅有稳钱时误用蓝色）
-          domain: STRUCTURE_COLOR_DOMAIN,
-          range: [...STRUCTURE_COLORS],
-        },
-      }}
-      label={false}
-      legend={false}
-      tooltip={{
-        title: (d: { type?: string; totalAssetRatio?: number | null }) =>
-          `${d.type ?? ''} ${formatPercent(d.totalAssetRatio ?? null)}`.trim(),
-        items: [
-          {
-            field: 'value',
-            name: '金额',
-            valueFormatter: (v: number) =>
-              formatCny(Number(v), { visible: amountsVisible }),
-          },
-        ],
-      }}
-      interaction={{ elementHighlight: true }}
-    />
+    <div
+      className="family-editorial-chart-wrap w-full"
+      style={{ height }}
+    >
+      <ResponsiveContainer width="100%" height="100%">
+        <PieChart>
+          <Pie
+            data={data}
+            dataKey="value"
+            nameKey="type"
+            cx="50%"
+            cy="50%"
+            innerRadius="58%"
+            outerRadius="88%"
+            paddingAngle={1.5}
+            stroke="#ffffff"
+            strokeWidth={1.5}
+            isAnimationActive={false}
+          >
+            {data.map(entry => (
+              <Cell key={entry.type} fill={entry.color} />
+            ))}
+          </Pie>
+          <Tooltip
+            content={props => (
+              <StructurePieTooltip
+                active={props.active}
+                payload={
+                  props.payload as
+                    | ReadonlyArray<{ payload?: StructurePieDatum }>
+                    | undefined
+                }
+                amountsVisible={amountsVisible}
+              />
+            )}
+          />
+        </PieChart>
+      </ResponsiveContainer>
+    </div>
   );
 }
 
 /**
- * 资产结构环图：按活钱/稳钱/长钱，右侧标签同时展示类别与金额。
- * 金额显隐：图表区走 FamilyChartAmountFade 统一淡切；右侧标签金额走
- * FamilyAmountText 的 blur+opacity 淡切（同宽掩码不抖布局）。
- * @see https://ant-design-charts.antgroup.com/examples/statistics/pie/#basic-donut
+ * 资产结构环图：按活钱/稳钱/长钱展示占比（对齐「楼市观察」刊物白纸风规范）。
  */
 export function FamilyAssetStructurePie({
   shares,
@@ -112,6 +153,7 @@ export function FamilyAssetStructurePie({
   const data: StructurePieDatum[] = shares.map(s => ({
     type: FOUR_POT_LABELS[s.fourPot],
     value: s.amount,
+    color: STRUCTURE_COLORS[STRUCTURE_FOUR_POTS.indexOf(s.fourPot)] ?? STRUCTURE_COLORS[0],
     totalAssetRatio: totalAssets > 0 ? s.amount / totalAssets : null,
   }));
 
@@ -131,18 +173,18 @@ export function FamilyAssetStructurePie({
           return (
             <div key={share.fourPot} className="flex items-start gap-2">
               <span
-                className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
+                className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-[1.5px]"
                 style={{ backgroundColor: color }}
                 aria-hidden
               />
               <div>
-                <div className="flex items-baseline gap-1.5 text-sm text-[var(--text-secondary)]">
+                <div className="flex items-baseline gap-1.5 text-sm text-[#525866]">
                   <span>{FOUR_POT_LABELS[share.fourPot]}</span>
-                  <span className="text-xs tabular-nums text-[var(--text-muted)]">
+                  <span className="text-xs tabular-nums text-[#858c99]">
                     {formatPercent(totalAssetRatio)}
                   </span>
                 </div>
-                <div className="family-finance-monetary-value text-sm font-medium text-[var(--text-primary)]">
+                <div className="family-finance-monetary-value text-sm font-semibold text-[#1a1a1a]">
                   <FamilyAmountText amount={share.amount} />
                 </div>
               </div>

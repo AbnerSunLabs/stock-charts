@@ -151,13 +151,13 @@ test.describe('网格策略', () => {
     await page.locator('#basePrice').fill('1.25');
     await page.keyboard.press('Escape');
     await expect(page.locator('.grid-summary-bar__dirty-chip')).toBeVisible();
-    await expect(page.getByRole('button', { name: '去重新生成' })).toBeVisible();
+    await expect(page.locator('.grid-summary-bar__regen')).toBeVisible();
 
-    await page.getByRole('button', { name: '去重新生成' }).click();
+    await page.locator('.grid-summary-bar__regen').click();
     await expect(
-      page.getByRole('button', { name: '重新生成', exact: true })
+      page.locator('.grid-params-drawer').getByRole('button', { name: '重新生成', exact: true })
     ).toBeVisible();
-    await page.getByRole('button', { name: '重新生成', exact: true }).click();
+    await page.locator('.grid-params-drawer').getByRole('button', { name: '重新生成', exact: true }).click();
     await expect(page.getByText('网格计算结果')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('button', { name: '修改参数' })).toBeVisible();
   });
@@ -225,7 +225,7 @@ test.describe('网格策略', () => {
     await expect(page.getByText('网格计算结果')).toBeVisible({ timeout: 15_000 });
 
     const marketValue = page.getByText('市值', { exact: true });
-    const downloadBtn = page.getByRole('button', { name: '下载表格' });
+    const downloadBtn = page.getByRole('button', { name: '导出表格图片' });
     const table = page.locator('.grid-result-table');
 
     await expect(marketValue).toBeVisible();
@@ -277,7 +277,7 @@ test.describe('网格策略', () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test('下载表格后保持用户手动展开的聚合组', async ({ page }) => {
+  test('导出表格图片后保持用户手动展开的聚合组', async ({ page }) => {
     await openGridPage(page);
     await page.getByRole('button', { name: '生成策略' }).click();
     await expect(page.getByText('网格计算结果')).toBeVisible({ timeout: 15_000 });
@@ -287,7 +287,7 @@ test.describe('网格策略', () => {
     await expandBtn.click();
     await expect(page.getByRole('button', { name: '关闭行' }).first()).toBeVisible();
 
-    await page.getByRole('button', { name: '下载表格' }).click();
+    await page.getByRole('button', { name: '导出表格图片' }).click();
     await expect(page.getByText('已导出表格图片')).toBeVisible({
       timeout: 15_000,
     });
@@ -298,14 +298,14 @@ test.describe('网格策略', () => {
     );
   });
 
-  test('全部收起时下载表格不改变页面展开状态', async ({ page }) => {
+  test('全部收起时导出表格图片不改变页面展开状态', async ({ page }) => {
     await openGridPage(page);
     await page.getByRole('button', { name: '生成策略' }).click();
     await expect(page.getByText('网格计算结果')).toBeVisible({ timeout: 15_000 });
 
     await expect(page.getByRole('button', { name: '关闭行' })).toHaveCount(0);
 
-    await page.getByRole('button', { name: '下载表格' }).click();
+    await page.getByRole('button', { name: '导出表格图片' }).click();
     await expect(page.getByText('已导出表格图片')).toBeVisible({
       timeout: 15_000,
     });
@@ -383,7 +383,7 @@ test.describe('网格策略', () => {
     const saveBtn = dialog.getByRole('button', { name: /保\s*存/ });
     await dialog.locator('#qty').fill('2500');
     await saveBtn.click();
-    await expect(dialog.getByText('不能少于 2800')).toBeVisible();
+    await expect(dialog.getByText('不能少于 2,800')).toBeVisible();
     expect(patchPayloads).toHaveLength(0);
 
     await dialog.locator('#price').fill('0.835');

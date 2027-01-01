@@ -1,4 +1,5 @@
 import {
+  buildBalanceTrendWindow,
   filterBalanceSnapshots,
   toBalanceTrendSeries,
 } from '@/lib/family-finance/balance-trend';
@@ -86,5 +87,43 @@ describe('BalanceTrendRange 契约', () => {
   it('仅允许三种范围字面量', () => {
     const ranges: BalanceTrendRange[] = ['90d', '1y', 'all'];
     expect(ranges).toHaveLength(3);
+  });
+});
+
+describe('buildBalanceTrendWindow（前值结转）', () => {
+  it('近90天内无新快照但历史有数据时，自动结转前值铺满窗口不误报空态', () => {
+    const res = buildBalanceTrendWindow(sample, '90d', '2027-01-01');
+    expect(res.carriedOnly).toBe(true);
+    expect(res.latestSnapshotDate).toBe('2026-07-24');
+    expect(res.points).toEqual([
+      { date: '2026-10-03', totalAssets: 120, totalLiabilities: 50, netWorth: 70 },
+      { date: '2027-01-01', totalAssets: 120, totalLiabilities: 50, netWorth: 70 },
+    ]);
+  });
+
+  it('窗口内有快照时同时结转起止边界至今日', () => {
+    const res = buildBalanceTrendWindow(sample, '90d', '2026-08-24');
+    expect(res.carriedOnly).toBe(false);
+    expect(res.points.map(p => p.date)).toEqual([
+      '2026-05-26',
+      '2026-07-24',
+      '2026-08-24',
+    ]);
+    expect(res.points[0].totalAssets).toBe(110);
+    expect(res.points[2].totalAssets).toBe(120);
+  });
+
+  it('传入 liveTotals 时把窗口末日覆写为今日实时合计', () => {
+    const liveTotals = {
+      totalAssets: 200,
+      totalLiabilities: 80,
+      netWorth: 120,
+    };
+    const res = buildBalanceTrendWindow(sample, '90d', '2027-01-01', liveTotals);
+    expect(res.points[res.points.length - 1]).toEqual({
+      date: '2027-01-01',
+      ...liveTotals,
+    });
+    expect(res.points[0].totalLiabilities).toBe(50);
   });
 });

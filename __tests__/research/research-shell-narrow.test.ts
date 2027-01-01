@@ -131,7 +131,7 @@ describe('投研外壳的侧栏', () => {
     expect(rail()?.className).toBe('research-rail is-collapsed');
     const home = rail()?.querySelector('a[href="/"]');
     expect(home?.textContent).toBe('家禾');
-    expect(home?.getAttribute('aria-label')).toBe('家禾首页');
+    expect(home?.getAttribute('aria-label')).toBe('家禾，返回首页');
     expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
     expect(toggle()?.getAttribute('aria-label')).toBe('展开菜单');
 

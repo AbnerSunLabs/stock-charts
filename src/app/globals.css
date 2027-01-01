@@ -551,10 +551,10 @@ body::after {
   background: var(--family-primary);
 }
 
-.family-finance-page .family-finance-primary-action.ant-btn:hover,
-.family-finance-page .family-finance-primary-action.ant-btn:focus-visible,
-.family-finance-page .family-finance-action--primary.ant-btn:hover,
-.family-finance-page .family-finance-action--primary.ant-btn:focus-visible {
+.family-finance-page .family-finance-primary-action.ant-btn:hover:not(:disabled),
+.family-finance-page .family-finance-primary-action.ant-btn:focus-visible:not(:disabled),
+.family-finance-page .family-finance-action--primary.ant-btn:hover:not(:disabled),
+.family-finance-page .family-finance-action--primary.ant-btn:focus-visible:not(:disabled) {
   border-color: var(--family-primary-active) !important;
   color: #fff !important;
   background: var(--family-primary-active) !important;
@@ -567,13 +567,61 @@ body::after {
   background: #fff;
 }
 
-.family-finance-page .family-finance-secondary-action.ant-btn:hover,
-.family-finance-page .family-finance-secondary-action.ant-btn:focus-visible,
-.family-finance-page .family-finance-action--secondary.ant-btn:hover,
-.family-finance-page .family-finance-action--secondary.ant-btn:focus-visible {
+.family-finance-page .family-finance-secondary-action.ant-btn:hover:not(:disabled),
+.family-finance-page .family-finance-secondary-action.ant-btn:focus-visible:not(:disabled),
+.family-finance-page .family-finance-action--secondary.ant-btn:hover:not(:disabled),
+.family-finance-page .family-finance-action--secondary.ant-btn:focus-visible:not(:disabled) {
   border-color: var(--family-border-selected) !important;
   color: var(--family-primary-ink) !important;
   background: var(--family-selection-bg) !important;
+}
+
+.family-finance-page .family-finance-primary-action.ant-btn:disabled,
+.family-finance-page .family-finance-secondary-action.ant-btn:disabled,
+.family-finance-page .family-finance-action--primary.ant-btn:disabled,
+.family-finance-page .family-finance-action--secondary.ant-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.family-finance-page .ant-btn-sm:not(.ant-btn-link):not(.ant-btn-text) {
+  height: 28px;
+  padding-inline: 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.family-finance-page .ant-btn-sm.ant-btn-primary:not(.ant-btn-link):not(.ant-btn-text) {
+  border-color: var(--family-primary);
+  color: #fff;
+  background: var(--family-primary);
+}
+
+.family-finance-page .ant-btn-sm.ant-btn-primary:not(.ant-btn-link):not(.ant-btn-text):hover:not(:disabled),
+.family-finance-page .ant-btn-sm.ant-btn-primary:not(.ant-btn-link):not(.ant-btn-text):focus-visible:not(:disabled) {
+  border-color: var(--family-primary-active) !important;
+  color: #fff !important;
+  background: var(--family-primary-active) !important;
+}
+
+.family-finance-page .ant-btn-sm.ant-btn-default:not(.ant-btn-link):not(.ant-btn-text) {
+  border-color: var(--family-hairline);
+  color: var(--family-ink);
+  background: #fff;
+}
+
+.family-finance-page .ant-btn-sm.ant-btn-default:not(.ant-btn-link):not(.ant-btn-text):hover:not(:disabled),
+.family-finance-page .ant-btn-sm.ant-btn-default:not(.ant-btn-link):not(.ant-btn-text):focus-visible:not(:disabled) {
+  border-color: var(--family-border-selected) !important;
+  color: var(--family-primary-ink) !important;
+  background: var(--family-selection-bg) !important;
+}
+
+.family-finance-page .ant-btn-sm:not(.ant-btn-link):not(.ant-btn-text):disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
 }
 
 .family-finance-page .family-finance-section-card.ant-card,
@@ -692,8 +740,29 @@ body::after {
 .family-finance-page.family-overview-page .family-overview-kpi-stack {
   display: flex;
   flex-direction: column;
+  flex: 1;
+  height: 100%;
   gap: 16px;
   width: 100%;
+}
+
+.family-finance-page.family-overview-page .family-overview-kpi-stack > .family-finance-metric.ant-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.family-finance-page.family-overview-page .family-overview-kpi-stack > .family-finance-metric > .ant-card-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.family-finance-page.family-overview-page .family-overview-kpi-stack .family-finance-metric__content {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .family-finance-page.family-overview-page .family-balance-trend-card.ant-card {
@@ -831,12 +900,12 @@ body::after {
 }
 
 .family-finance-page.family-overview-page .family-mental-account-item {
-  padding: 12px;
+  min-width: 0;
+  padding: 14px 16px;
   border: 1px solid var(--family-hairline);
   border-radius: 12px;
   background: var(--family-surface-soft);
-  break-inside: avoid;
-  margin-bottom: 12px;
+  overflow: hidden;
 }
 
 .family-finance-page.family-overview-page .family-mental-account-item .ant-space {
@@ -868,19 +937,14 @@ body::after {
 }
 
 .family-finance-page.family-overview-page .family-mental-accounts-waterfall {
-  column-count: 1;
-  column-gap: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
 }
 
-@media (min-width: 992px) {
+@media (min-width: 768px) {
   .family-finance-page.family-overview-page .family-mental-accounts-waterfall {
-    column-count: 2;
-  }
-}
-
-@media (min-width: 1600px) {
-  .family-finance-page.family-overview-page .family-mental-accounts-waterfall {
-    column-count: 3;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -893,6 +957,10 @@ body::after {
 .family-finance-page.family-overview-page .family-mental-accounts-card.ant-card {
   position: relative;
   z-index: 1;
+}
+
+.family-finance-page.family-overview-page .family-mental-accounts-card > .ant-card-head .ant-card-head-title {
+  overflow: visible;
 }
 
 .family-finance-page.family-overview-page .family-mental-goals-card.ant-card,
@@ -1175,17 +1243,23 @@ body::after {
   transition: transform 140ms ease, opacity 140ms ease, box-shadow 140ms ease;
 }
 
+.family-finance-page.family-mortgage-page .mortgage-waffle-cell.is-empty {
+  background-color: #f3f4f6;
+  border: 1px solid #e5e7eb;
+  cursor: default;
+}
+
 .family-finance-page.family-mortgage-page .mortgage-waffle-cell.is-paid-p {
-  background-color: #6366f1;
+  background-color: #1d4ed8;
 }
 
 .family-finance-page.family-mortgage-page .mortgage-waffle-cell.is-rem-p {
-  background-color: #e0e7ff;
-  border: 1px solid #c7d2fe;
+  background-color: #dbeafe;
+  border: 1px solid #bfdbfe;
 }
 
 .family-finance-page.family-mortgage-page .mortgage-waffle-cell.is-paid-i {
-  background-color: #f59e0b;
+  background-color: #b45309;
 }
 
 .family-finance-page.family-mortgage-page .mortgage-waffle-cell.is-rem-i {
@@ -1219,23 +1293,23 @@ body::after {
 }
 
 .family-finance-page.family-mortgage-page .mortgage-waffle-swatch.is-paid-p {
-  background-color: #6366f1;
+  background-color: #1d4ed8;
 }
 
 .family-finance-page.family-mortgage-page .mortgage-waffle-swatch.is-rem-p {
-  background-color: #e0e7ff;
-  border: 1px solid #a5b4fc;
+  background-color: #dbeafe;
+  border: 1px solid #93c5fd;
 }
 
 .family-finance-page.family-mortgage-page .mortgage-waffle-swatch.is-paid-i {
-  background-color: #f59e0b;
+  background-color: #b45309;
 }
 
 .family-finance-page.family-mortgage-page .mortgage-waffle-swatch.is-rem-i {
   background: repeating-linear-gradient(
     -45deg,
-    #f59e0b,
-    #f59e0b 2px,
+    #b45309,
+    #b45309 2px,
     #ffffff 2px,
     #ffffff 4px
   );
@@ -1248,19 +1322,249 @@ body::after {
   }
 }
 
-/* 三方案对比折线图 Tooltip：对齐楼市观察刊物白纸风 .re-tooltip 样式 */
+/* 家庭财务全站图表刊物白纸风控件与 Tooltip：像素级对齐「楼市观察」real-estate.css 规范 */
+.family-finance-page .family-editorial-surface {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 22px 24px 18px;
+  color: #1a1a1a;
+}
+
+.family-finance-page .family-editorial-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+}
+
+.family-finance-page .family-editorial-segmented {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 0;
+}
+
+.family-finance-page .family-editorial-seg-btn {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid #d9dde6;
+  margin-left: -1px;
+  border-radius: 0;
+  background: #ffffff;
+  color: #525866;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  position: relative;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.family-finance-page .family-editorial-seg-btn:first-child {
+  margin-left: 0;
+  border-radius: 4px 0 0 4px;
+}
+
+.family-finance-page .family-editorial-seg-btn:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+.family-finance-page .family-editorial-seg-btn:only-child {
+  border-radius: 4px;
+}
+
+.family-finance-page .family-editorial-seg-btn:hover {
+  color: #1a1a1a;
+  z-index: 1;
+}
+
+.family-finance-page .family-editorial-seg-btn[aria-pressed='true'] {
+  background: #eef2ff;
+  border-color: #bac8ff;
+  color: #3b5bdb;
+  font-weight: 600;
+  z-index: 2;
+}
+
+.family-finance-page .family-editorial-seg-btn:focus-visible,
+.family-finance-page .family-editorial-legend-btn:focus-visible {
+  outline: 2px solid #3b5bdb;
+  outline-offset: 2px;
+}
+
+.family-finance-page .family-editorial-legend-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.family-finance-page .family-editorial-legend-btn,
+.family-finance-page .family-editorial-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #525866;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.family-finance-page .family-editorial-legend-btn {
+  cursor: pointer;
+  transition: opacity 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.family-finance-page .family-editorial-legend-btn:hover {
+  color: #1a1a1a;
+  border-color: #d9dde6;
+}
+
+.family-finance-page .family-editorial-legend-btn.is-off {
+  opacity: 0.36;
+  text-decoration: line-through;
+}
+
+.family-finance-page .family-editorial-legend-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 1.5px;
+  flex: none;
+}
+
+.family-finance-page .family-editorial-legend-area {
+  width: 11px;
+  height: 8px;
+  border-radius: 1.5px;
+  flex: none;
+}
+
+/* 对齐经济观察 / 楼市观察无框三列 KPI 摘要条与底部虚线看板说明 */
+.family-finance-page .family-editorial-kpi-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 26px;
+  margin-top: 12px;
+  padding: 10px 0 12px;
+  border-bottom: 1px solid #eceef2;
+}
+
+.family-finance-page .family-editorial-kpi-card {
+  padding-right: 24px;
+  border-right: 1px solid #eceef2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.family-finance-page .family-editorial-kpi-card:last-child {
+  border-right: 0;
+  padding-right: 0;
+}
+
+.family-finance-page .family-editorial-kpi-meta {
+  font-size: 11.5px;
+  color: #858c99;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.family-finance-page .family-editorial-kpi-val {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  color: #1a1a1a;
+}
+
+.family-finance-page .family-editorial-notes-footer {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px dashed #d9dde6;
+}
+
+.family-finance-page .family-editorial-notes-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  margin-left: -4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #525866;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.family-finance-page .family-editorial-notes-toggle:hover {
+  color: #1a1a1a;
+}
+
+.family-finance-page .family-editorial-notes-caret {
+  display: inline-block;
+  font-size: 10px;
+  line-height: 1;
+  transition: transform 140ms ease;
+}
+
+.family-finance-page .family-editorial-notes-caret.is-open {
+  transform: rotate(90deg);
+}
+
+.family-finance-page .family-editorial-notes-body {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #525866;
+}
+
+.family-finance-page .family-editorial-notes-body p {
+  margin: 0;
+}
+
+.family-finance-page .family-editorial-notes-body p + p {
+  margin-top: 4px;
+}
+
+.family-finance-page .family-editorial-legend-dash {
+  width: 12px;
+  height: 0;
+  border-top: 1.6px dashed #475569;
+  flex: none;
+}
+
+.family-finance-page .family-editorial-chart-wrap .recharts-wrapper:focus:not(:focus-visible),
+.family-finance-page .family-editorial-chart-wrap svg:focus:not(:focus-visible),
+.family-finance-page .family-editorial-chart-wrap svg *:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.family-finance-page .family-editorial-chart-wrap .recharts-cartesian-axis-tick-value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.family-finance-page .family-editorial-tooltip,
 .family-finance-page.family-mortgage-page .mortgage-editorial-tooltip {
   background: rgba(255, 255, 255, 0.98);
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   padding: 9px 11px;
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
-  min-width: 192px;
+  min-width: 196px;
   font-size: 12px;
   line-height: 1.45;
-  color: #30334b;
+  color: #1a1a1a;
 }
 
+.family-finance-page .family-editorial-tooltip__head,
 .family-finance-page.family-mortgage-page .mortgage-editorial-tooltip__head {
   display: flex;
   justify-content: space-between;
@@ -1268,26 +1572,36 @@ body::after {
   gap: 12px;
   padding-bottom: 6px;
   margin-bottom: 6px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid #eceef2;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 
+.family-finance-page .family-editorial-tooltip__date {
+  font-weight: 500;
+  color: #858c99;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.family-finance-page .family-editorial-tooltip__row,
 .family-finance-page.family-mortgage-page .mortgage-editorial-tooltip__row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   padding: 1.5px 0;
 }
 
+.family-finance-page .family-editorial-tooltip__label,
 .family-finance-page.family-mortgage-page .mortgage-editorial-tooltip__label {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #4b526c;
+  color: #525866;
 }
 
+.family-finance-page .family-editorial-tooltip__chip,
 .family-finance-page.family-mortgage-page .mortgage-editorial-tooltip__chip {
   width: 7px;
   height: 7px;
@@ -1295,9 +1609,218 @@ body::after {
   flex: none;
 }
 
+.family-finance-page .family-editorial-tooltip__val,
 .family-finance-page.family-mortgage-page .mortgage-editorial-tooltip__val {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  color: #1a1a1a;
+}
+
+.family-finance-page .family-editorial-tooltip__note {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #eceef2;
+  font-size: 11px;
+  color: #858c99;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 家庭资产结构 · 现代镜像资产负债流图（轻框行卡 + 柔雾流线） */
+.family-finance-page .family-mirror-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.family-finance-page .family-mirror-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: 205px minmax(48px, 1fr) 232px minmax(48px, 1fr) 168px minmax(48px, 1fr) 252px;
+  align-items: center;
+  min-width: 960px;
+  padding: 6px 2px;
+}
+
+.family-finance-page .family-mirror-grid--assets-only {
+  grid-template-columns: 236px minmax(56px, 1fr) 188px minmax(56px, 1fr) 292px;
+  min-width: 760px;
+}
+
+.family-finance-page .family-mirror-wires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 1;
+}
+
+.family-finance-page .family-mirror-col {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.family-finance-page .family-mirror-col-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #858c99;
+  letter-spacing: 0.03em;
+  margin-bottom: 2px;
+}
+
+.family-finance-page .family-mirror-card {
+  background: #ffffff;
+  border: 1px solid #e6e9f0;
+  border-left: 3.5px solid var(--mirror-color, #2b59c3);
+  border-radius: 6px;
+  padding: 8px 11px;
+  cursor: pointer;
+  transition: border-color 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
+}
+
+.family-finance-page .family-mirror-card:hover {
+  border-color: var(--mirror-color, #2b59c3);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+
+.family-finance-page .family-mirror-card--compact {
+  padding: 5px 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.family-finance-page .family-mirror-card.is-dimmed,
+.family-finance-page .family-mirror-hub-row.is-dimmed,
+.family-finance-page .family-mirror-tiny-toggle.is-dimmed {
+  opacity: 0.3;
+}
+
+.family-finance-page .family-mirror-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: #1a1a1a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.family-finance-page .family-mirror-card--compact .family-mirror-name {
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.family-finance-page .family-mirror-val {
+  font-size: 11.5px;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+  white-space: nowrap;
+}
+
+.family-finance-page .family-mirror-card--compact .family-mirror-val {
+  margin-top: 0;
+  font-size: 11px;
+  flex: none;
+}
+
+.family-finance-page .family-mirror-pot-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.family-finance-page .family-mirror-pot-pct {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mirror-color, #2b59c3);
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+
+.family-finance-page .family-mirror-hub {
+  background: #fafbfd;
+  border: 1px solid #d9dde6;
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.family-finance-page .family-mirror-hub-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+  transition: opacity 140ms ease;
+}
+
+.family-finance-page .family-mirror-hub-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 11.5px;
+  color: #64748b;
+}
+
+.family-finance-page .family-mirror-hub-amount {
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.family-finance-page .family-mirror-hub-bar {
+  height: 6px;
+  border-radius: 99px;
+  background: #eceef2;
+  overflow: hidden;
+}
+
+.family-finance-page .family-mirror-hub-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+}
+
+.family-finance-page .family-mirror-hub-net {
+  padding-top: 10px;
+  border-top: 1px dashed #d9dde6;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.family-finance-page .family-mirror-tiny-toggle {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px dashed #99d5cb;
+  background: #f3fbf9;
+  color: #2f7568;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: opacity 140ms ease, background-color 140ms ease;
+}
+
+.family-finance-page .family-mirror-tiny-toggle:hover {
+  background: #e7f7f3;
 }
 
 /* 可点控件的按压：缩放走 token，减少动态效果时 token 为 1，看起来不动。

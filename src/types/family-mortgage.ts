@@ -39,6 +39,11 @@ export interface MortgageTrackConfig {
   method: RepaymentMethod;
   /** 首次扣款日（YYYY-MM-DD） */
   firstPaymentDate: string;
+  /**
+   * 绑定同步到财务总览/资产记账的负债条目 ID
+   * （string=显式绑定，null=显式解绑，undefined=老存档自动匹配）
+   */
+  linkedLedgerItemId?: string | null;
 }
 
 /** 手工利率调整节点（一期纯手工录入最终执行年利率）。 */
@@ -140,6 +145,8 @@ export interface TrackSnapshot {
   isPaidOff: boolean;
   /** 指定日期所属自然月的实际常规扣款之和（无扣款时严格为 0） */
   displayMonthly: number;
+  /** 指定日期当天是否正好为常规扣款日 */
+  hasPaymentToday: boolean;
   nextPaymentDate: string | null;
   nextPaymentAmount: number;
   payoffDate: string | null;
@@ -224,4 +231,13 @@ export interface ReversePayoffResult {
   interestSaved: number;
   scopeResultPayoffYM: string;
   allResultPayoffYM: string;
+}
+
+/** 已确认生成的提前还款测算快照（用于同步叠加到逐期还款明细预览，不修改左侧正式记录）。 */
+export interface AppliedMortgageSimulation {
+  sourceTab: 'compare' | 'reduce' | 'payoff';
+  date: string;
+  strategy: PrepaymentStrategy;
+  commYuan: number;
+  fundYuan: number;
 }

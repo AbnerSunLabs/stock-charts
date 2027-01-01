@@ -340,7 +340,7 @@ export function GridStrategyNameOverlay({
           />
           <label className="grid-name-overlay__label" htmlFor="grid-strategy-note-input">
             备注
-            <HelpTooltip title="组合看板卡片上用 Tag 展示" />
+            <HelpTooltip title="将作为标签展示在组合看板的策略卡片上" />
           </label>
           <textarea
             id="grid-strategy-note-input"

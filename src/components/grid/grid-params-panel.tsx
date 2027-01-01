@@ -130,7 +130,7 @@ export function GridParamsPanel({
               </span>
             </span>
             <span className="grid-step-fold__sub mt-1 block">
-              价格步长设置；动态间距只疏密档位，不改单档金额
+              设置各档价格步长；动态间距仅调整档位疏密，不改变单档金额
             </span>
           </span>
           <span className="grid-step-fold__hint">

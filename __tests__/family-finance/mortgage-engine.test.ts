@@ -14,7 +14,11 @@ import {
   getTrackSnapshotAt,
   simulateTrack,
 } from '@/lib/family-finance/mortgage-track-engine';
-import { formatRatePct, round2 } from '@/lib/family-finance/mortgage-date';
+import {
+  formatRatePct,
+  msUntilNextLocalMidnight,
+  round2,
+} from '@/lib/family-finance/mortgage-date';
 
 /** 构造用于测试的单轨或组合方案。 */
 function makePlan(
@@ -528,7 +532,7 @@ describe('mortgage-engine 首轮审查边界回归测试', () => {
     const invalid = makePlan({
       loanMode: 'combo',
       commercialConfig: {
-        principalWan: 0,
+        principalWan: -1,
         years: 31,
         ratePct: 0,
         method: 'equal_payment',
@@ -551,6 +555,116 @@ describe('mortgage-engine 首轮审查边界回归测试', () => {
     });
     const errs = validateMortgagePlanPayload(invalid);
     expect(errs.length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('允许单轨或双轨贷款金额为 0，拒绝负数本金', () => {
+    const singleZero = makePlan({
+      commercialConfig: {
+        ...makePlan({}).commercialConfig,
+        principalWan: 0,
+      },
+    });
+    expect(validateMortgagePlanPayload(singleZero)).toEqual([]);
+
+    const bothZero = makePlan({
+      commercialConfig: {
+        ...makePlan({}).commercialConfig,
+        principalWan: 0,
+      },
+      providentConfig: {
+        ...makePlan({}).providentConfig,
+        principalWan: 0,
+      },
+    });
+    expect(validateMortgagePlanPayload(bothZero)).toEqual([]);
+
+    const negative = makePlan({
+      commercialConfig: {
+        ...makePlan({}).commercialConfig,
+        principalWan: -0.01,
+      },
+    });
+    expect(validateMortgagePlanPayload(negative).some(msg => msg.includes('贷款金额'))).toBe(
+      true
+    );
+  });
+
+  it('单轨或双轨本金为 0 时快照结清且不产生 NaN，未来首次扣款日也不判未放款', () => {
+    const assertFiniteSnapshot = (
+      snap: ReturnType<typeof getPortfolioSnapshot>
+    ): void => {
+      const nums = [
+        snap.totalRemaining,
+        snap.totalMonthly,
+        snap.paidPrincipal,
+        snap.paidInterest,
+        snap.remainingInterest,
+        snap.totalInterest,
+        snap.comm?.remainingPrincipal,
+        snap.comm?.displayMonthly,
+        snap.fund?.remainingPrincipal,
+        snap.fund?.displayMonthly,
+      ];
+      nums.forEach(n => {
+        if (n !== undefined) expect(Number.isFinite(n)).toBe(true);
+      });
+    };
+
+    const singleZeroFuture = makePlan({
+      loanMode: 'commercial',
+      commercialConfig: {
+        principalWan: 0,
+        years: 30,
+        ratePct: 3.2,
+        method: 'equal_payment',
+        firstPaymentDate: '2028-06-15',
+      },
+    });
+    const singlePort = runMortgagePortfolio(singleZeroFuture, [], '2026-03-01');
+    expect(singlePort.commSim?.rows).toHaveLength(0);
+    const singleSnap = getPortfolioSnapshot(singlePort, '2026-03-01');
+    expect(singleSnap.comm?.notDisbursed).toBe(false);
+    expect(singleSnap.comm?.remainingPrincipal).toBe(0);
+    expect(singleSnap.comm?.displayMonthly).toBe(0);
+    expect(singleSnap.comm?.isPaidOff).toBe(true);
+    expect(singleSnap.isPaidOff).toBe(true);
+    assertFiniteSnapshot(singleSnap);
+
+    const comboOneZero = makePlan({
+      commercialConfig: {
+        ...makePlan({}).commercialConfig,
+        principalWan: 0,
+        firstPaymentDate: '2028-06-15',
+      },
+    });
+    const comboPort = runMortgagePortfolio(comboOneZero, [], '2026-03-01');
+    const comboSnap = getPortfolioSnapshot(comboPort, '2026-03-01');
+    expect(comboSnap.comm?.notDisbursed).toBe(false);
+    expect(comboSnap.comm?.remainingPrincipal).toBe(0);
+    expect(comboSnap.comm?.displayMonthly).toBe(0);
+    expect(comboSnap.comm?.isPaidOff).toBe(true);
+    expect(comboSnap.fund?.isPaidOff).toBe(false);
+    expect(comboSnap.isPaidOff).toBe(false);
+    assertFiniteSnapshot(comboSnap);
+
+    const bothZero = makePlan({
+      commercialConfig: {
+        ...makePlan({}).commercialConfig,
+        principalWan: 0,
+      },
+      providentConfig: {
+        ...makePlan({}).providentConfig,
+        principalWan: 0,
+      },
+    });
+    const bothPort = runMortgagePortfolio(bothZero, [], '2026-03-01');
+    const bothSnap = getPortfolioSnapshot(bothPort, '2026-03-01');
+    expect(bothSnap.comm?.notDisbursed).toBe(false);
+    expect(bothSnap.fund?.notDisbursed).toBe(false);
+    expect(bothSnap.totalRemaining).toBe(0);
+    expect(bothSnap.totalMonthly).toBe(0);
+    expect(bothSnap.isPaidOff).toBe(true);
+    assertFiniteSnapshot(bothSnap);
   });
 });
 
@@ -760,5 +874,45 @@ describe('mortgage-engine 第 2 轮复审边界回归测试', () => {
     // 中间 4 月、5 月均连续存在于查数表中
     expect(lookup.some(x => x.ym === '2026-04')).toBe(true);
     expect(lookup.some(x => x.ym === '2026-05')).toBe(true);
+  });
+
+  it('随系统日期自动推进：扣款日前、扣款日当天、扣款日后与跨月快照严格同步', () => {
+    const plan = makePlan({
+      loanMode: 'commercial',
+      commercialConfig: {
+        principalWan: 100,
+        years: 20,
+        ratePct: 3.6,
+        method: 'equal_principal',
+        firstPaymentDate: '2026-02-08',
+      },
+    });
+    const portfolio = runMortgagePortfolio(plan, [], '2027-01-01');
+
+    // 1. 扣款日前（2027-01-01）：未到扣款日，下次扣款 2027-01-08
+    const beforePay = getPortfolioSnapshot(portfolio, '2027-01-01');
+    expect(beforePay.comm?.hasPaymentToday).toBe(false);
+    expect(beforePay.comm?.nextPaymentDate).toBe('2027-01-08');
+
+    // 2. 扣款日当天（2027-01-08）：标记今日扣款，下次扣款切到 2027-02-08
+    const onPay = getPortfolioSnapshot(portfolio, '2027-01-08');
+    expect(onPay.comm?.hasPaymentToday).toBe(true);
+    expect(onPay.comm?.nextPaymentDate).toBe('2027-02-08');
+    expect(onPay.totalMonthly).toBe(beforePay.totalMonthly);
+
+    // 3. 扣款日次日（2027-01-09）：不再提示今日扣款，下次扣款为 2027-02-08
+    const afterPay = getPortfolioSnapshot(portfolio, '2027-01-09');
+    expect(afterPay.comm?.hasPaymentToday).toBe(false);
+    expect(afterPay.comm?.nextPaymentDate).toBe('2027-02-08');
+
+    // 4. 跨入次月（2027-02-01）：月供自动切为 2 月等额本金月供（低于 1 月）
+    const nextMonth = getPortfolioSnapshot(portfolio, '2027-02-01');
+    expect(nextMonth.comm?.hasPaymentToday).toBe(false);
+    expect(nextMonth.comm?.nextPaymentDate).toBe('2027-02-08');
+    expect(nextMonth.totalMonthly).toBeLessThan(beforePay.totalMonthly);
+
+    // 5. 本地午夜倒计时辅助函数返回次日 00:00:01 毫秒差
+    const ms = msUntilNextLocalMidnight(new Date(2027, 0, 1, 23, 59, 50, 0));
+    expect(ms).toBe(11_000);
   });
 });

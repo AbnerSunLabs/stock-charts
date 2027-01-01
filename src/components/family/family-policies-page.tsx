@@ -101,7 +101,7 @@ export function FamilyPoliciesPage({
       const reason = describeError(e, '保单加载失败，请重试');
       setLoadError(reason);
       // 静默刷新失败：保留旧数据（回滚提示），明确告知当前展示的是最近一次数据
-      message.error(silent ? `数据刷新失败，当前展示的是最近一次数据（${reason}）` : reason);
+      message.error(silent ? `刷新失败，当前仍显示上次数据（${reason}）` : reason);
     } finally {
       if (!silent) setLoading(false);
       // 刷新落定后清算删除淡出标记：失败时旧数据仍在的行恢复可见，杜绝幽灵行
@@ -220,7 +220,7 @@ export function FamilyPoliciesPage({
               家庭保单
             </h2>
             <Space wrap size="small">
-              <span className="text-sm text-[var(--text-muted)]">覆盖摘要：</span>
+              <span className="text-sm text-[var(--text-muted)]">保障覆盖：</span>
               {loading && policies.length === 0 ? (
                 COVERAGE_POLICY_TYPES.map(type => (
                   <span
@@ -265,7 +265,7 @@ export function FamilyPoliciesPage({
             </div>
             <p>维护家庭成员保障保单，集中核对寿险、重疾、医疗与意外覆盖情况。</p>
             <Space wrap size="small" className="mt-3">
-              <span className="text-xs text-[var(--text-muted)]">覆盖摘要：</span>
+              <span className="text-xs text-[var(--text-muted)]">保障覆盖：</span>
               {loading && policies.length === 0 ? (
                 COVERAGE_POLICY_TYPES.map(type => (
                   <span
@@ -308,7 +308,7 @@ export function FamilyPoliciesPage({
           description={loadError}
           action={
             <Button size="small" onClick={() => void reload()}>
-              重试
+              重新加载
             </Button>
           }
         />
@@ -327,7 +327,7 @@ export function FamilyPoliciesPage({
             ? ' '
             : loadError && policies.length === 0
               ? '保单加载失败'
-              : '暂无保单记录，点击「+ 添加保单」录入家庭保障',
+              : '暂无保单记录，点击「添加保单」录入家庭保障',
         }}
         /* 状态变化：删除确认成功 → 该行先淡出（exit-small）再静默刷新数据 */
         rowClassName={record => (removingIds.has(record.id) ? 'family-row-removing' : '')}
@@ -435,7 +435,7 @@ export function FamilyPoliciesPage({
                     // onOk 抛错保留弹窗可重试的同时不再冒泡 unhandledrejection
                     void modal.confirm({
                       title: `删除保单「${row.name}」？`,
-                      content: '该保单会从列表和保障摘要中移除。',
+                      content: '该保单将从列表和保障覆盖中移除。',
                       icon: null,
                       okText: '删除',
                       cancelText: '取消',
@@ -489,10 +489,10 @@ export function FamilyPoliciesPage({
           <Form.Item name="insurer" label="保险公司">
             <Input />
           </Form.Item>
-          <Form.Item name="coverageAmount" label="保额" rules={[{ required: true }]}>
+          <Form.Item name="coverageAmount" label="保额（元）" rules={[{ required: true }]}>
             <InputNumber min={0} precision={2} className="w-full" style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="annualPremium" label="年缴" rules={[{ required: true }]}>
+          <Form.Item name="annualPremium" label="年缴保费（元）" rules={[{ required: true }]}>
             <InputNumber min={0} precision={2} className="w-full" style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item name="status" label="状态" rules={[{ required: true }]}>

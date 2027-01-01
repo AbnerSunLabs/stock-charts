@@ -71,8 +71,7 @@ function formatRate(val: number | null): string {
 function formatCommonDiffLabel(bp: number, commonDate: string): string {
   const dir = bp > 0 ? '高出' : bp < 0 ? '低于' : '持平';
   if (bp === 0) return `同日（${commonDate}）与中国持平`;
-  const sign = bp > 0 ? '+' : '-';
-  return `同日（${commonDate}）较中国${dir} ${sign}${Math.abs(bp)} BP`;
+  return `同日（${commonDate}）较中国${dir} ${Math.abs(bp)} BP`;
 }
 
 function SpanSegment({
@@ -328,7 +327,7 @@ function UsChinaSpreadCard() {
           </span>
           <span className="eco-meta">
             {formatBp(summary.latest.spread)}（美 {summary.latest.us.toFixed(2)}% − 中{' '}
-            {summary.latest.cn.toFixed(3)}%）
+            {summary.latest.cn.toFixed(2)}%）
           </span>
         </div>
         <div className="eco-kpi-card">
@@ -395,7 +394,7 @@ function UsChinaSpreadCard() {
                     rows={[
                       {
                         label: '中美利差',
-                        value: `${formatSignedNumber(row.spread, 2, '%')} (${formatBp(row.spread)})`,
+                        value: `${formatSignedNumber(row.spread, 2, '%')}（${formatBp(row.spread)}）`,
                         color: COLOR_SPREAD_LINE,
                       },
                       { label: '美国 10Y', value: `${row.us.toFixed(2)}%`, color: COLOR_US_SPREAD },

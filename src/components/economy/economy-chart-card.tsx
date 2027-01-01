@@ -132,7 +132,7 @@ export function EconomyChartCard({
               <LinkIcon style={{ fontSize: 16 }} />
             </button>
           </Tooltip>
-          <Tooltip title="下载图表 PNG">
+          <Tooltip title="保存图表图片">
             <button
               type="button"
               className="eco-icon-btn eco-icon-btn--dark"

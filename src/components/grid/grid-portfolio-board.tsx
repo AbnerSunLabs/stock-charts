@@ -197,7 +197,7 @@ function BoardSummaryRow({ kpis }: { kpis: BoardKpis }) {
             ? 'var(--loss)'
             : undefined,
     },
-    { label: '买入成本价', value: formatGridAmount(kpis.buyCost) },
+    { label: '已投入金额', value: formatGridAmount(kpis.buyCost) },
   ];
 
   return (

@@ -827,6 +827,31 @@ export function getTrackSnapshotAt(
     ? round2(sim.rows[0].remainingPrincipal + sim.rows[0].principal)
     : 0;
 
+  // 0 本金轨道没有还款计划：无论首次扣款日是否在未来，都视为已结清且已放款
+  if (contractPrincipal <= 0.005) {
+    return {
+      notDisbursed: false,
+      eligibleForPrepay: false,
+      remainingPrincipal: 0,
+      contractPrincipal: 0,
+      paidPrincipal: 0,
+      paidInterest: 0,
+      remainingInterest: 0,
+      isPaidOff: true,
+      displayMonthly: 0,
+      hasPaymentToday: false,
+      nextPaymentDate: null,
+      nextPaymentAmount: 0,
+      payoffDate: null,
+      payoffYM: null,
+      rateOnRefDate: getEffectiveRateOn(
+        sim.initialRatePct,
+        sim.rateChanges,
+        refDate
+      ),
+    };
+  }
+
   if (refDate < sim.disburseDate) {
     const firstPayRow = sim.rows.find(r => r.type === 'payment') ?? null;
     return {
@@ -839,6 +864,7 @@ export function getTrackSnapshotAt(
       remainingInterest: sim.totalInterest,
       isPaidOff: false,
       displayMonthly: 0,
+      hasPaymentToday: false,
       nextPaymentDate: firstPayRow ? firstPayRow.date : null,
       nextPaymentAmount: firstPayRow ? firstPayRow.payment : 0,
       payoffDate: sim.payoffDate,
@@ -855,6 +881,7 @@ export function getTrackSnapshotAt(
   let paidInterest = 0;
   let lastBeforeOrOn: TrackScheduleRow | null = null;
   let currentMonthPayment = 0;
+  let hasPaymentToday = false;
   let firstFuturePaymentRow: TrackScheduleRow | null = null;
 
   for (const r of sim.rows) {
@@ -865,6 +892,9 @@ export function getTrackSnapshotAt(
     }
     if (r.type === 'payment' && r.ym === refYM) {
       currentMonthPayment = round2(currentMonthPayment + r.payment);
+    }
+    if (r.type === 'payment' && r.date === refDate) {
+      hasPaymentToday = true;
     }
     if (r.type === 'payment' && r.date > refDate && !firstFuturePaymentRow) {
       firstFuturePaymentRow = r;
@@ -886,6 +916,7 @@ export function getTrackSnapshotAt(
     remainingInterest: round2(Math.max(0, sim.totalInterest - paidInterest)),
     isPaidOff,
     displayMonthly: currentMonthPayment,
+    hasPaymentToday,
     nextPaymentDate: isPaidOff ? null : (firstFuturePaymentRow?.date ?? null),
     nextPaymentAmount: isPaidOff ? 0 : (firstFuturePaymentRow?.payment ?? 0),
     payoffDate: isPaidOff ? null : sim.payoffDate,

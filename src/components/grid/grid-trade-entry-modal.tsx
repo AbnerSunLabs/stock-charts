@@ -99,14 +99,18 @@ function buildQtyRules(defaults: GridTradeEntryDefaults) {
           throw new Error('股数须为正整数');
         }
         if (defaults.side === 'buy' && minQty > 1 && value < minQty) {
-          throw new Error(`受后续卖出记录约束，该笔买入股数不能少于 ${minQty}`);
+          throw new Error(
+            `受后续卖出记录约束，该笔买入股数不能少于 ${minQty.toLocaleString('zh-CN')} 股`
+          );
         }
         if (
           defaults.side === 'sell' &&
           defaults.maxSellQty != null &&
           value > defaults.maxSellQty
         ) {
-          throw new Error(`卖出股数不能超过可卖上限 ${defaults.maxSellQty}`);
+          throw new Error(
+            `卖出股数不能超过该档当前持仓 ${defaults.maxSellQty.toLocaleString('zh-CN')} 股`
+          );
         }
       },
     },
@@ -129,11 +133,13 @@ function TradeEntryFields({
   const qtyHint = getQtyConstraintHint(defaults);
   const submitLabel = loading
     ? isEdit
-      ? '正在保存…'
-      : '正在记账…'
+      ? '保存中…'
+      : '记录中…'
     : isEdit
       ? '保存'
-      : '确认';
+      : defaults.side === 'buy'
+        ? '记录买入'
+        : '记录卖出';
 
   return (
     <Form

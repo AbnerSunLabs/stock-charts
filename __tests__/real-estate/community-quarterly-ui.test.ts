@@ -274,7 +274,7 @@ describe('community-quarterly UI components', () => {
       );
     });
     expect(container.querySelector('.re-q-eq-op')?.textContent).toBe('≈');
-    expect(container.querySelector('.re-q-rounding-hint')?.textContent).toContain('独立四舍五入');
+    expect(container.querySelector('.re-q-rounding-hint')?.textContent).toContain('各自四舍五入');
   });
 
   test('切到目标口径无数据时清除选中态，切回原口径不会自动重开已消失的下钻', () => {

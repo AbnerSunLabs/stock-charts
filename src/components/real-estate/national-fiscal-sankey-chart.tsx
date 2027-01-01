@@ -75,7 +75,7 @@ function formatWanYi(val: number, signed = false): string {
 }
 
 function formatCompactAmount(val: number): string {
-  return val >= 10000 ? `${(val / 10000).toFixed(2)}万亿` : `${INT_FORMAT.format(Math.round(val))}亿`;
+  return val >= 10000 ? `${(val / 10000).toFixed(2)} 万亿` : `${INT_FORMAT.format(Math.round(val))} 亿`;
 }
 
 function formatYoyText(yoy: number | null, yoyLabel?: string): string {
@@ -620,7 +620,7 @@ export function NationalFiscalSankeyChart() {
                             >
                               <tspan className="re-sankey-label-name">{node.name}</tspan>
                               <tspan className="re-sankey-label-val">
-                                {`  ${formatCompactAmount(node.amount)} (${node.shareOfFlow.toFixed(1)}%)`}
+                                {`  ${formatCompactAmount(node.amount)}（${node.shareOfFlow.toFixed(1)}%）`}
                               </tspan>
                             </text>
                           )}

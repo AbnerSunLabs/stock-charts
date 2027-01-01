@@ -66,7 +66,7 @@ function assertEnum<T extends string>(
 ): T {
   const str = String(value);
   if (!allowed.has(str)) {
-    throw new Error(`${label}枚举非法: ${str}`);
+    throw new Error(`${label}数据异常，请刷新页面重试`);
   }
   return str as T;
 }
@@ -93,7 +93,7 @@ export function mapLedgerItem(row: Record<string, unknown>): FamilyLedgerItem {
     id: String(row.id),
     userId: String(row.user_id),
     memberId: row.member_id ? String(row.member_id) : null,
-    side: assertEnum<LedgerSide>(row.side, LEDGER_SIDES, '收支方向'),
+    side: assertEnum<LedgerSide>(row.side, LEDGER_SIDES, '账目类型'),
     category: assertEnum<LedgerCategory>(
       row.category,
       LEDGER_CATEGORIES,
@@ -163,7 +163,7 @@ export function mapMentalAccount(
 ): FamilyMentalAccount {
   const priority = String(row.priority);
   if (!isValidMentalAccountPriority(priority)) {
-    throw new Error(`心理账户优先级非法: ${priority}`);
+    throw new Error('心理账户优先级数据异常，请刷新页面重试');
   }
   return {
     id: String(row.id),

@@ -66,7 +66,7 @@ async function resolveAccessOutcome(
 function LoadingGateView() {
   return (
     <div className="flex min-h-[60vh] w-full items-center justify-center py-16">
-      <Spin size="large" tip="正在核验登录状态…">
+      <Spin size="large" tip="正在验证登录状态…">
         <div className="h-24 w-72" aria-hidden />
       </Spin>
     </div>
@@ -90,14 +90,14 @@ function GateResultView({
       <Result
         status={denied ? '403' : 'info'}
         title={denied ? '无访问权限' : '需要登录'}
-        subTitle={denied ? '请使用已加入白名单的 GitHub 账号登录。' : '家庭财务仅对授权账号开放。'}
+        subTitle={denied ? '请使用已授权的 GitHub 账号登录。' : '家庭财务仅对授权账号开放。'}
         extra={
           <Space wrap>
             <Link href="/">
               <Button>返回首页</Button>
             </Link>
             <Button type="primary" onClick={() => onLoginOpenChange(true)}>
-              {denied ? '重新登录' : '使用 GitHub 登录'}
+              {denied ? '切换账号登录' : '使用 GitHub 登录'}
             </Button>
           </Space>
         }

@@ -181,7 +181,7 @@ export function GridStrategyLibraryDrawer({
             const menuItems: MenuProps['items'] = [
               {
                 key: 'rename',
-                label: '改名',
+                label: '编辑',
                 disabled: busy,
                 onClick: () => onRenameStrategy(strategy),
               },

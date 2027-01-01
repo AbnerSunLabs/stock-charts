@@ -44,10 +44,15 @@ test.describe('网格策略云端保存（认证）', () => {
       await expect(pageB.getByText(strategyName)).toHaveCount(0);
 
       await pageA.locator('#basePrice').fill('1.2');
-      // 若列表仍打开，先关闭再改参；摘要条「修改参数」进入抽屉
+      // 若列表仍打开，先关闭再改参；摘要条进入抽屉后点抽屉内「重新生成」
       await pageA.keyboard.press('Escape');
-      await pageA.getByRole('button', { name: '修改参数' }).click();
-      await pageA.getByRole('button', { name: '重新生成' }).click();
+      const modifyParams = pageA.getByRole('button', { name: '修改参数' });
+      if (await modifyParams.isVisible()) {
+        await modifyParams.click();
+      } else {
+        await pageA.locator('.grid-summary-bar__regen').click();
+      }
+      await pageA.locator('.grid-params-drawer').getByRole('button', { name: '重新生成' }).click();
       await expect(pageA.getByRole('button', { name: '更新策略' })).toBeEnabled({
         timeout: 15_000,
       });
@@ -58,7 +63,7 @@ test.describe('网格策略云端保存（认证）', () => {
       await pageA
         .getByRole('button', { name: `更多操作：${strategyName}` })
         .click();
-      await pageA.getByRole('menuitem', { name: '改名' }).click();
+      await pageA.getByRole('menuitem', { name: '编辑' }).click();
       await pageA.getByLabel('策略名称').fill(renamed);
       await pageA.getByRole('button', { name: '确认' }).click();
       await expect(pageA.getByText(renamed)).toBeVisible();

@@ -3,9 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Alert, App, Badge, Button, Card, Skeleton, Space } from 'antd';
+import type { FamilyLedgerItem } from '@/types/family-finance';
 import type {
+  AppliedMortgageSimulation,
   FamilyMortgagePlanPayload,
   MortgagePrepayment,
+  MortgageTrackConfig,
+  PrepaymentStrategy,
 } from '@/types/family-mortgage';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { FamilyFinanceRepository } from '@/lib/supabase/family-finance-repository';
@@ -16,13 +20,15 @@ import {
 import { describeError } from '@/lib/describe-error';
 import { CONFIRM_Z_INDEX } from '@/lib/layer-z-index';
 import { useConfirmDiscard } from '@/hooks/use-confirm-discard';
-import { isValidISODate, todayISO } from '@/lib/family-finance/mortgage-date';
+import { isValidISODate } from '@/lib/family-finance/mortgage-date';
+import { useLocalToday } from '@/hooks/use-local-today';
 import {
   createDefaultMortgagePlanPayload,
   getPortfolioSnapshot,
   MORTGAGE_SCHEMA_VERSION,
   runMortgagePortfolio,
 } from '@/lib/family-finance/mortgage-engine';
+import { resolveMortgageLedgerBindings } from '@/lib/family-finance/mortgage-ledger-sync';
 import { FamilyAmountVisibilityProvider } from '@/components/family/family-amount-visibility';
 import { FamilyAmountVisibilityButton } from '@/components/family/family-amount-visibility-toggle';
 import { FamilyMotionStyles } from '@/components/family/family-motion';
@@ -58,7 +64,7 @@ function sanitizeTrackForStorage(
   const principalWan =
     t.principalWan !== null &&
     Number.isFinite(t.principalWan) &&
-    t.principalWan > 0 &&
+    t.principalWan >= 0 &&
     t.principalWan <= 5000
       ? t.principalWan
       : fb.principalWan;
@@ -76,13 +82,28 @@ function sanitizeTrackForStorage(
   const firstPaymentDate = isValidISODate(t.firstPaymentDate)
     ? t.firstPaymentDate
     : fb.firstPaymentDate;
-  return {
+  const next: MortgageTrackConfig = {
     principalWan,
     years,
     ratePct,
     method: t.method === 'equal_principal' ? 'equal_principal' : 'equal_payment',
     firstPaymentDate,
   };
+  if (t.linkedLedgerItemId !== undefined) {
+    next.linkedLedgerItemId = t.linkedLedgerItemId;
+  }
+  return next;
+}
+
+/** 老存档自动匹配在保存时固化为显式绑定 ID。 */
+function solidifyAutoMatchedTrack(
+  cfg: MortgageTrackConfig,
+  bindingId: string | null,
+  isAutoMatched: boolean
+): MortgageTrackConfig {
+  if (cfg.linkedLedgerItemId !== undefined) return cfg;
+  if (!isAutoMatched || !bindingId) return cfg;
+  return { ...cfg, linkedLedgerItemId: bindingId };
 }
 
 /** 将已通过校验的草稿转为正式保存/计算载荷；若激活轨道存在非法字段返回 null。 */
@@ -123,7 +144,7 @@ export function FamilyMortgagePage() {
     []
   );
 
-  const [todayDate] = useState<string>(() => todayISO());
+  const todayDate = useLocalToday();
   const [cloudStatus, setCloudStatus] = useState<CloudStatus>('loading');
   const [loadError, setLoadError] = useState<string | null>(null);
   const [conflictError, setConflictError] = useState<string | null>(null);
@@ -133,18 +154,21 @@ export function FamilyMortgagePage() {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [resetCounter, setResetCounter] = useState(0);
-  /** 金额显隐偏好（重置示例时保持不变）。 */
+  const [appliedSimulation, setAppliedSimulation] =
+    useState<AppliedMortgageSimulation | null>(null);
+  /** 金额显隐偏好。 */
   const [amountsVisible, setAmountsVisible] = useState(true);
   const [draft, setDraft] = useState<MortgagePlanDraft>(() =>
     payloadToDraft(createDefaultMortgagePlanPayload())
   );
+  const [ledgerItems, setLedgerItems] = useState<FamilyLedgerItem[]>([]);
 
   /** 读取阶段绑定的已认证账号 ID（即使首次查空也会立即绑定，杜绝首存跨账号污染）。 */
   const loadedUserIdRef = useRef<string | null>(null);
   const savingRef = useRef(false);
   /** 单调递增草稿版本号，防止保存请求返回时吞掉请求期间的新修改。 */
   const draftVersionRef = useRef(0);
-  /** 单调递增草稿代际号（重置/重读云端时递增），彻底失效旧撤销通知。 */
+  /** 单调递增草稿代际号（重读云端时递增），彻底失效旧撤销通知。 */
   const draftEpochRef = useRef(0);
   /** 单调递增读取序号，丢弃乱序晚到的旧读取响应。 */
   const loadSeqRef = useRef(0);
@@ -217,6 +241,7 @@ export function FamilyMortgagePage() {
             registerPrepayRanks(saved.prepayments, true);
             setDraft(payloadToDraft(saved));
             setDirty(false);
+            setAppliedSimulation(null);
             setResetCounter(c => c + 1);
           }
         } else {
@@ -238,7 +263,7 @@ export function FamilyMortgagePage() {
           setLoadError(
             describeError(
               e,
-              '云端方案读取失败；为保护可能存在的云端存档，保存功能已暂锁，请重试读取。'
+              '房贷方案加载失败；为避免覆盖原有数据，已暂时禁用保存，请重新加载'
             )
           );
         }
@@ -251,6 +276,13 @@ export function FamilyMortgagePage() {
     void executeCloudLoad();
   }, [executeCloudLoad]);
 
+  useEffect(() => {
+    void repo
+      .listLedgerItems()
+      .then(setLedgerItems)
+      .catch(() => setLedgerItems([]));
+  }, [repo]);
+
   /** 点击「重试读取」或「读取最新方案」：若有未保存编辑先确认，防止静默覆盖草稿。 */
   const handleReloadWithGuard = useCallback(() => {
     if (savingRef.current) return;
@@ -260,9 +292,9 @@ export function FamilyMortgagePage() {
     }
     void modal
       .confirm({
-        title: '重新读取云端方案？',
+        title: '重新加载房贷方案？',
         content:
-          '如果云端已有存档，将覆盖你当前的未保存修改；如果云端尚无存档，将保留当前草稿并解锁保存。',
+          '若账号下已有已保存的方案，将覆盖当前未保存的修改；若尚无方案，将保留当前内容并恢复保存。',
         okText: '继续读取',
         cancelText: '留在本页',
         okButtonProps: { danger: true },
@@ -290,7 +322,7 @@ export function FamilyMortgagePage() {
     historyGuardPushedRef.current = true;
   }, []);
 
-  /** 当未保存状态被清空（保存/重置）时静默弹出单条哨兵，保持浏览器回退栈干净。 */
+  /** 当未保存状态被清空（保存/重读云端）时静默弹出单条哨兵，保持浏览器回退栈干净。 */
   const releaseDirtySentinel = useCallback(() => {
     if (!historyGuardPushedRef.current) return;
     historyGuardPushedRef.current = false;
@@ -418,6 +450,88 @@ export function FamilyMortgagePage() {
     () => getPortfolioSnapshot(portfolio, todayDate),
     [portfolio, todayDate]
   );
+  const liabilityItems = useMemo(
+    () => ledgerItems.filter(item => item.side === 'liability'),
+    [ledgerItems]
+  );
+  const ledgerSync = useMemo(
+    () => resolveMortgageLedgerBindings(ledgerItems, activePayload, todayDate),
+    [ledgerItems, activePayload, todayDate]
+  );
+  const autoMatchedIds = useMemo(
+    () => ({
+      commercial: ledgerSync.commercialBinding?.isAutoMatched
+        ? ledgerSync.commercialBinding.ledgerItemId
+        : null,
+      provident: ledgerSync.providentBinding?.isAutoMatched
+        ? ledgerSync.providentBinding.ledgerItemId
+        : null,
+    }),
+    [ledgerSync]
+  );
+
+  const effectiveAppliedSimulation = snapshot.isPaidOff
+    ? null
+    : appliedSimulation;
+
+  const schedulePortfolio = useMemo(() => {
+    if (!effectiveAppliedSimulation) return portfolio;
+    const extras: MortgagePrepayment[] = [];
+    if (effectiveAppliedSimulation.commYuan > 0.005) {
+      extras.push({
+        id: '__sim_schedule_c',
+        track: 'commercial',
+        date: effectiveAppliedSimulation.date,
+        amountWan: effectiveAppliedSimulation.commYuan / 10000,
+        strategy: effectiveAppliedSimulation.strategy,
+        source: 'planned',
+      });
+    }
+    if (effectiveAppliedSimulation.fundYuan > 0.005) {
+      extras.push({
+        id: '__sim_schedule_f',
+        track: 'provident',
+        date: effectiveAppliedSimulation.date,
+        amountWan: effectiveAppliedSimulation.fundYuan / 10000,
+        strategy: effectiveAppliedSimulation.strategy,
+        source: 'planned',
+      });
+    }
+    if (extras.length === 0) return portfolio;
+    return runMortgagePortfolio(activePayload, extras, todayDate);
+  }, [effectiveAppliedSimulation, portfolio, activePayload, todayDate]);
+
+  const handleApplySimulation = useCallback(
+    (next: AppliedMortgageSimulation) => {
+      setAppliedSimulation(prev => {
+        if (
+          prev &&
+          prev.sourceTab === next.sourceTab &&
+          prev.date === next.date &&
+          prev.strategy === next.strategy &&
+          prev.commYuan === next.commYuan &&
+          prev.fundYuan === next.fundYuan
+        ) {
+          return prev;
+        }
+        return next;
+      });
+    },
+    []
+  );
+
+  const handleClearSimulation = useCallback(() => {
+    setAppliedSimulation(prev => (prev === null ? prev : null));
+  }, []);
+
+  const handleChangeSimulationStrategy = useCallback(
+    (strategy: PrepaymentStrategy) => {
+      setAppliedSimulation(prev =>
+        prev && prev.strategy !== strategy ? { ...prev, strategy } : prev
+      );
+    },
+    []
+  );
 
   const updateDraft = useCallback(
     (next: MortgagePlanDraft) => {
@@ -492,47 +606,11 @@ export function FamilyMortgagePage() {
     [markDraftMutated, notification]
   );
 
-  /** 重置示例草稿（失效旧撤销通知、关闭子表单、不删除云端存档、保留金额显隐偏好）。 */
-  const handleReset = useCallback(() => {
-    const doReset = () => {
-      const defaults = createDefaultMortgagePlanPayload();
-      draftVersionRef.current += 1;
-      draftEpochRef.current += 1;
-      notification.destroy();
-      registerPrepayRanks(defaults.prepayments, true);
-      setDraft(payloadToDraft(defaults));
-      setDirty(hasSavedPlan);
-      setConflictError(null);
-      setResetCounter(c => c + 1);
-      message.info('已重置为示例参数（云端存档未删除）');
-    };
-    if (!dirty && !hasSavedPlan) {
-      doReset();
-      return;
-    }
-    void modal
-      .confirm({
-        title: '重置为默认示例参数？',
-        content: hasSavedPlan
-          ? '当前草稿将被替换为默认演示参数；云端已保存方案不会被删除，如需覆盖请再点击「保存方案」。'
-          : '当前未保存的参数修改将会丢失并恢复为演示参数。',
-        okText: '重置草稿',
-        cancelText: '保留当前',
-        okButtonProps: { danger: true },
-        autoFocusButton: null,
-        zIndex: CONFIRM_Z_INDEX,
-        onOk: () => {
-          doReset();
-        },
-      })
-      .then(() => undefined, () => undefined);
-  }, [dirty, hasSavedPlan, message, modal, notification, registerPrepayRanks]);
-
   /** 原子保存到云端：强制携带首读绑定的 expectedUserId、草稿版本号与跨标签页乐观并发校验。 */
   const handleSave = useCallback(async () => {
     if (savingRef.current) return;
     if (cloudStatus !== 'ready' || !loadedUserIdRef.current) {
-      message.warning('云端存档状态尚未确认，请先重试读取后再保存');
+      message.warning('房贷方案尚未加载完成，请先重新加载后再保存');
       return;
     }
     if (validation.hasErrors || !validPayload) {
@@ -549,27 +627,118 @@ export function FamilyMortgagePage() {
     setConflictError(null);
     const submittedVersion = draftVersionRef.current;
     try {
-      const saved = await repo.upsertMortgagePlan(validPayload, {
+      const preview = resolveMortgageLedgerBindings(
+        ledgerItems,
+        validPayload,
+        todayDate
+      );
+      const payloadToSave: FamilyMortgagePlanPayload = {
+        ...validPayload,
+        commercialConfig: solidifyAutoMatchedTrack(
+          validPayload.commercialConfig,
+          preview.commercialBinding?.ledgerItemId ?? null,
+          Boolean(preview.commercialBinding?.isAutoMatched)
+        ),
+        providentConfig: solidifyAutoMatchedTrack(
+          validPayload.providentConfig,
+          preview.providentBinding?.ledgerItemId ?? null,
+          Boolean(preview.providentBinding?.isAutoMatched)
+        ),
+      };
+      const saved = await repo.upsertMortgagePlan(payloadToSave, {
         expectedUpdatedAt: hasSavedPlan ? cloudUpdatedAt : null,
         expectedUserId: loadedUserIdRef.current,
       });
       loadedUserIdRef.current = saved.userId || loadedUserIdRef.current;
       setHasSavedPlan(true);
       setCloudUpdatedAt(saved.updatedAt || null);
+      let latestLedgerItems = ledgerItems;
+      let syncedAny = false;
+      let syncFailed = false;
+      try {
+        latestLedgerItems = await repo.listLedgerItems();
+        setLedgerItems(latestLedgerItems);
+      } catch {
+        syncFailed = true;
+      }
+      if (!syncFailed) {
+        const syncResult = resolveMortgageLedgerBindings(
+          latestLedgerItems,
+          saved,
+          todayDate
+        );
+        const bound = [
+          syncResult.commercialBinding,
+          syncResult.providentBinding,
+        ];
+        const updatedAmounts = new Map<string, number>();
+        for (const binding of bound) {
+          if (!binding) continue;
+          const trackSnap =
+            binding.track === 'commercial'
+              ? syncResult.snapshot.comm
+              : syncResult.snapshot.fund;
+          if (!trackSnap || trackSnap.notDisbursed) continue;
+          if (
+            Math.abs(binding.rawLedgerAmount - binding.remainingPrincipal) <=
+            0.005
+          ) {
+            continue;
+          }
+          const source = latestLedgerItems.find(
+            item => item.id === binding.ledgerItemId
+          );
+          if (!source) continue;
+          try {
+            await repo.upsertLedgerItem({
+              id: source.id,
+              side: source.side,
+              category: source.category,
+              name: source.name,
+              amount: binding.remainingPrincipal,
+              memberId: source.memberId,
+              fourPot: source.fourPot,
+              note: source.note,
+            });
+            updatedAmounts.set(source.id, binding.remainingPrincipal);
+            syncedAny = true;
+          } catch {
+            syncFailed = true;
+          }
+        }
+        if (updatedAmounts.size > 0) {
+          setLedgerItems(prev =>
+            prev.map(item => {
+              const nextAmount = updatedAmounts.get(item.id);
+              return nextAmount === undefined
+                ? item
+                : { ...item, amount: nextAmount };
+            })
+          );
+        }
+      }
       if (draftVersionRef.current === submittedVersion) {
         setDraft(payloadToDraft(saved));
         setDirty(false);
-        message.success('房贷方案已保存到云端');
+        if (syncFailed) {
+          message.warning(
+            '房贷方案已保存，但未能同步更新账本负债；财务总览仍会按最新房贷余额展示'
+          );
+        } else if (syncedAny) {
+          message.success('房贷方案已保存，并同步更新关联负债余额');
+        } else {
+          message.success('房贷方案已保存');
+        }
       } else {
         setDirty(true);
-        message.info('刚才的版本已保存到云端，保存期间你有新修改尚未保存');
+        message.info('上一版修改已保存，保存期间的新改动尚未保存');
       }
     } catch (e) {
       if (e instanceof MortgagePlanConflictError) {
         setConflictError(e.message);
         message.error(e.message);
       } else {
-        message.error(describeError(e, '保存失败，本地草稿已保留，请重试'));
+        message.error(describeError(e, '保存失败，当前修改已保留，请重试'));
       }
     } finally {
       savingRef.current = false;
@@ -583,6 +752,8 @@ export function FamilyMortgagePage() {
     validation,
     validPayload,
     message,
+    todayDate,
+    ledgerItems,
   ]);
 
   const saveDisabled = validation.hasErrors || cloudStatus !== 'ready';
@@ -596,13 +767,13 @@ export function FamilyMortgagePage() {
           <div>
             <div className="family-finance-eyebrow">家庭负债</div>
             <div className="family-finance-header__title-row">
-              <h1>房贷计算器</h1>
+              <h1>房贷计算</h1>
               <FamilyAmountVisibilityButton
                 onToggle={() => setAmountsVisible(v => !v)}
               />
             </div>
             <p>
-              支持组合贷双轨按天分段计息、提前还款对比，以及按目标月供或还清年月反推还本金。
+              支持组合贷精确计息、提前还款方案对比，以及按目标月供或还清时间反推提前还本金额。
             </p>
           </div>
 
@@ -621,13 +792,6 @@ export function FamilyMortgagePage() {
               />
             ) : null}
             <Button
-              data-testid="mortgage-reset-btn"
-              className="family-finance-secondary-action family-finance-action--secondary"
-              onClick={handleReset}
-            >
-              重置示例
-            </Button>
-            <Button
               type="primary"
               data-testid="mortgage-save-btn"
               loading={saving}
@@ -637,7 +801,7 @@ export function FamilyMortgagePage() {
                 void handleSave();
               }}
             >
-              保存方案
+              {saving ? '保存中…' : '保存方案'}
             </Button>
           </Space>
         </header>
@@ -650,7 +814,7 @@ export function FamilyMortgagePage() {
             data-testid="mortgage-load-alert"
             message={
               cloudStatus === 'corrupt'
-                ? '云端房贷方案存在异常或版本不兼容，已锁定保存以保护原存档'
+                ? '已保存的房贷方案数据异常，暂无法保存以保护原有数据'
                 : loadError
             }
             description={cloudStatus === 'corrupt' ? loadError : undefined}
@@ -660,7 +824,7 @@ export function FamilyMortgagePage() {
                 disabled={saving}
                 onClick={handleReloadWithGuard}
               >
-                重试读取
+                重新加载
               </Button>
             }
           />
@@ -679,7 +843,7 @@ export function FamilyMortgagePage() {
                 disabled={saving}
                 onClick={handleReloadWithGuard}
               >
-                读取最新云端方案
+                加载最新方案
               </Button>
             }
           />
@@ -699,6 +863,8 @@ export function FamilyMortgagePage() {
               onChange={updateDraft}
               onSavePrepayment={handleSavePrepayment}
               onDeletePrepayment={handleDeletePrepayment}
+              liabilityItems={liabilityItems}
+              autoMatchedIds={autoMatchedIds}
             />
 
             <div className="min-w-0 space-y-5">
@@ -707,8 +873,8 @@ export function FamilyMortgagePage() {
                   <Alert
                     type="error"
                     showIcon
-                    message="左侧存在未填写或非法的必填贷款参数"
-                    description="请先完善标红字段（金额、年限、利率与首次扣款日），填写合法后右侧总览、试算与逐期明细将立即恢复计算。"
+                    message="请先完善左侧标红的贷款参数"
+                    description="修正金额、年限、利率或首次扣款日后，右侧总览、测算与逐期明细将自动恢复计算。"
                   />
                 </Card>
               ) : null}
@@ -719,17 +885,29 @@ export function FamilyMortgagePage() {
                   portfolio={portfolio}
                   snapshot={snapshot}
                   todayDate={todayDate}
+                  commercialLinkedName={
+                    ledgerSync.commercialBinding?.ledgerItemName ?? null
+                  }
+                  providentLinkedName={
+                    ledgerSync.providentBinding?.ledgerItemName ?? null
+                  }
                 />
                 <MortgageSimulatorPanel
                   plan={activePayload}
                   basePortfolio={portfolio}
                   baseSnapshot={snapshot}
                   todayDate={todayDate}
+                  resetCounter={resetCounter}
+                  appliedSimulation={effectiveAppliedSimulation}
+                  onApplySimulation={handleApplySimulation}
+                  onClearSimulation={handleClearSimulation}
                 />
                 <MortgageSchedulePanel
                   loanMode={activePayload.loanMode}
-                  portfolio={portfolio}
+                  portfolio={schedulePortfolio}
                   todayDate={todayDate}
+                  appliedSimulation={effectiveAppliedSimulation}
+                  onChangeSimulationStrategy={handleChangeSimulationStrategy}
                 />
               </div>
             </div>

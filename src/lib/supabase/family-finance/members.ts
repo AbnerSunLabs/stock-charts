@@ -56,7 +56,7 @@ export async function ensureSelfMember(
   client: SupabaseClient,
   defaultName = '我'
 ): Promise<FamilyMember> {
-  const userId = await requireAuthenticatedUserId(client, '未登录');
+  const userId = await requireAuthenticatedUserId(client);
   const inflight = ensureSelfInflight.get(userId);
   if (inflight) return inflight;
 
@@ -88,7 +88,7 @@ export async function createMember(
     role: Exclude<FamilyMemberRole, 'self'>;
   }
 ): Promise<FamilyMember> {
-  const userId = await requireAuthenticatedUserId(client, '未登录');
+  const userId = await requireAuthenticatedUserId(client);
   const { data, error } = await client
     .from('family_members')
     .insert({
@@ -125,7 +125,7 @@ export async function deleteMember(
   const { error } = await client.from('family_members').delete().eq('id', id);
   if (error) {
     if (error.code === '23503') {
-      throw new Error('仍有资产条目/保单引用该成员，请先改挂或删除相关记录');
+      throw new Error('该成员名下仍有资产条目或保单，请先修改归属成员或删除相关记录');
     }
     throw new Error(error.message);
   }

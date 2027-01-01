@@ -37,7 +37,7 @@ export async function upsertPolicy(
   client: SupabaseClient,
   input: UpsertPolicyInput
 ): Promise<InsurancePolicy> {
-  const userId = await requireAuthenticatedUserId(client, '未登录');
+  const userId = await requireAuthenticatedUserId(client);
   const payload: Record<string, unknown> = {
     user_id: userId,
     member_id: input.memberId,

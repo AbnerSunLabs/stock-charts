@@ -7,6 +7,7 @@ import { DataLoadingState } from '@/components/research/data-loading-state';
 import type { User } from '@supabase/supabase-js';
 
 import { LoginModal } from '@/components/auth/login-modal';
+import { describeError } from '@/lib/describe-error';
 import type { CommunityDealRow } from '@/lib/real-estate/types';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import {
@@ -45,7 +46,7 @@ const SHORTCUT_ITEMS: Array<{ id: string; label: string }> = [
 const SOURCE_LINKS: Array<{ href: string; label: string }> = [
   { href: FISCAL_DATA_SOURCE, label: '财政部 · 财政收支统计' },
   { href: 'https://www.stats.gov.cn/sj/zxfb/index.html', label: '国家统计局 · 70 城房价与开发投资' },
-  { href: 'https://data.bis.org/', label: '国际清算银行 (BIS) · 居民杠杆率与 DSR' },
+  { href: 'https://data.bis.org/', label: '国际清算银行（BIS） · 居民杠杆率与 DSR' },
   { href: 'https://www.pbc.gov.cn/diaochatongjisi/116219/116319/index.html', label: '中国人民银行 · 住户人民币贷款' },
   { href: 'https://zjj.xa.gov.cn/zw/zfxxgkml/zwxx/gsgg/fcscjy/1.html', label: '西安住建局 · 房产市场交易月报' },
   { href: 'https://www.chinamoney.com.cn/chinese/bklpr/', label: '中国货币网 · LPR 报价' },
@@ -81,7 +82,7 @@ export function RealEstateDashboard() {
       const res = await fetchPublicRealEstateDataset(client);
       setPublicData(res);
     } catch (err) {
-      setPublicError(err instanceof Error ? err.message : '公开楼市数据加载失败，请稍后重试。');
+      setPublicError(describeError(err, '楼市数据加载失败，请稍后重试'));
     } finally {
       setPublicLoading(false);
     }
@@ -165,7 +166,7 @@ export function RealEstateDashboard() {
       setCommunityDeals(rows);
     } catch (err) {
       if (communityEpochRef.current !== reqEpoch) return;
-      setCommunityError(err instanceof Error ? err.message : '小区成交数据加载失败，请稍后重试。');
+      setCommunityError(describeError(err, '小区成交记录加载失败，请稍后重试'));
     } finally {
       if (communityEpochRef.current === reqEpoch) {
         setCommunityLoading(false);
@@ -262,7 +263,7 @@ export function RealEstateDashboard() {
         open={loginOpen}
         onClose={() => setLoginOpen(false)}
         redirectTo="/view/real-estate"
-        title="登录以查看小区成交价"
+        title="登录后查看小区成交价"
         description="全国、西安网签与土拍数据无需登录即可查看；小区成交记录仅对已登录账号开放。"
       />
     </div>

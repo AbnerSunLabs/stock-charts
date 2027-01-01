@@ -257,9 +257,9 @@ describe('community-quarterly', () => {
 
   test('占比变化以 1 位小数和百分点展示，两端与括号差值严格自洽', () => {
     // 复现 2026 Q3 同比 132㎡（27.6% → 27.3%）和 Q1 环比 118㎡（57.4% → 47.5%）
-    expect(formatSharePair(0.276, 0.273)).toBe('27.6% → 27.3% (−0.3 百分点)');
-    expect(formatSharePair(0.574, 0.475)).toBe('57.4% → 47.5% (−9.9 百分点)');
-    expect(formatSharePair(0.5, 0.5)).toBe('50.0% → 50.0% (0.0 百分点)');
+    expect(formatSharePair(0.276, 0.273)).toBe('27.6% → 27.3%（−0.3 百分点）');
+    expect(formatSharePair(0.574, 0.475)).toBe('57.4% → 47.5%（−9.9 百分点）');
+    expect(formatSharePair(0.5, 0.5)).toBe('50.0% → 50.0%（0.0 百分点）');
   });
 
   test('共享 Esc 栈：同页多个下钻同时打开时，按一次 Esc 仅关闭当前活跃下钻', () => {

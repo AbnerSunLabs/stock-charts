@@ -139,7 +139,7 @@ export function RealEstateChartCard({
               <LinkIcon style={{ fontSize: 16 }} />
             </button>
           </Tooltip>
-          <Tooltip title={disableDownload ? '登录后可下载' : '下载图表 PNG'}>
+          <Tooltip title={disableDownload ? '登录后可保存图片' : '保存图表图片'}>
             <button
               type="button"
               className="re-icon-btn re-icon-btn--dark"

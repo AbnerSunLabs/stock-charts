@@ -91,15 +91,14 @@ const PACE_TRANSITION_CLASS =
 /** 鼓励文案展示逻辑说明（问号 Tooltip）。 */
 const PACE_LOGIC_HELP = (
   <div className="max-w-[260px] space-y-1.5 text-xs leading-relaxed">
-    <p className="m-0 font-medium">按存款进度与时间进度对比（百分号保留两位）：</p>
+    <p className="m-0 font-medium">按存款进度与时间进度对比（百分比保留两位小数）：</p>
     <ul className="m-0 list-disc space-y-0.5 pl-4">
       <li>存款 &gt; 时间 → 领先于计划</li>
       <li>存款 &lt; 时间 → 落后于计划</li>
       <li>相等 → 与计划同步</li>
     </ul>
     <p className="m-0 text-[var(--text-secondary)]">
-      时间进度 = (今天 − 开始日) ÷ (预期达成 − 开始日)，夹在 0%～100%；存款进度为当前金额相对目标的完成比例（不超过
-      100%）。
+      时间进度 =（今天 − 开始日期）÷（预期达成 − 开始日期），范围限制在 0%～100%；存款进度为当前金额占目标金额的比例（最高 100%）。
     </p>
   </div>
 );
@@ -221,7 +220,7 @@ export function FamilyMentalAccountsPanel({
     // 消费 confirm 返回的 thenable：onOk 抛错保留弹窗可重试，且不冒泡 unhandledrejection
     void modal.confirm({
       title: `删除心理账户「${account.name}」？`,
-      content: '关联的活账条目会保留。',
+      content: '已关联的资产账目会保留，不会被删除。',
       icon: null,
       okText: '删除',
       cancelText: '取消',
@@ -249,16 +248,25 @@ export function FamilyMentalAccountsPanel({
         <Col xs={24} lg={16}>
           <Card
             className="family-finance-section-card family-mental-accounts-card"
-            title={<h2 className="family-finance-section__title">心理账户</h2>}
+            title={
+              <div className="flex items-center gap-1.5">
+                <h2 className="family-finance-section__title">心理账户</h2>
+                <HelpTooltip title={PACE_LOGIC_HELP} variant="rich" maxWidth={280} />
+              </div>
+            }
             loading={loading}
             extra={
-              <Button type="primary" size="small" onClick={openCreate}>
-                添加心理账户
+              <Button
+                type="primary"
+                className="family-finance-primary-action family-finance-action--primary"
+                onClick={openCreate}
+              >
+                + 添加心理账户
               </Button>
             }
           >
             {accounts.length === 0 ? (
-              <Empty description="还没有设立心理账户，点「添加心理账户」把目标存到这里" />
+              <Empty description="还没有设立心理账户，点击「添加心理账户」开始规划目标" />
             ) : (
               <div className="family-mental-accounts-groups">
                 {priorityGroups.map(group => (
@@ -296,63 +304,60 @@ export function FamilyMentalAccountsPanel({
                         );
                         return (
                           <div key={account.id} className="family-mental-account-item">
-                            <div className="mb-2">
-                              <div className="flex items-start justify-between gap-2">
+                            <div className="mb-2 flex items-center justify-between gap-2">
+                              <div className="flex min-w-0 flex-1 items-center">
                                 <Tooltip title={account.name}>
-                                  <div className="min-w-0 flex-1 truncate font-medium">
+                                  <div className="min-w-0 truncate font-medium">
                                     {account.name}
                                   </div>
                                 </Tooltip>
-                                <Space size="small">
-                                  <Button
-                                    type="text"
-                                    size="small"
-                                    icon={<PencilIcon />}
-                                    aria-label="编辑"
-                                    onClick={() => openEdit(account)}
-                                  />
-                                  {/* 叉号会被当成关闭，删除收进「更多」并放在最后 */}
-                                  <Dropdown
-                                    trigger={['click']}
-                                    menu={{
-                                      items: [
-                                        {
-                                          key: 'delete',
-                                          danger: true,
-                                          label: '删除',
-                                          onClick: () => remove(account),
-                                        },
-                                      ],
-                                    }}
-                                  >
-                                    <Button
-                                      type="text"
-                                      size="small"
-                                      icon={<MoreHorizontalIcon />}
-                                      aria-label="更多"
-                                    />
-                                  </Dropdown>
-                                </Space>
-                              </div>
-                              <div className="mt-1 flex min-w-0 items-center gap-1.5">
                                 <span
-                                  className={`inline-block max-w-full truncate rounded-md px-1.5 py-0.5 text-xs font-semibold ${PACE_MESSAGE_CLASS[pace.status]} ${PACE_TRANSITION_CLASS}`}
+                                  className={`ml-[10px] inline-block shrink-0 truncate rounded-md px-1.5 py-0.5 text-xs font-semibold ${PACE_MESSAGE_CLASS[pace.status]} ${PACE_TRANSITION_CLASS}`}
                                 >
                                   {pace.message}
                                 </span>
-                                <HelpTooltip title={PACE_LOGIC_HELP} />
                               </div>
+                              <Space size="small">
+                                <Button
+                                  type="text"
+                                  size="small"
+                                  icon={<PencilIcon />}
+                                  aria-label="编辑"
+                                  onClick={() => openEdit(account)}
+                                />
+                                {/* 叉号会被当成关闭，删除收进「更多」并放在最后 */}
+                                <Dropdown
+                                  trigger={['click']}
+                                  menu={{
+                                    items: [
+                                      {
+                                        key: 'delete',
+                                        danger: true,
+                                        label: '删除',
+                                        onClick: () => remove(account),
+                                      },
+                                    ],
+                                  }}
+                                >
+                                  <Button
+                                    type="text"
+                                    size="small"
+                                    icon={<MoreHorizontalIcon />}
+                                    aria-label="更多"
+                                  />
+                                </Dropdown>
+                              </Space>
                             </div>
                             {!hasValidLink ? (
                               <div className="space-y-2">
-                                <dl className="space-y-1.5 text-sm m-0">
-                                  <div className="flex justify-between gap-3">
+                                <dl className="m-0 space-y-1.5 text-[13px] tabular-nums">
+                                  <div className="flex items-baseline justify-between gap-2">
                                     <dt className="shrink-0 text-[var(--text-muted)]">开始日期</dt>
-                                    <dd className="m-0 text-[var(--text)]">{account.startDate}</dd>
+                                    <dd className="m-0 whitespace-nowrap text-[var(--text)]">{account.startDate}</dd>
                                   </div>
-                                  <div className="flex justify-between gap-3">
+                                  <div className="flex items-baseline justify-between gap-2">
                                     <dt className="shrink-0 text-[var(--text-muted)]">预期达成</dt>
-                                    <dd className="m-0 text-[var(--text)]">{account.targetDate}</dd>
+                                    <dd className="m-0 whitespace-nowrap text-[var(--text)]">{account.targetDate}</dd>
                                   </div>
                                 </dl>
                                 <Empty
@@ -432,17 +437,17 @@ export function FamilyMentalAccountsPanel({
           >
             <Input placeholder="如：应急金、旅游基金" maxLength={32} />
           </Form.Item>
-          <Form.Item label="预期目标" required>
+          <Form.Item label="目标金额" required>
             <Space.Compact block>
               <Form.Item
                 name="targetAmount"
                 noStyle
                 rules={[
-                  { required: true, message: '请填写预期目标' },
+                  { required: true, message: '请填写目标金额' },
                   {
                     type: 'number',
                     min: 0.01,
-                    message: '预期目标必须大于 0',
+                    message: '目标金额必须大于 0',
                   },
                 ]}
               >
@@ -523,7 +528,7 @@ export function FamilyMentalAccountsPanel({
           </Form.Item>
           <Form.Item
             name="showLinkedAccounts"
-            label="显示关联账户"
+            label="显示关联账目"
             valuePropName="checked"
             initialValue={true}
             layout="horizontal"
@@ -540,9 +545,9 @@ export function FamilyMentalAccountsPanel({
             extra={
               selectable.length === 0 ? (
                 <span>
-                  暂无可用账目，请先在
-                  <Link href="/view/family/ledger"> 资产记账 </Link>
-                  中添加并标注活钱 / 稳钱 / 长钱
+                  请先在「
+                  <Link href="/view/family/ledger">资产记账</Link>
+                  」中添加并标注活钱、稳钱或长钱
                 </span>
               ) : undefined
             }

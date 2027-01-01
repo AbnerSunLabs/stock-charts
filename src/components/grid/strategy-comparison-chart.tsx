@@ -48,7 +48,6 @@ interface CustomTooltipProps {
   active?: boolean;
   payload?: ReadonlyArray<{ payload?: StrategyComparisonPoint }>;
   colors: ChartColors;
-  priceDecimals: number;
 }
 
 /** 与 `.grid-shell` A 股红赚绿亏 token 对齐的图表色（recharts 需实色字符串） */
@@ -73,7 +72,6 @@ function CustomTooltip({
   active,
   payload,
   colors,
-  priceDecimals,
 }: CustomTooltipProps) {
   if (!active || !payload || !payload.length) return null;
 
@@ -105,10 +103,9 @@ function CustomTooltip({
           档位 {data.gridPosition.toFixed(2)}
         </span>
         <div className="grid-chart-tooltip__title">
-          买入触发价 {data.priceLabel}
+          买入价 {data.priceLabel}
         </div>
         <div className="grid-chart-tooltip__meta">
-          买入价 ¥{data.gridBuyPrice.toFixed(priceDecimals)} ·{' '}
           {data.gridBuyShares.toLocaleString()} 股 · ¥
           {formatGridAmount(data.gridBuyAmount)}
         </div>
@@ -127,10 +124,10 @@ function CustomTooltip({
             className="grid-chart-tooltip__value"
             style={{ color: colors.lumpSum }}
           >
-            -¥{Math.abs(lumpSumLossAmount / 1000).toFixed(1)}k
+            -¥{formatGridAmount(Math.abs(lumpSumLossAmount))}
           </span>
           <span className="grid-chart-tooltip__muted">
-            (跌幅 -{Math.abs(lumpSumDropRate).toFixed(1)}%)
+            （跌幅 {Math.abs(lumpSumDropRate).toFixed(1)}%）
           </span>
         </div>
         <div className="grid-chart-tooltip__muted">
@@ -154,10 +151,10 @@ function CustomTooltip({
             className="grid-chart-tooltip__value"
             style={{ color: colors.grid }}
           >
-            -¥{Math.abs(gridLossAmount / 1000).toFixed(1)}k
+            -¥{formatGridAmount(Math.abs(gridLossAmount))}
           </span>
           <span className="grid-chart-tooltip__muted">
-            (跌幅 -{Math.abs(gridDropRate).toFixed(1)}%)
+            （跌幅 {Math.abs(gridDropRate).toFixed(1)}%）
           </span>
         </div>
         <div className="grid-chart-tooltip__muted">
@@ -174,7 +171,7 @@ function CustomTooltip({
           <span>
             少亏{' '}
             <strong style={{ color: colors.grid }}>
-              ¥{Math.abs(lessLoss / 1000).toFixed(1)}k
+              ¥{formatGridAmount(Math.abs(lessLoss))}
             </strong>
           </span>
           <span className="grid-chart-tooltip__dot" aria-hidden>
@@ -253,7 +250,7 @@ export function StrategyComparisonChart({
       <div className="mb-5 border-b border-[var(--border)] pb-4">
         <h3 className="ds-section-title">策略优势推演</h3>
         <p className="mt-1 text-xs text-[var(--muted-foreground)]">
-          模拟单边下跌：一次全仓死拿 vs 本策略的浮亏差距；同展示价合并为一档，横轴按档位等距
+          模拟单边下跌：一次全仓死拿 vs 本策略的浮亏对比；相同价位合并为一档，横轴按档位等距排列
         </p>
       </div>
 
@@ -302,7 +299,6 @@ export function StrategyComparisonChart({
                 <CustomTooltip
                   {...props}
                   colors={colors}
-                  priceDecimals={priceDecimals}
                 />
               )}
               wrapperStyle={{ zIndex: TOOLTIP_Z_INDEX }}

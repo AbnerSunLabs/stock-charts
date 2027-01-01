@@ -8,7 +8,7 @@ function SecondDerivativePlate() {
   return (
     <div className="glossary-specimen-plate" aria-hidden="true">
       <div className="glossary-plate-caption">
-        <span>图 01 · 同样下跌，曲率分叉</span>
+        <span>图 01 · 同样下跌，走势分叉</span>
         <span>f&apos;&apos;(t)</span>
       </div>
       <svg className="glossary-plate-svg" viewBox="0 0 320 170">
@@ -58,11 +58,11 @@ function SecondDerivativePlate() {
         <circle cx="126" cy="90" r="4" fill="#fff" stroke="#474c68" strokeWidth="2" />
         <circle cx="286" cy="94" r="5" fill="#4f46e5" stroke="#fff" strokeWidth="2" />
         <circle cx="286" cy="142" r="4.5" fill="#04824d" stroke="#fff" strokeWidth="2" />
-        <text x="206" y="83" fontSize="11" fontWeight="600" fill="#4338ca">
-          跌幅收窄 (+5%)
+        <text x="128" y="83" fontSize="11" fontWeight="600" fill="#4338ca">
+          跌幅收窄（+5 个百分点）
         </text>
-        <text x="176" y="160" fontSize="11" fontWeight="600" fill="#04824d">
-          跌幅加速 (−5%)
+        <text x="118" y="160" fontSize="11" fontWeight="600" fill="#04824d">
+          跌幅加速（−5 个百分点）
         </text>
       </svg>
       <div className="glossary-plate-legend">

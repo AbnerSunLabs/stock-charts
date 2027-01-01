@@ -67,6 +67,14 @@ async function setupMockedMortgageAuth(
     })
   );
 
+  await page.route('**/rest/v1/family_ledger_items**', async route => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: '[]',
+    });
+  });
+
   await page.route('**/rest/v1/family_mortgage_plans**', async route => {
     const method = route.request().method();
     if (method === 'GET') {
@@ -124,8 +132,10 @@ test.describe('家庭财务 · 房贷计算器 E2E', () => {
     // 1. 顶栏导航、主标题与纯测算定位（无快捷筹码，无「采用」写入按钮）
     const activeNav = page.locator('.family-shell-subnav a[aria-current="page"]');
     await expect(activeNav).toHaveText('房贷计算');
-    await expect(page.getByRole('heading', { name: '房贷计算器' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '房贷计算' })).toBeVisible();
     await expect(page.getByTestId('kpi-current-monthly')).toBeVisible();
+    await expect(page.getByText('剩余贷款', { exact: true })).toBeVisible();
+    await expect(page.getByText('当前剩余本金')).toHaveCount(0);
     await expect(page.locator('.mortgage-waffle-cell')).toHaveCount(100);
     await page.getByTestId('waffle-mode-segmented').getByText('仅看本金').click();
     await expect(page.locator('.mortgage-waffle-cell')).toHaveCount(100);
@@ -133,12 +143,34 @@ test.describe('家庭财务 · 房贷计算器 E2E', () => {
     await expect(page.getByRole('button', { name: '5万', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /采用/ })).toHaveCount(0);
 
-    // 2. 「降低月供」按每月少还金额反推（仅展示精确方案，无万元建议与采用按钮）→ 转到比较方案核对精确金额无截断
+    await expect(page.getByText('提前还款测算')).toBeVisible();
+    await expect(page.getByText('仅作测算参考，不会改动左侧提前还款记录')).toHaveCount(0);
+    await expect(page.getByTestId('schedule-sim-badge')).toHaveCount(0);
+    await expect(page.getByTestId('sim-clear-btn')).toBeDisabled();
+
+    // 1.5 点击「开始测算」生成测算数据并同步到「逐期还款明细」，验证刊物年度柱线图切换与清空测算还原
+    await page.getByTestId('sim-confirm-btn').click();
+    await expect(page.getByTestId('compare-reduce-monthly')).toBeVisible();
+    await expect(page.getByRole('button', { name: '年度还款额' })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: '年末剩余本金' }).click();
+    await expect(page.getByRole('button', { name: '年末剩余本金' })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: '年度还款额' }).click();
+    await expect(page.getByTestId('schedule-sim-badge')).toBeVisible();
+    await expect(page.getByTestId('schedule-sim-bar')).toContainText('减少月供');
+    await page.getByTestId('schedule-sim-strategy-segmented').getByText('缩短期限').click();
+    await expect(page.getByTestId('schedule-sim-bar')).toContainText('缩短期限');
+    await page.getByTestId('sim-clear-btn').click();
+    await expect(page.getByTestId('compare-reduce-monthly')).toHaveCount(0);
+    await expect(page.getByTestId('schedule-sim-badge')).toHaveCount(0);
+
+    // 2. 「降低月供」按每月少还金额反推 → 点击「开始测算」生成结果并同步明细 → 转到比较方案核对精确金额无截断
     await page.getByTestId('simulator-mode-segmented').getByText('降低月供').click();
     await expect(page.getByTestId('sim-reduce-delta')).toBeVisible();
     await expect(page.getByTestId('reduce-target-preview')).toContainText('基准');
     await expect(page.getByRole('button', { name: /采用/ })).toHaveCount(0);
     await expect(page.getByText('银行万元起还建议')).toHaveCount(0);
+    await page.getByTestId('sim-confirm-btn').click();
+    await expect(page.getByTestId('schedule-sim-badge')).toBeVisible();
     const exactReduceText = (
       await page.getByTestId('reverse-reduce-exact-principal').innerText()
     ).trim();
@@ -160,11 +192,13 @@ test.describe('家庭财务 · 房贷计算器 E2E', () => {
     await expect(page.locator('.ant-slider-handle')).toHaveCount(0);
 
     await page.getByTestId('simulator-mode-segmented').getByText('降低月供').click();
+    await page.getByTestId('sim-confirm-btn').click();
     await expect(page.getByTestId('quick-tier-masked')).toBeVisible();
     await page.getByRole('button', { name: '显示金额' }).click();
 
-    // 4. 「早点还清」仅展示精确测算结果与转到比较方案按钮，不修改左侧记录
+    // 4. 「早点还清」点击「开始测算」展示精确测算结果与转到比较方案按钮，不修改左侧记录
     await page.getByTestId('simulator-mode-segmented').getByText('早点还清').click();
+    await page.getByTestId('sim-confirm-btn').click();
     await expect(page.getByTestId('reverse-payoff-exact-principal')).toBeVisible();
     await expect(page.getByRole('button', { name: /采用/ })).toHaveCount(0);
     await expect(page.getByText('银行万元起还建议')).toHaveCount(0);
@@ -182,16 +216,20 @@ test.describe('家庭财务 · 房贷计算器 E2E', () => {
 
     // 6. 修改参数后首次保存模拟 500 失败 → 出现错误提示且保留「未保存」；二次重试成功 → 清除「未保存」
     await page.getByTestId('mortgage-save-btn').click();
-    await expect(page.getByText('保存房贷方案失败，本地草稿已保留，请重试')).toBeVisible();
+    await expect(page.getByText('保存失败，当前修改已保留，请重试')).toBeVisible();
     expect(mock.getSaveAttempts()).toBe(1);
     await expect(page.getByTestId('mortgage-unsaved-badge')).toBeVisible();
 
     await page.getByTestId('mortgage-save-btn').click();
-    await expect(page.getByText('房贷方案已保存到云端')).toBeVisible();
+    await expect(page.getByText('房贷方案已保存')).toBeVisible();
     expect(mock.getSaveAttempts()).toBe(2);
     await expect(page.getByTestId('mortgage-unsaved-badge')).toHaveCount(0);
 
-    // 6. 清空必填本金 → 拦截保存；回填 180 → 右侧试算器未卸载，仍停留在「早点还清」页签
+    // 6. 本金填 0 仍可保存；清空必填本金 → 拦截保存；回填 180 → 右侧试算器未卸载，仍停留在「早点还清」页签
+    await page.getByTestId('mortgage-commercial-principal').fill('0');
+    await expect(page.getByText('请输入 0–5,000 万元之间的贷款金额')).toHaveCount(0);
+    await expect(page.getByTestId('mortgage-save-btn')).toBeEnabled();
+    await expect(page.getByText('商业贷款余额')).toBeVisible();
     await page.getByTestId('mortgage-commercial-principal').fill('');
     await expect(page.getByText('请输入 0–5,000 万元之间的贷款金额')).toBeVisible();
     await expect(page.getByTestId('mortgage-save-btn')).toBeDisabled();
@@ -205,10 +243,9 @@ test.describe('家庭财务 · 房贷计算器 E2E', () => {
     await page.getByRole('button', { name: '继续编辑' }).click();
     await expect(page).toHaveURL(/\/view\/family\/mortgage/);
 
-    // 8. 隐藏金额后重置草稿保留隐私偏好，合并明细展开且桌面无横向溢出
+    // 8. 金额脱敏切换与页头无「重置示例」按钮，合并明细展开且桌面无横向溢出
+    await expect(page.getByTestId('mortgage-reset-btn')).toHaveCount(0);
     await page.getByRole('button', { name: '隐藏金额' }).click();
-    await page.getByTestId('mortgage-reset-btn').click();
-    await page.getByRole('button', { name: '重置草稿' }).click();
     await expect(page.getByTestId('mortgage-commercial-principal')).toHaveValue('****');
     await page.getByRole('button', { name: '显示金额' }).click();
 
@@ -231,7 +268,7 @@ test.describe('家庭财务 · 房贷计算器 E2E', () => {
     // 先访问首页再跳房贷页，形成明确的上一页历史栈
     await page.goto('/');
     await page.goto('/view/family/mortgage');
-    await expect(page.getByRole('heading', { name: '房贷计算器' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '房贷计算' })).toBeVisible();
 
     // 第 1 次编辑 → 保存（应自动回收哨兵，不残留重复历史项）
     await page.getByTestId('mortgage-commercial-principal').fill('160');
@@ -261,8 +298,10 @@ test.describe('家庭财务 · 房贷计算器 E2E', () => {
     await setupMockedMortgageAuth(page);
     await page.goto('/view/family/mortgage');
 
-    await expect(page.getByRole('heading', { name: '房贷计算器' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '房贷计算' })).toBeVisible();
     await expect(page.getByTestId('kpi-current-monthly')).toBeVisible();
+    await expect(page.getByText('剩余贷款', { exact: true })).toBeVisible();
+    await expect(page.getByText('当前剩余本金')).toHaveCount(0);
 
     const overflowMobile = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth + 1

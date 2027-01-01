@@ -41,6 +41,7 @@ let mockRepo: {
   deletePolicy: jest.Mock;
   listMentalAccounts: jest.Mock;
   listBalanceSnapshots: jest.Mock;
+  getMortgagePlan: jest.Mock;
   deleteMember: jest.Mock;
   renameMember: jest.Mock;
   deleteMentalAccount: jest.Mock;
@@ -347,6 +348,7 @@ describe('删除确认失败：保留弹窗可重试且不冒泡 unhandledreject
       deletePolicy: jest.fn(async () => undefined),
       listMentalAccounts: jest.fn(async () => [mentalAccount]),
       listBalanceSnapshots: jest.fn(async () => []),
+      getMortgagePlan: jest.fn(async () => null),
       deleteMember: jest.fn(async () => undefined),
       renameMember: jest.fn(async () => spouse),
       deleteMentalAccount: jest.fn(async () => undefined),
@@ -916,7 +918,7 @@ describe('删除确认失败：保留弹窗可重试且不冒泡 unhandledreject
     await flushOnce();
 
     // 校验失败靠抛错保留弹窗：有提示，不得冒泡未处理的 rejection，也不发请求
-    expect(document.body.textContent).toContain('名称不能为空');
+    expect(document.body.textContent).toContain('姓名不能为空');
     expect(confirmDialogCount()).toBe(1);
     expect(mockRepo.renameMember).not.toHaveBeenCalled();
     expect(unhandledRejections).toEqual([]);

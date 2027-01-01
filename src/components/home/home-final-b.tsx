@@ -105,7 +105,7 @@ function FamilyPanel({ checking, onEnter }: FamilyPanelProps) {
     >
       <div className="panel-kicker"><strong>家里的账</strong></div>
       <div className="paper-space"><FamilyPaper /></div>
-      <div className="panel-footer"><div className="panel-copy"><h2>家庭财务</h2><p>资产负债 · 四笔钱 · 保单 · 流水</p></div><span className="panel-button">{checking ? '正在核验…' : '打开家账'}<span className="panel-button-icon" aria-hidden="true"><Arrow /><span className="panel-spinner" /></span></span></div>
+      <div className="panel-footer"><div className="panel-copy"><h2>家庭财务</h2><p>资产负债 · 四笔钱 · 保单 · 流水</p></div><span className="panel-button">{checking ? '正在验证…' : '打开家账'}<span className="panel-button-icon" aria-hidden="true"><Arrow /><span className="panel-spinner" /></span></span></div>
     </button>
   );
 }
@@ -118,7 +118,7 @@ function ToolsPanel() {
     <Link className="feature-panel feature-tools motion-enter--card" href={RESEARCH_ENTRY_HREF}>
       <div className="panel-kicker"><strong>手里的仓</strong></div>
       <div className="paper-space"><MiniCharts /></div>
-      <div className="panel-footer"><div className="panel-copy"><h2>投研工具</h2><p>{RESEARCH_TOOLS_SUMMARY}</p></div><span className="panel-button">挑一件工具<span className="panel-button-icon" aria-hidden="true"><Arrow /></span></span></div>
+      <div className="panel-footer"><div className="panel-copy"><h2>投研工具</h2><p>{RESEARCH_TOOLS_SUMMARY}</p></div><span className="panel-button">打开工具<span className="panel-button-icon" aria-hidden="true"><Arrow /></span></span></div>
     </Link>
   );
 }

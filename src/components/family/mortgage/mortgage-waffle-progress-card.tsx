@@ -1,13 +1,13 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Card, Segmented } from 'antd';
+import { Card } from 'antd';
 import { formatCny } from '@/lib/family-finance/format';
 import { useFamilyAmountVisibility } from '@/components/family/family-amount-visibility';
 import { FamilyAmountText } from '@/components/family/family-amount-text';
 
 type WaffleMode = 'all' | 'principal';
-type WaffleGroupKey = 'paid-p' | 'rem-p' | 'paid-i' | 'rem-i';
+type WaffleGroupKey = 'paid-p' | 'rem-p' | 'paid-i' | 'rem-i' | 'empty';
 
 interface WaffleSegment {
   key: WaffleGroupKey;
@@ -36,7 +36,7 @@ function allocateWaffleCounts(
 ): number[] {
   const totalPct = segments.reduce((sum, s) => sum + Math.max(0, s.pct), 0);
   if (totalPct <= 0) {
-    return segments.map((_, idx) => (idx === 0 ? 100 : 0));
+    return segments.map(() => 0);
   }
 
   const normalized = segments.map(s => (Math.max(0, s.pct) / totalPct) * 100);
@@ -79,6 +79,7 @@ export function MortgageWaffleProgressCard({
   const safeRemI = Math.max(0, remainingInterest);
   const totalAll = safePaidP + safeRemP + safePaidI + safeRemI;
   const totalPrincipal = safePaidP + safeRemP;
+  const isZeroPrincipal = contractPrincipal <= 0.005;
 
   const activeSegments = useMemo<WaffleSegment[]>(() => {
     if (mode === 'principal') {
@@ -133,6 +134,12 @@ export function MortgageWaffleProgressCard({
   );
 
   const cells = useMemo(() => {
+    if (isZeroPrincipal) {
+      return Array.from({ length: 100 }, (_, id) => ({
+        id,
+        group: 'empty' as WaffleGroupKey,
+      }));
+    }
     const list: Array<{ id: number; group: WaffleGroupKey }> = [];
     let cursor = 0;
     activeSegments.forEach((seg, idx) => {
@@ -142,7 +149,7 @@ export function MortgageWaffleProgressCard({
       }
     });
     return list;
-  }, [activeSegments, cellCounts]);
+  }, [activeSegments, cellCounts, isZeroPrincipal]);
 
   const effectiveActiveGroup =
     activeGroup && activeSegments.some(s => s.key === activeGroup)
@@ -201,29 +208,46 @@ export function MortgageWaffleProgressCard({
           <span className="text-sm font-semibold text-slate-800">
             本息偿还全景
           </span>
-          <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-600 tabular-nums">
+          <span className="rounded bg-[#eef2ff] px-2 py-0.5 text-xs font-semibold text-[#3b5bdb] tabular-nums">
             本金已还 {progressPct.toFixed(1)}%
           </span>
-          <span className="text-xs text-slate-400 tabular-nums">
+          <span className="text-xs text-[#858c99] tabular-nums">
             合同本金{' '}
-            <strong className="font-medium text-slate-600">
+            <strong className="font-medium text-[#525866]">
               <FamilyAmountText amount={contractPrincipal} />
             </strong>
           </span>
         </div>
 
-        <Segmented
+        <div
+          className="family-editorial-segmented"
           data-testid="waffle-mode-segmented"
-          value={mode}
-          onChange={v => {
-            setMode(v as WaffleMode);
-            setActiveGroup(null);
-          }}
-          options={[
-            { label: '本息全景', value: 'all' },
-            { label: '仅看本金', value: 'principal' },
-          ]}
-        />
+          role="group"
+          aria-label="本息偿还视角切换"
+        >
+          <button
+            type="button"
+            className="family-editorial-seg-btn"
+            aria-pressed={mode === 'all'}
+            onClick={() => {
+              setMode('all');
+              setActiveGroup(null);
+            }}
+          >
+            本息全景
+          </button>
+          <button
+            type="button"
+            className="family-editorial-seg-btn"
+            aria-pressed={mode === 'principal'}
+            onClick={() => {
+              setMode('principal');
+              setActiveGroup(null);
+            }}
+          >
+            仅看本金
+          </button>
+        </div>
       </div>
 
       <div
@@ -239,17 +263,23 @@ export function MortgageWaffleProgressCard({
             {mode === 'all' ? '总本息 ' : '合同本金 '}
             {focusedSegment.pct.toFixed(1)}%）
           </span>
+        ) : isZeroPrincipal ? (
+          <span>当前贷款本金为 {formatCny(0, { visible })}，暂无本息偿还进度</span>
         ) : mode === 'all' ? (
           <span>每 1 格 = 总本息的 1%（斜纹格为提前还贷可削减的待付利息）</span>
         ) : (
-          <span>每 1 格 = 合同本金的 1%（已赎回约 {paidPrincipalCells} 格）</span>
+          <span>每 1 格 = 合同本金的 1%（已还约 {paidPrincipalCells} 格）</span>
         )}
       </div>
 
       <div
         className={`mortgage-waffle-grid ${effectiveActiveGroup ? 'is-dimming' : ''}`}
         role="img"
-        aria-label={`百格房贷拼图，本金已还 ${progressPct.toFixed(1)}%`}
+        aria-label={
+          isZeroPrincipal
+            ? '百格房贷拼图，当前暂无待还贷款'
+            : `百格房贷拼图，本金已还 ${progressPct.toFixed(1)}%`
+        }
         onMouseLeave={() => setActiveGroup(null)}
       >
         {cells.map(cell => (
