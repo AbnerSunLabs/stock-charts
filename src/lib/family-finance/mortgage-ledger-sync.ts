@@ -41,6 +41,8 @@ const EMPTY_SNAPSHOT: PortfolioSnapshot = {
   fund: null,
   totalRemaining: 0,
   totalMonthly: 0,
+  totalMonthlyPrincipal: 0,
+  totalMonthlyInterest: 0,
   paidPrincipal: 0,
   paidInterest: 0,
   remainingInterest: 0,

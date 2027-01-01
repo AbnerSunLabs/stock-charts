@@ -10,6 +10,7 @@ import { formatCny } from '@/lib/family-finance/format';
 import { formatYMCN, monthsDiff, ymKey } from '@/lib/family-finance/mortgage-date';
 import { useFamilyAmountVisibility } from '@/components/family/family-amount-visibility';
 import { FamilyAmountText } from '@/components/family/family-amount-text';
+import { MortgageMonthlySplit } from './mortgage-monthly-split';
 import { MortgageWaffleProgressCard } from './mortgage-waffle-progress-card';
 
 interface MortgageSummarySectionProps {
@@ -61,59 +62,210 @@ function TrackRemainingRow({
   );
 }
 
-/** 构造「本月合计月供」卡片的拆解副说明（随系统真实日期自动区分今日扣款与下次扣款日）。 */
-function buildMonthlyHint(
+interface MonthlyMetaTrack {
+  key: 'commercial' | 'provident';
+  label: string;
+  amount: number;
+}
+
+interface MonthlyNextPayment {
+  key: 'commercial' | 'provident';
+  label: string;
+  date: string;
+  amount: number;
+}
+
+interface MonthlyMeta {
+  tracks: MonthlyMetaTrack[];
+  nextPayments: MonthlyNextPayment[];
+  note: string;
+  noteDate: string | null;
+  followUpNote: string;
+  followUpDate: string | null;
+}
+
+/** 组合贷副说明：扣款状态与最近扣款日拆开，避免日期被折成两行。 */
+function comboPaymentNote(
+  snapshot: PortfolioSnapshot
+): Pick<MonthlyMeta, 'note' | 'noteDate'> {
+  const commToday = Boolean(snapshot.comm?.hasPaymentToday);
+  const fundToday = Boolean(snapshot.fund?.hasPaymentToday);
+  if (commToday && fundToday) return { note: '今日扣款', noteDate: null };
+  if (commToday) return { note: '商贷今日扣款', noteDate: null };
+  if (fundToday) return { note: '公积金今日扣款', noteDate: null };
+  const upcoming = [
+    snapshot.comm?.nextPaymentDate,
+    snapshot.fund?.nextPaymentDate,
+  ]
+    .filter((d): d is string => Boolean(d))
+    .sort();
+  return upcoming[0]
+    ? { note: '下次扣款', noteDate: upcoming[0] }
+    : { note: '', noteDate: null };
+}
+
+/** 本月无常规扣款时，把下次扣款拆成独立行，避免日期和金额挤在一句里折行。 */
+function buildNoPaymentMeta(snapshot: PortfolioSnapshot): MonthlyMeta {
+  const nextPayments: MonthlyNextPayment[] = [];
+  if (snapshot.comm?.nextPaymentDate) {
+    nextPayments.push({
+      key: 'commercial',
+      label: '商贷',
+      date: snapshot.comm.nextPaymentDate,
+      amount: snapshot.comm.nextPaymentAmount,
+    });
+  }
+  if (snapshot.fund?.nextPaymentDate) {
+    nextPayments.push({
+      key: 'provident',
+      label: '公积金',
+      date: snapshot.fund.nextPaymentDate,
+      amount: snapshot.fund.nextPaymentAmount,
+    });
+  }
+  return {
+    tracks: [],
+    nextPayments,
+    note: '本月无常规扣款',
+    noteDate: null,
+    followUpNote: nextPayments.length ? '下次扣款' : '',
+    followUpDate: null,
+  };
+}
+
+function monthlyMeta(
+  partial: Partial<MonthlyMeta> & Pick<MonthlyMeta, 'note'>
+): MonthlyMeta {
+  return {
+    tracks: [],
+    nextPayments: [],
+    noteDate: null,
+    followUpNote: '',
+    followUpDate: null,
+    ...partial,
+  };
+}
+
+/** 单轨本月有常规扣款时的副说明。 */
+function buildSingleTrackMeta(
+  snapshot: PortfolioSnapshot,
+  loanMode: LoanMode,
+  todayDate: string
+): MonthlyMeta {
+  const active = loanMode === 'commercial' ? snapshot.comm : snapshot.fund;
+  if (active?.hasPaymentToday) {
+    return monthlyMeta({
+      note: active.nextPaymentDate ? '今日扣款' : '今日扣款，最后一期',
+      noteDate: todayDate,
+      followUpNote: active.nextPaymentDate ? '下次扣款' : '',
+      followUpDate: active.nextPaymentDate,
+    });
+  }
+  return active?.nextPaymentDate
+    ? monthlyMeta({ note: '下次扣款日', noteDate: active.nextPaymentDate })
+    : monthlyMeta({ note: '本月为最后一期常规扣款' });
+}
+
+/** 构造「本月合计月供」卡片的拆解信息（随系统真实日期自动区分今日扣款与下次扣款日）。 */
+function buildMonthlyMeta(
   loanMode: LoanMode,
   snapshot: PortfolioSnapshot,
   todayDate: string,
   visible: boolean,
   totalContractPrincipal: number
-): string {
+): MonthlyMeta {
   if (totalContractPrincipal <= 0.005) {
-    return `当前贷款本金为 ${formatCny(0, { visible })}，无需还款`;
+    return monthlyMeta({
+      note: `当前贷款本金为 ${formatCny(0, { visible })}，无需还款`,
+    });
   }
-  const commToday = Boolean(snapshot.comm?.hasPaymentToday);
-  const fundToday = Boolean(snapshot.fund?.hasPaymentToday);
+  const paidToday =
+    Boolean(snapshot.comm?.hasPaymentToday) ||
+    Boolean(snapshot.fund?.hasPaymentToday);
   if (snapshot.isPaidOff) {
-    return commToday || fundToday
-      ? `今日结清最后一期 ${todayDate}`
-      : '房贷已全部结清，后续无需再还月供';
+    return monthlyMeta({
+      note: paidToday ? '今日结清最后一期' : '房贷已全部结清，后续无需再还月供',
+      noteDate: paidToday ? todayDate : null,
+    });
   }
   if (snapshot.totalMonthly <= 0.005) {
-    const nextDates = [
-      snapshot.comm?.nextPaymentDate
-        ? `商贷 ${snapshot.comm.nextPaymentDate}（${formatCny(snapshot.comm.nextPaymentAmount, { visible })}）`
-        : '',
-      snapshot.fund?.nextPaymentDate
-        ? `公积金 ${snapshot.fund.nextPaymentDate}（${formatCny(snapshot.fund.nextPaymentAmount, { visible })}）`
-        : '',
-    ].filter(Boolean);
-    return nextDates.length
-      ? `本月无常规扣款 · 下次扣款：${nextDates.join('；')}`
-      : '本月无常规扣款';
+    return buildNoPaymentMeta(snapshot);
   }
   if (loanMode === 'combo') {
-    const breakdown = `商贷 ${formatCny(snapshot.comm?.displayMonthly ?? 0, { visible })} + 公积金 ${formatCny(snapshot.fund?.displayMonthly ?? 0, { visible })}`;
-    if (commToday && fundToday) return `${breakdown} · 今日扣款`;
-    if (commToday) return `${breakdown} · 商贷今日扣款`;
-    if (fundToday) return `${breakdown} · 公积金今日扣款`;
-    const upcoming = [
-      snapshot.comm?.nextPaymentDate,
-      snapshot.fund?.nextPaymentDate,
-    ]
-      .filter((d): d is string => Boolean(d))
-      .sort();
-    return upcoming[0] ? `${breakdown} · 下次 ${upcoming[0]}` : breakdown;
+    return monthlyMeta({
+      tracks: [
+        {
+          key: 'commercial',
+          label: '商贷',
+          amount: snapshot.comm?.displayMonthly ?? 0,
+        },
+        {
+          key: 'provident',
+          label: '公积金',
+          amount: snapshot.fund?.displayMonthly ?? 0,
+        },
+      ],
+      ...comboPaymentNote(snapshot),
+    });
   }
-  const active = loanMode === 'commercial' ? snapshot.comm : snapshot.fund;
-  if (active?.hasPaymentToday) {
-    return active.nextPaymentDate
-      ? `今日扣款 ${todayDate} · 下次 ${active.nextPaymentDate}`
-      : `今日扣款 ${todayDate}（最后一期）`;
-  }
-  return active?.nextPaymentDate
-    ? `下次扣款日 ${active.nextPaymentDate}`
-    : '本月为最后一期常规扣款';
+  return buildSingleTrackMeta(snapshot, loanMode, todayDate);
+}
+
+function MonthlyNoteLine({
+  note,
+  date,
+}: {
+  note: string;
+  date: string | null;
+}) {
+  if (!note && !date) return null;
+  return (
+    <div className="mortgage-monthly-meta__note">
+      {note ? <span>{note}</span> : null}
+      {date ? (
+        <span className="whitespace-nowrap tabular-nums">{date}</span>
+      ) : null}
+    </div>
+  );
+}
+
+/** 月供卡片底部：组合贷拆成两列金额，扣款日单独成行且不折断。 */
+function MonthlyMetaBlock({ meta }: { meta: MonthlyMeta }) {
+  return (
+    <div className="mortgage-monthly-meta">
+      {meta.tracks.length ? (
+        <div className="mortgage-monthly-meta__tracks">
+          {meta.tracks.map(track => (
+            <div key={track.key} className="mortgage-monthly-meta__track">
+              <span>{track.label}</span>
+              <FamilyAmountText
+                amount={track.amount}
+                className="font-medium text-[#525866]"
+              />
+            </div>
+          ))}
+        </div>
+      ) : null}
+      <MonthlyNoteLine note={meta.note} date={meta.noteDate} />
+      <MonthlyNoteLine note={meta.followUpNote} date={meta.followUpDate} />
+      {meta.nextPayments.length ? (
+        <div className="mortgage-monthly-meta__next">
+          {meta.nextPayments.map(item => (
+            <div key={item.key} className="mortgage-monthly-meta__next-row">
+              <span>{item.label}</span>
+              <FamilyAmountText
+                amount={item.amount}
+                className="font-medium text-[#525866]"
+              />
+              <span className="mortgage-monthly-meta__next-date whitespace-nowrap tabular-nums">
+                {item.date}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 /** 结清态下「剩余贷款」卡片的简短提示。 */
@@ -180,6 +332,13 @@ export function MortgageSummarySection({
     : loanMode === 'combo'
       ? `商贷 ${formatTrackPayoffHint(snapshot.comm?.contractPrincipal ?? 0, portfolio.commSim?.payoffYM ?? null)} · 公积金 ${formatTrackPayoffHint(snapshot.fund?.contractPrincipal ?? 0, portfolio.fundSim?.payoffYM ?? null)}`
       : remTermLabel;
+  const monthlyMeta = buildMonthlyMeta(
+    loanMode,
+    snapshot,
+    todayDate,
+    visible,
+    totalContractPrincipal
+  );
 
   return (
     <div className="space-y-4">
@@ -188,7 +347,7 @@ export function MortgageSummarySection({
           <div className="family-finance-metric__content min-h-[132px]">
             <div className="family-finance-metric__label">
               <span className="family-finance-metric__marker" aria-hidden />
-              <span>本月合计月供</span>
+              <span className="whitespace-nowrap">本月合计月供</span>
               <span className="ml-auto text-xs font-normal text-[#858c99] tabular-nums">
                 {formatYMCN(ymKey(todayDate))}
               </span>
@@ -199,15 +358,11 @@ export function MortgageSummarySection({
             >
               <FamilyAmountText amount={snapshot.totalMonthly} />
             </div>
-            <div className="family-finance-metric__hint">
-              {buildMonthlyHint(
-                loanMode,
-                snapshot,
-                todayDate,
-                visible,
-                totalContractPrincipal
-              )}
-            </div>
+            <MortgageMonthlySplit
+              principal={snapshot.totalMonthlyPrincipal}
+              interest={snapshot.totalMonthlyInterest}
+            />
+            <MonthlyMetaBlock meta={monthlyMeta} />
           </div>
         </Card>
 

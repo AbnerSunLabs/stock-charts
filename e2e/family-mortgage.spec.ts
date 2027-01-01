@@ -134,6 +134,9 @@ test.describe('家庭财务 · 房贷计算器 E2E', () => {
     await expect(activeNav).toHaveText('房贷计算');
     await expect(page.getByRole('heading', { name: '房贷计算' })).toBeVisible();
     await expect(page.getByTestId('kpi-current-monthly')).toBeVisible();
+    await expect(page.getByTestId('kpi-monthly-split')).toBeVisible();
+    await expect(page.getByTestId('kpi-monthly-split')).toContainText('本金');
+    await expect(page.getByTestId('kpi-monthly-split')).toContainText('利息');
     await expect(page.getByText('剩余贷款', { exact: true })).toBeVisible();
     await expect(page.getByText('当前剩余本金')).toHaveCount(0);
     await expect(page.locator('.mortgage-waffle-cell')).toHaveCount(100);
@@ -187,6 +190,7 @@ test.describe('家庭财务 · 房贷计算器 E2E', () => {
     // 3. 隐藏金额 → 自定义拆分滑块卸载不泄露 aria-valuenow，且速查表掩码
     await page.getByRole('button', { name: '隐藏金额' }).click();
     await expect(page.getByTestId('kpi-current-monthly')).toContainText('****');
+    await expect(page.getByTestId('kpi-monthly-split')).toContainText('****');
     await expect(page.getByTestId('mortgage-commercial-principal')).toHaveValue('****');
     await expect(page.getByTestId('custom-split-masked')).toBeVisible();
     await expect(page.locator('.ant-slider-handle')).toHaveCount(0);

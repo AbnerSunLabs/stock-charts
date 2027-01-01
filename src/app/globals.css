@@ -1322,6 +1322,131 @@ body::after {
   }
 }
 
+/* 本月合计月供：本金 / 利息占比条，以及拆开后的副说明 */
+.family-finance-page.family-mortgage-page .mortgage-monthly-split {
+  margin-top: 12px;
+  container-type: inline-size;
+}
+
+.family-finance-page.family-mortgage-page .mortgage-monthly-split__bar {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #eef2ff;
+}
+
+.family-finance-page.family-mortgage-page .mortgage-monthly-split__seg {
+  display: block;
+  min-width: 0;
+  height: 100%;
+  flex: 0 0 auto;
+}
+
+.family-finance-page.family-mortgage-page .mortgage-monthly-split__seg.is-principal {
+  background: #1d4ed8;
+}
+
+.family-finance-page.family-mortgage-page .mortgage-monthly-split__seg.is-interest {
+  background: #b45309;
+}
+
+.family-finance-page.family-mortgage-page .mortgage-monthly-split__legend {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin-top: 8px;
+}
+
+@container (min-width: 340px) {
+  .family-finance-page.family-mortgage-page .mortgage-monthly-split__legend {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+  }
+}
+
+.family-finance-page.family-mortgage-page .mortgage-monthly-split__item {
+  display: flex;
+  min-width: 0;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 6px;
+  color: #525866;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.family-finance-page.family-mortgage-page .mortgage-monthly-split__swatch {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 2px;
+}
+
+.family-finance-page.family-mortgage-page .mortgage-monthly-split__swatch.is-principal {
+  background: #1d4ed8;
+}
+
+.family-finance-page.family-mortgage-page .mortgage-monthly-split__swatch.is-interest {
+  background: #b45309;
+}
+
+.family-finance-page.family-mortgage-page .mortgage-monthly-split__amount {
+  font-weight: 600;
+  color: #1a1a1a;
+}
+
+.family-finance-page.family-mortgage-page .mortgage-monthly-split__pct {
+  margin-left: auto;
+  color: #858c99;
+}
+
+.family-finance-page.family-mortgage-page .mortgage-monthly-meta {
+  margin-top: 10px;
+  color: #858c99;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.family-finance-page.family-mortgage-page .mortgage-monthly-meta__tracks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+}
+
+.family-finance-page.family-mortgage-page .mortgage-monthly-meta__track {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.family-finance-page.family-mortgage-page .mortgage-monthly-meta__note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.family-finance-page.family-mortgage-page .mortgage-monthly-meta__next {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.family-finance-page.family-mortgage-page .mortgage-monthly-meta__next-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.family-finance-page.family-mortgage-page .mortgage-monthly-meta__next-date {
+  grid-column: 1 / -1;
+}
+
 /* 家庭财务全站图表刊物白纸风控件与 Tooltip：像素级对齐「楼市观察」real-estate.css 规范 */
 .family-finance-page .family-editorial-surface {
   background: #ffffff;

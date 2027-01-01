@@ -217,6 +217,12 @@ export function getPortfolioSnapshot(
     totalMonthly: round2(
       (comm?.displayMonthly ?? 0) + (fund?.displayMonthly ?? 0)
     ),
+    totalMonthlyPrincipal: round2(
+      (comm?.displayMonthlyPrincipal ?? 0) + (fund?.displayMonthlyPrincipal ?? 0)
+    ),
+    totalMonthlyInterest: round2(
+      (comm?.displayMonthlyInterest ?? 0) + (fund?.displayMonthlyInterest ?? 0)
+    ),
     paidPrincipal: round2(
       (comm?.paidPrincipal ?? 0) + (fund?.paidPrincipal ?? 0)
     ),

@@ -838,6 +838,8 @@ export function getTrackSnapshotAt(
       remainingInterest: 0,
       isPaidOff: true,
       displayMonthly: 0,
+      displayMonthlyPrincipal: 0,
+      displayMonthlyInterest: 0,
       hasPaymentToday: false,
       nextPaymentDate: null,
       nextPaymentAmount: 0,
@@ -863,6 +865,8 @@ export function getTrackSnapshotAt(
       remainingInterest: sim.totalInterest,
       isPaidOff: false,
       displayMonthly: 0,
+      displayMonthlyPrincipal: 0,
+      displayMonthlyInterest: 0,
       hasPaymentToday: false,
       nextPaymentDate: firstPayRow ? firstPayRow.date : null,
       nextPaymentAmount: firstPayRow ? firstPayRow.payment : 0,
@@ -880,6 +884,8 @@ export function getTrackSnapshotAt(
   let paidInterest = 0;
   let lastBeforeOrOn: TrackScheduleRow | null = null;
   let currentMonthPayment = 0;
+  let currentMonthPrincipal = 0;
+  let currentMonthInterest = 0;
   let hasPaymentToday = false;
   let firstFuturePaymentRow: TrackScheduleRow | null = null;
 
@@ -891,6 +897,8 @@ export function getTrackSnapshotAt(
     }
     if (r.type === 'payment' && r.ym === refYM) {
       currentMonthPayment = round2(currentMonthPayment + r.payment);
+      currentMonthPrincipal = round2(currentMonthPrincipal + r.principal);
+      currentMonthInterest = round2(currentMonthInterest + r.interest);
     }
     if (r.type === 'payment' && r.date === refDate) {
       hasPaymentToday = true;
@@ -915,6 +923,8 @@ export function getTrackSnapshotAt(
     remainingInterest: round2(Math.max(0, sim.totalInterest - paidInterest)),
     isPaidOff,
     displayMonthly: currentMonthPayment,
+    displayMonthlyPrincipal: currentMonthPrincipal,
+    displayMonthlyInterest: currentMonthInterest,
     hasPaymentToday,
     nextPaymentDate: isPaidOff ? null : (firstFuturePaymentRow?.date ?? null),
     nextPaymentAmount: isPaidOff ? 0 : (firstFuturePaymentRow?.payment ?? 0),
