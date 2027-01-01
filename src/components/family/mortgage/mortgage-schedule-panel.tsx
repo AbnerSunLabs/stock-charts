@@ -278,7 +278,7 @@ export function MortgageSchedulePanel({
       title: (
         <span className="inline-flex items-center gap-1">
           期末利率
-          <HelpTooltip title="展示该期扣款时的执行利率；若当期发生期中调息，调息日前后各段已按实际天数分别计息" />
+          <HelpTooltip title="展示本期末计息使用的年利率，期中调息时按各段利率分别计息" />
         </span>
       ),
       dataIndex: 'ratePct',
@@ -478,7 +478,10 @@ export function MortgageSchedulePanel({
               <ul className="m-0 list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-slate-500">
                 <li>
                   <strong>计息口径（中国银行「还款当日结清利息」ACT/360）</strong>
-                  ：放款日默认取首次扣款日减 1 个月；常规整月按年利率/12 计息，等额本息月供四舍五入至分；非扣款日提前还款时，当日同步结清自上期扣款日起按实际天数（年利率/360）计算的应计利息，下个扣款日仅收剩余天数利息；纯期中调息按标准 30 天月基分段计息并以新利率重算月供。若其他银行采用「利息顺延至扣款日」或 ACT/365 口径，过渡月可能存在小幅差异，办理前请以贷款行 App 试算为准。
+                  ：放款日默认取首次扣款日减 1 个月；常规整月按年利率/12 计息，等额本息月供四舍五入至分；非扣款日提前还款时，当日同步结清自上期扣款日起按实际天数（年利率/360）计算的应计利息，下个扣款日仅收剩余天数利息。若其他银行采用「利息顺延至扣款日」或 ACT/365 口径，过渡月可能存在小幅差异，办理前请以贷款行 App 试算为准。
+                </li>
+                <li>
+                  <strong>期中调息</strong>且期中没有提前还款时，按 30 天分段计息并用新利率重算月供。公积金从本期扣款日往前算新利率天数，商贷从上期扣款日往后算旧利率天数。
                 </li>
                 <li>
                   <strong>同日顺序与利率说明</strong>

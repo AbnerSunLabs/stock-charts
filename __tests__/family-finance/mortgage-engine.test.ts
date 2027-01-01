@@ -32,6 +32,49 @@ function makePlan(
   };
 }
 
+describe('纯期中调息的 30 天分段计息', () => {
+  it('组合贷跨年调息时，公积金从扣款日倒推，商贷从上次扣款日顺算', () => {
+    const config = {
+      principalWan: 36,
+      years: 20,
+      ratePct: 3.6,
+      method: 'equal_payment' as const,
+      firstPaymentDate: '2026-01-04',
+    };
+    const plan = makePlan({
+      loanMode: 'combo',
+      commercialConfig: config,
+      providentConfig: config,
+      rateChanges: [
+        { id: 'c', track: 'commercial', date: '2026-01-01', ratePct: 2.6 },
+        { id: 'p', track: 'provident', date: '2026-01-01', ratePct: 2.6 },
+      ],
+    });
+    const { commSim, fundSim } = runMortgagePortfolio(plan);
+    // 旧利率每天 36 元，新利率每天 26 元。
+    expect(commSim?.rows[0].interest).toBe(28 * 36 + 2 * 26);
+    expect(fundSim?.rows[0].interest).toBe(27 * 36 + 3 * 26);
+  });
+
+  it('公积金跨短月多次调息，中间按实际天数计息，首段补足 30 天', () => {
+    const sim = simulateTrack(
+      {
+        principalYuan: 360_000,
+        years: 20,
+        initialRatePct: 3.6,
+        method: 'equal_principal',
+        firstPaymentDate: '2026-03-10',
+      },
+      [
+        { id: 'p1', track: 'provident', date: '2026-02-20', ratePct: 3.1 },
+        { id: 'p2', track: 'provident', date: '2026-03-01', ratePct: 2.6 },
+      ],
+      []
+    );
+    expect(sim.rows[0].interest).toBe(12 * 36 + 9 * 31 + 9 * 26);
+  });
+});
+
 describe('mortgage-engine 核心算法与 PRD §6.1 确定性账单核验', () => {
   it('用例 1：中国银行「还款当日结清利息」多事件全链路确定性核验（含当日结息、减供重算与纯期中调息）', () => {
     // 虚构 120 万 / 30 年 / 4.00% / 等额本息 / 首次扣款 2024-02-08（放款 2024-01-08）

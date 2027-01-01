@@ -1,5 +1,5 @@
 /**
- * 单轨房贷按天分段计息引擎（遵循中国银行 App「还款当日结清利息」ACT/360 实测口径）。
+ * 单轨房贷按天分段计息引擎（提前还款按中国银行「还款当日结清利息」ACT/360 口径）。
  *
  * 核心规则：
  * 1. 放款日统一按首次扣款日减 1 个月推算；
@@ -350,23 +350,22 @@ function processPureMidRateChange(
   method: RepaymentMethod,
   period: number,
   prevDate: string,
+  payDate: string,
   midRates: InternalRateChange[]
 ): { interest: number; principal: number; payment: number; interestOnlyTransition: boolean } {
-  let cursor = prevDate;
+  let remainingDays = 30;
   let accrued = 0;
+  // 自然月与 30 天的差额由公积金首段、商贷末段承担，中间各段均按实际天数。
   for (const rc of midRates) {
-    const days = Math.max(0, diffDays(cursor, rc.date));
-    if (days > 0 && ctx.principal > 0) {
-      accrued += ctx.principal * (ctx.currentRate / 360) * days;
-    }
-    cursor = rc.date;
+    const daysAfterChange = rc.track === 'provident'
+      ? diffDays(rc.date, payDate)
+      : 30 - diffDays(prevDate, rc.date);
+    const days = remainingDays - daysAfterChange;
+    accrued += ctx.principal * (ctx.currentRate / 360) * days;
+    remainingDays = daysAfterChange;
     ctx.currentRate = rc.ratePct / 100;
   }
-  const usedDays = Math.max(0, diffDays(prevDate, cursor));
-  const rem30Days = Math.max(0, 30 - usedDays);
-  if (rem30Days > 0 && ctx.principal > 0) {
-    accrued += ctx.principal * (ctx.currentRate / 360) * rem30Days;
-  }
+  accrued += ctx.principal * (ctx.currentRate / 360) * remainingDays;
   const interest = round2(accrued);
   const remIncl = Math.max(1, ctx.effectiveEndPeriod - period + 1);
   if (method === 'equal_payment') {
@@ -621,7 +620,7 @@ function executeSinglePeriod(
     principal = res.principal;
     payment = res.payment;
   } else if (midPrepays.length === 0) {
-    const res = processPureMidRateChange(ctx, method, period, prevDate, midRates);
+    const res = processPureMidRateChange(ctx, method, period, prevDate, payDate, midRates);
     interest = res.interest;
     principal = res.principal;
     payment = res.payment;
