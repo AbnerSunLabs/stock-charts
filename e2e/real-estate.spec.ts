@@ -246,11 +246,15 @@ test.describe('西安楼市数据看板', () => {
     await expect(notesBtn).toHaveAttribute('aria-expanded', 'true');
     await expect(firstCard.getByText(/70 城均值取各市二手住宅总指数的简单平均/)).toBeVisible();
 
-    // 仅小区成交价展示蒙层并可弹出登录框；未登录时不渲染季度均价与结构拆解卡片及对应快捷入口
+    // 仅小区成交价展示蒙层并可弹出登录框；未登录时不渲染季度均价与结构拆解、租赁与租售比卡片及对应快捷入口
     await expect(
       page.locator('section[aria-label="小区季度均价与结构拆解"]')
     ).toHaveCount(0);
     await expect(page.locator('a[href="#quarterlyHeading"]')).toHaveCount(0);
+    await expect(
+      page.locator('section[aria-label="小区租赁与租售比"]')
+    ).toHaveCount(0);
+    await expect(page.locator('a[href="#rentalHeading"]')).toHaveCount(0);
     const overlay = page.getByTestId('community-login-overlay');
     await expect(overlay).toBeVisible();
     await expect(overlay.getByText('登录后查看小区成交价')).toBeVisible();
@@ -301,6 +305,8 @@ test.describe('西安楼市数据看板', () => {
     );
 
     const mockCommunityDeals = [
+      { id: 101, deal_date: '2026-12-31', ym: '2026-12', community_name: '天谷时代', area_sqm: 118, total_price_wan: 223.8, unit_price_yuan: 18956, unit_price_approx: false, layout: '', source: '软西成交档案' },
+      { id: 102, deal_date: '2026-12-31', ym: '2026-12', community_name: '天谷时代', area_sqm: 118, total_price_wan: 211.5, unit_price_yuan: 18013, unit_price_approx: false, layout: '', source: '软西成交档案' },
       { id: 1, deal_date: '2026-10-25', ym: '2026-10', community_name: '天谷时代', area_sqm: 133, total_price_wan: 233, unit_price_yuan: 17500, unit_price_approx: true, layout: '3室2厅', source: '西安房小团' },
       { id: 2, deal_date: '2026-10-20', ym: '2026-10', community_name: '天谷时代', area_sqm: 118, total_price_wan: 201, unit_price_yuan: 17100, unit_price_approx: true, layout: '3室2厅', source: '西安房小团' },
       { id: 3, deal_date: '2026-10-10', ym: '2026-10', community_name: '天谷时代', area_sqm: 128, total_price_wan: 242, unit_price_yuan: 18800, unit_price_approx: true, layout: '3室2厅', source: '西安房小团' },
@@ -317,11 +323,25 @@ test.describe('西安楼市数据看板', () => {
       { id: 14, deal_date: '2026-11-15', ym: '2026-11', community_name: '中海学仕里', area_sqm: 115, total_price_wan: 251, unit_price_yuan: 21900, unit_price_approx: true, layout: '3室2厅', source: '西安房小团' },
     ];
 
+    const mockCommunityRentals = [
+      { id: 1, deal_date: '2026-12-31', ym: '2026-12', community_name: '中海天谷时代', listing_id: '101141114132', area_sqm: 133, list_rent_yuan: 4200, deal_rent_yuan: 3600, layout: '3室2厅1厨2卫', floor_info: '中/26', orientation: '南/北', source: '链家/贝壳租赁' },
+      { id: 2, deal_date: '2026-12-31', ym: '2026-12', community_name: '中海天谷时代', listing_id: '101141125484', area_sqm: 133.84, list_rent_yuan: 3800, deal_rent_yuan: 3800, layout: '3室2厅1厨2卫', floor_info: '中/22', orientation: '南/北', source: '链家/贝壳租赁' },
+      { id: 3, deal_date: '2026-12-31', ym: '2026-12', community_name: '中海天谷时代', listing_id: '101138705312', area_sqm: 118, list_rent_yuan: 3200, deal_rent_yuan: 2800, layout: '2室2厅1厨2卫', floor_info: '低/26', orientation: '南', source: '链家/贝壳租赁' },
+      { id: 4, deal_date: '2026-12-31', ym: '2026-12', community_name: '中海天谷时代', listing_id: '101140453258', area_sqm: 128, list_rent_yuan: 2950, deal_rent_yuan: 2700, layout: '3室2厅1厨1卫', floor_info: '高/17', orientation: '南', source: '链家/贝壳租赁' },
+    ];
+
     await page.route('**/rest/v1/real_estate_community_deals*', (route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify(mockCommunityDeals),
+      })
+    );
+    await page.route('**/rest/v1/real_estate_community_rentals*', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockCommunityRentals),
       })
     );
 
@@ -330,6 +350,16 @@ test.describe('西安楼市数据看板', () => {
     const quarterlyCard = page.locator('section[aria-label="小区季度均价与结构拆解"]');
     await expect(quarterlyCard).toBeVisible();
     await expect(page.locator('a[href="#quarterlyHeading"]')).toBeVisible();
+
+    // 校验小区租赁与租售比卡片与核心指标
+    const rentalCard = page.locator('section[aria-label="小区租赁与租售比"]');
+    await expect(rentalCard).toBeVisible();
+    await expect(page.locator('a[href="#rentalHeading"]')).toBeVisible();
+    await expect(rentalCard.getByText('25.15 元/㎡·月')).toBeVisible();
+    await expect(rentalCard.getByText('18,485 元/㎡')).toBeVisible();
+    await expect(rentalCard.getByText('1.63%')).toBeVisible();
+    await expect(rentalCard.getByText('61.2 年')).toBeVisible();
+    await expect(rentalCard.locator('tbody tr')).toHaveCount(4);
 
     // 校验小区下拉框仅展示纯小区名，不带「（X 条）」计数后缀
     await expect(quarterlyCard.locator('.ant-select-selection-item')).toHaveText('中海天谷时代');
@@ -476,6 +506,13 @@ test.describe('西安楼市数据看板', () => {
           status: 200,
           contentType: 'application/json',
           body: JSON.stringify(mockCommunityDeals),
+        })
+      );
+      await mobilePage.route('**/rest/v1/real_estate_community_rentals*', (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(mockCommunityRentals),
         })
       );
       await mobilePage.goto('/view/real-estate');

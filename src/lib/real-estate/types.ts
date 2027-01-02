@@ -62,6 +62,22 @@ export interface CommunityDealRow {
   source: string;
 }
 
+/** 重点小区住宅租赁成交记录（个人提供截图导入） */
+export interface CommunityRentalRow {
+  id: number;
+  deal_date: string;
+  ym: string;
+  community_name: string;
+  listing_id: string;
+  area_sqm: number;
+  list_rent_yuan: number | null;
+  deal_rent_yuan: number;
+  layout: string;
+  floor_info: string;
+  orientation: string;
+  source: string;
+}
+
 /** 看板完整只读数据集 */
 export interface RealEstateDataset {
   nbs70: Nbs70CityRow[];
@@ -69,6 +85,7 @@ export interface RealEstateDataset {
   lprMonthly: LprMonthlyRow[];
   landDeals: XianLandDealRow[];
   communityDeals: CommunityDealRow[];
+  communityRentals: CommunityRentalRow[];
 }
 
 export type TimeSpanOption = '1y' | '3y' | '5y' | 'all';

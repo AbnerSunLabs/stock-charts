@@ -8,10 +8,11 @@ import type { User } from '@supabase/supabase-js';
 
 import { LoginModal } from '@/components/auth/login-modal';
 import { describeError } from '@/lib/describe-error';
-import type { CommunityDealRow } from '@/lib/real-estate/types';
+import type { CommunityDealRow, CommunityRentalRow } from '@/lib/real-estate/types';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import {
   fetchCommunityDeals,
+  fetchCommunityRentals,
   fetchPublicRealEstateDataset,
   type PublicRealEstateDataset,
 } from '@/lib/supabase/real-estate-repository';
@@ -41,6 +42,7 @@ const SHORTCUT_ITEMS: Array<{ id: string; label: string }> = [
   { id: 'quarterlyHeading', label: '季度结构拆解' },
   { id: 'archiveHeading', label: '小区成交价' },
   { id: 'dealHeading', label: '成交明细' },
+  { id: 'rentalHeading', label: '租赁与租售比' },
 ];
 
 const SOURCE_LINKS: Array<{ href: string; label: string }> = [
@@ -67,8 +69,10 @@ export function RealEstateDashboard() {
   const [publicError, setPublicError] = useState<string | null>(null);
 
   const [communityDeals, setCommunityDeals] = useState<CommunityDealRow[]>([]);
+  const [communityRentals, setCommunityRentals] = useState<CommunityRentalRow[]>([]);
   const [communityLoading, setCommunityLoading] = useState(false);
   const [communityError, setCommunityError] = useState<string | null>(null);
+  const [rentalError, setRentalError] = useState<string | null>(null);
 
   const authEpochRef = useRef(0);
   const communityEpochRef = useRef(0);
@@ -104,18 +108,22 @@ export function RealEstateDashboard() {
           communityEpochRef.current += 1;
           setUser(null);
           setCommunityDeals([]);
+          setCommunityRentals([]);
           setCommunityError(null);
+          setRentalError(null);
           setCommunityLoading(false);
           setAuthPhase('unauthenticated');
         } else if (
           (event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED') &&
           session?.user
         ) {
-          setUser((prev) => {
+          setUser(prev => {
             if (prev && prev.id !== session.user.id) {
               communityEpochRef.current += 1;
               setCommunityDeals([]);
+              setCommunityRentals([]);
               setCommunityError(null);
+              setRentalError(null);
             }
             return session.user;
           });
@@ -133,6 +141,7 @@ export function RealEstateDashboard() {
             communityEpochRef.current += 1;
             setUser(null);
             setCommunityDeals([]);
+            setCommunityRentals([]);
             setAuthPhase('unauthenticated');
           }
         })
@@ -141,6 +150,7 @@ export function RealEstateDashboard() {
           communityEpochRef.current += 1;
           setUser(null);
           setCommunityDeals([]);
+          setCommunityRentals([]);
           setAuthPhase('unauthenticated');
         });
       return () => {
@@ -159,11 +169,24 @@ export function RealEstateDashboard() {
     const reqEpoch = ++communityEpochRef.current;
     setCommunityLoading(true);
     setCommunityError(null);
+    setRentalError(null);
     try {
       const client = createBrowserSupabaseClient();
-      const rows = await fetchCommunityDeals(client);
+      const [dealsRes, rentalsRes] = await Promise.allSettled([
+        fetchCommunityDeals(client),
+        fetchCommunityRentals(client),
+      ]);
       if (communityEpochRef.current !== reqEpoch) return;
-      setCommunityDeals(rows);
+      if (dealsRes.status === 'fulfilled') {
+        setCommunityDeals(dealsRes.value);
+      } else {
+        setCommunityError(describeError(dealsRes.reason, '小区成交记录加载失败，请稍后重试'));
+      }
+      if (rentalsRes.status === 'fulfilled') {
+        setCommunityRentals(rentalsRes.value);
+      } else {
+        setRentalError(describeError(rentalsRes.reason, '小区租赁记录加载失败，请稍后重试'));
+      }
     } catch (err) {
       if (communityEpochRef.current !== reqEpoch) return;
       setCommunityError(describeError(err, '小区成交记录加载失败，请稍后重试'));
@@ -207,9 +230,13 @@ export function RealEstateDashboard() {
 
   const hasQuarterlyCard =
     authPhase === 'authenticated' && communityDeals.length > 0;
-  const visibleShortcuts = hasQuarterlyCard
-    ? SHORTCUT_ITEMS
-    : SHORTCUT_ITEMS.filter(item => item.id !== 'quarterlyHeading');
+  const hasRentalCard =
+    authPhase === 'authenticated' && communityRentals.length > 0;
+  const visibleShortcuts = SHORTCUT_ITEMS.filter(item => {
+    if (item.id === 'quarterlyHeading') return hasQuarterlyCard;
+    if (item.id === 'rentalHeading') return hasRentalCard;
+    return true;
+  });
 
   return (
     <div className="re-shell">
@@ -217,7 +244,7 @@ export function RealEstateDashboard() {
         <div>
           <h1 className="re-title">楼市观察</h1>
           <p className="re-subtitle">
-            按「全国宏观 → 70 城走势 → 西安网签与土拍 → 小区成交」逐层展开，看清楼市冷暖。
+            按「全国宏观 → 70 城走势 → 西安网签与土拍 → 小区成交与租赁」逐层展开，看清楼市冷暖。
           </p>
         </div>
         <nav className="re-shortcuts" aria-label="本页图表快捷入口">
@@ -234,12 +261,15 @@ export function RealEstateDashboard() {
       <LandSection landDeals={publicData.landDeals} />
       <CommunitySection
         communityDeals={communityDeals}
+        communityRentals={communityRentals}
         isAuthenticated={authPhase === 'authenticated'}
         authChecking={authPhase === 'checking'}
         loading={communityLoading}
         errorMsg={communityError}
+        rentalErrorMsg={rentalError}
         onRequestLogin={() => setLoginOpen(true)}
         onRetry={() => void loadCommunityData()}
+        onRetryRentals={() => void loadCommunityData()}
       />
 
       <footer className="re-surface" id="sources">

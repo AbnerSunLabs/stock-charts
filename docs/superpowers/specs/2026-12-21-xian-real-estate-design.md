@@ -79,15 +79,34 @@
 - **主键**：`id bigserial primary key`
 - **唯一约束**：`(source, community_name, deal_date, area_sqm, total_price_wan, layout)`（保证重复导入幂等）
 - **列**：
-  - `deal_date date not null`
+  - `deal_date date not null`（月度汇总截图按当月月末占位）
   - `ym text not null`（`YYYY-MM`）
   - `community_name text not null`（小区录入名。页面将历史记录中的「天谷时代」统一显示为「中海天谷时代」）
   - `area_sqm numeric(6,1) not null`（建筑面积，㎡）
   - `total_price_wan numeric(8,1) not null`（成交总额，万元）
   - `unit_price_yuan integer not null`（单价，元/㎡）
-  - `unit_price_approx boolean not null default true`（是否由万元/㎡换算的约数）
+  - `unit_price_approx boolean not null default true`（是否由万元/㎡换算的约数；精确单价截图为 `false`）
   - `layout text not null default ''`（户型，如 `3室2厅`）
-  - `source text not null default '西安房小团'`
+  - `source text not null default '西安房小团'`（如 `西安房小团`、`软西成交档案`）
+  - `created_at timestamptz not null default now()`
+  - `updated_at timestamptz not null default now()`
+
+### 2.6 `public.real_estate_community_rentals`（小区住宅租赁成交记录）
+- **主键**：`id bigserial primary key`
+- **权限**：启用 RLS，收回 `anon` 全部权限，仅向 `authenticated` 授予 `SELECT`
+- **唯一约束**：`(source, community_name, deal_date, listing_id, area_sqm, deal_rent_yuan, floor_info)`（保证重复导入幂等）
+- **列**：
+  - `deal_date date not null`（月度汇总截图按当月月末占位）
+  - `ym text not null`（`YYYY-MM`）
+  - `community_name text not null`（小区标准名称，如 `中海天谷时代`）
+  - `listing_id text not null default ''`（平台房源编号）
+  - `area_sqm numeric(6,2) not null`（建筑面积，㎡，保留两位小数）
+  - `list_rent_yuan integer`（挂牌月租金，元/月，可空）
+  - `deal_rent_yuan integer not null`（实际成交月租金，元/月）
+  - `layout text not null default ''`（户型，如 `3室2厅1厨2卫`）
+  - `floor_info text not null default ''`（楼层信息，如 `中/26`）
+  - `orientation text not null default ''`（朝向，如 `南/北`）
+  - `source text not null default '链家/贝壳租赁'`
   - `created_at timestamptz not null default now()`
   - `updated_at timestamptz not null default now()`
 

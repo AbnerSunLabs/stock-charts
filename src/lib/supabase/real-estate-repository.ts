@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type {
   CommunityDealRow,
+  CommunityRentalRow,
   LprMonthlyRow,
   Nbs70CityRow,
   XianLandDealRow,
@@ -90,6 +91,15 @@ export async function fetchPublicRealEstateDataset(
   };
 }
 
+/** 统一历史简称与平台带点写法，保证成交与租赁按同一小区名对齐。 */
+function normalizeCommunityName(name: string): string {
+  const trimmed = name.trim();
+  if (trimmed === '天谷时代' || trimmed === '中海·天谷时代') {
+    return '中海天谷时代';
+  }
+  return trimmed;
+}
+
 /**
  * 只读拉取重点小区二手房成交记录（仅 authenticated 角色可读）。
  */
@@ -112,10 +122,43 @@ export async function fetchCommunityDeals(
       });
     }
     // 旧成交记录仍保留录入时的简称，展示和筛选统一使用全名。
-    return ((data ?? []) as CommunityDealRow[]).map(row =>
-      row.community_name === '天谷时代'
-        ? { ...row, community_name: '中海天谷时代' }
-        : row
-    );
+    return ((data ?? []) as CommunityDealRow[]).map(row => ({
+      ...row,
+      community_name: normalizeCommunityName(row.community_name),
+      area_sqm: Number(row.area_sqm),
+      total_price_wan: Number(row.total_price_wan),
+      unit_price_yuan: Number(row.unit_price_yuan),
+    }));
+  });
+}
+
+/**
+ * 只读拉取重点小区住宅租赁成交记录（仅 authenticated 角色可读）。
+ */
+export async function fetchCommunityRentals(
+  client: SupabaseClient
+): Promise<CommunityRentalRow[]> {
+  return fetchAllPaginatedRows<CommunityRentalRow>(async (offset, pageSize) => {
+    const { data, error } = await client
+      .from('real_estate_community_rentals')
+      .select(
+        'id, deal_date, ym, community_name, listing_id, area_sqm, list_rent_yuan, deal_rent_yuan, layout, floor_info, orientation, source'
+      )
+      .order('deal_date', { ascending: false })
+      .order('id', { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    if (error) {
+      throw mapPostgrestError('real_estate_community_rentals', error, {
+        forbidden: '无权读取小区租赁数据，请登录后查看。',
+        fallback: '读取小区租赁数据失败，请稍后重试。',
+      });
+    }
+    return ((data ?? []) as CommunityRentalRow[]).map(row => ({
+      ...row,
+      community_name: normalizeCommunityName(row.community_name),
+      area_sqm: Number(row.area_sqm),
+      list_rent_yuan: row.list_rent_yuan != null ? Number(row.list_rent_yuan) : null,
+      deal_rent_yuan: Number(row.deal_rent_yuan),
+    }));
   });
 }

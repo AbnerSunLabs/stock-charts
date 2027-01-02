@@ -27,21 +27,26 @@ import {
 import { DEFAULT_QUARTERLY_COMMUNITY } from '@/lib/real-estate/community-quarterly';
 import type {
   CommunityDealRow,
+  CommunityRentalRow,
   CommunitySizeOption,
 } from '@/lib/real-estate/types';
 
 import { CommunityQuarterlyCard } from './community-quarterly-card';
+import { CommunityRentalCard } from './community-rental-card';
 import { RealEstateChartCard } from './real-estate-chart-card';
 import { RealEstateTooltipCard } from './tooltip-card';
 
 export interface CommunitySectionProps {
   communityDeals: CommunityDealRow[];
+  communityRentals: CommunityRentalRow[];
   isAuthenticated: boolean;
   authChecking: boolean;
   loading: boolean;
   errorMsg: string | null;
+  rentalErrorMsg: string | null;
   onRequestLogin: () => void;
   onRetry: () => void;
+  onRetryRentals: () => void;
 }
 
 const PLACEHOLDER_BAR_HEIGHTS = [58, 72, 64, 86, 78, 66, 80, 62, 74, 68, 70, 60];
@@ -53,12 +58,15 @@ function formatUnit(row: CommunityDealRow): string {
 /** 小区层：重点小区成交价散点图与成交明细表（仅登录后可见，未登录展示毛玻璃蒙层）。 */
 export function CommunitySection({
   communityDeals,
+  communityRentals,
   isAuthenticated,
   authChecking,
   loading,
   errorMsg,
+  rentalErrorMsg,
   onRequestLogin,
   onRetry,
+  onRetryRentals,
 }: CommunitySectionProps) {
   const [sizeRange, setSizeRange] = useState<CommunitySizeOption>('all');
   const [estate, setEstate] = useState<string>('');
@@ -170,10 +178,10 @@ export function CommunitySection({
       notes={
         <>
           <p>
-            所有记录均严格按个人提供的「西安房小团」微信小程序截图录入，仅对已登录账号开放查看。
+            所有记录均严格按个人提供的「西安房小团」小程序与「软西月度成交档案」截图录入，仅对已登录账号开放查看；月度汇总截图无具体成交日时按月末日期落库。
           </p>
           <p>
-            单价按截图从万元/㎡换算为元/㎡，「≈」表示约数，「—」表示原图未提供；比较单价时建议结合楼层、装修与户型综合判断。
+            单价标注「≈」表示按万元/㎡换算的约数，无「≈」表示原图精确单价，「—」表示原图未提供；比较单价时建议结合楼层、装修与户型综合判断。
           </p>
         </>
       }
@@ -373,6 +381,15 @@ export function CommunitySection({
         </>
       )}
     </RealEstateChartCard>
+
+      {isAuthenticated && (communityRentals.length > 0 || rentalErrorMsg) ? (
+        <CommunityRentalCard
+          communityRentals={communityRentals}
+          communityDeals={communityDeals}
+          errorMsg={rentalErrorMsg}
+          onRetry={onRetryRentals}
+        />
+      ) : null}
     </>
   );
 }

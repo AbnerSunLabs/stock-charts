@@ -49,6 +49,9 @@ export const COMMUNITY_COLORS: Record<string, string> = {
   中海学仕里: '#0f8c6c',
   保利天汇: '#d96b27',
   中国铁建西派樘樾: '#8957ba',
+  苏宁云著: '#0d7377',
+  云水天境: '#c25450',
+  山海境: '#7c6f64',
 };
 
 /** 区域固定排序（高新区置顶） */

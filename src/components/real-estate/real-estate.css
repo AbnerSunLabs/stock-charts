@@ -1772,3 +1772,72 @@
     font-size: 18px;
   }
 }
+
+/* ── 小区租赁与租售比核心指标条（纯发丝线分隔，无嵌套子卡片） ── */
+.re-rental-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 24px;
+  padding: 14px 0 18px;
+  margin-bottom: 12px;
+  border-top: 1px solid var(--editorial-hairline);
+  border-bottom: 1px solid var(--editorial-hairline);
+  font-variant-numeric: tabular-nums;
+}
+
+.re-rental-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.re-rental-kpi-label {
+  font-size: 12px;
+  color: var(--editorial-ink-3);
+  line-height: 1.4;
+}
+
+.re-rental-kpi-val {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--editorial-ink);
+  line-height: 1.25;
+}
+
+.re-rental-kpi-val--accent {
+  color: var(--editorial-accent);
+}
+
+.re-rental-kpi-sub {
+  font-size: 12px;
+  color: var(--editorial-ink-2);
+  line-height: 1.4;
+}
+
+.re-rental-chart-wrap {
+  height: 260px;
+}
+
+@media (max-width: 900px) {
+  .re-rental-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 18px;
+  }
+
+  .re-rental-kpi-val {
+    font-size: 18px;
+  }
+}
+
+@media (max-width: 520px) {
+  .re-rental-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 14px;
+  }
+
+  .re-rental-kpi-val {
+    font-size: 16px;
+  }
+}
