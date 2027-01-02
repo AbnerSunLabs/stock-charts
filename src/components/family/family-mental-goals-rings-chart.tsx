@@ -17,12 +17,12 @@ const TIER_SUBTITLE: Record<MentalAccountPriority, string> = {
 };
 
 const RING_RADII: Record<MentalAccountPriority, number> = {
-  P0: 84,
-  P1: 64,
-  P2: 44,
+  P0: 82,
+  P1: 62,
+  P2: 42,
 };
 
-const RING_VIEWBOX = 204;
+const RING_VIEWBOX = 200;
 const RING_CENTER = RING_VIEWBOX / 2;
 const RING_STROKE_WIDTH = 12;
 
@@ -34,12 +34,6 @@ interface FamilyMentalGoalsRingsChartProps {
 
 function formatRatioPct(ratio: number, digits = 2): string {
   return `${(ratio * 100).toFixed(digits)}%`;
-}
-
-/** 紧凑人民币展示（保留 ¥ 符号，隐藏态直接返回 ****）。 */
-function formatRingCompactCny(amount: number, visible: boolean): string {
-  const formatted = formatCompactCny(amount, { visible });
-  return visible ? `¥${formatted}` : formatted;
 }
 
 function polarPoint(radius: number, angleDeg: number): { x: number; y: number } {
@@ -109,36 +103,6 @@ function MentalRingTooltip({
       </div>
       <div className="family-mental-rings-tooltip__note">
         完成 {formatRatioPct(tier.depositRatio, 2)} · 计划 {formatRatioPct(tier.weightedTimeRatio, 1)} · {paceNote}
-      </div>
-    </div>
-  );
-}
-
-/** 顶部柔和总览摘要行（金额汇总 + 与下方水滴同款的节奏胶囊）。 */
-function MentalOverviewSummaryBar({
-  overview,
-  amountsVisible,
-}: {
-  overview: MentalGoalOverview;
-  amountsVisible: boolean;
-}) {
-  const { ahead, on_track: onTrack, behind } = overview.paceCounts;
-  return (
-    <div className="family-mental-rings-summary">
-      <div className="family-mental-rings-summary__amounts">
-        <span className="family-mental-rings-summary__label">总体已攒</span>
-        <strong className="family-mental-rings-summary__strong">
-          {formatRingCompactCny(overview.totalCurrent, amountsVisible)}
-        </strong>
-        <span className="family-mental-rings-summary__sep">/</span>
-        <span>目标 {formatRingCompactCny(overview.totalTarget, amountsVisible)}</span>
-        <span className="family-mental-rings-summary__dot" aria-hidden="true">·</span>
-        <span>加权计划 {formatRatioPct(overview.totalWeightedTimeRatio, 1)}</span>
-      </div>
-      <div className="family-mental-rings-pills" aria-label="目标节奏分布">
-        <span className="family-mental-rings-pill is-ahead">领先 {ahead}</span>
-        <span className="family-mental-rings-pill is-sync">同步 {onTrack}</span>
-        <span className="family-mental-rings-pill is-behind">落后 {behind}</span>
       </div>
     </div>
   );
@@ -291,8 +255,8 @@ function ConcentricRingsSvg({
   );
 }
 
-/** 右侧柔和圆角分档条（与下方水滴子卡统一 #f8fafc 表面与靛紫选中态）。 */
-function MentalTierCardList({
+/** 左侧总览栏内的 P0/P1/P2 紧凑分档列表（点击联动筛选右侧水滴明细）。 */
+function MentalTierCompactList({
   tiers,
   selectedPriority,
   hoveredPriority,
@@ -308,81 +272,73 @@ function MentalTierCardList({
   onToggle: (tier: MentalGoalRingTier) => void;
 }) {
   return (
-    <div className="family-mental-rings-list-wrap">
-      <div className="family-mental-rings-list" role="group" aria-label="按优先级筛选心理账户">
-        {tiers.map(tier => {
-          const color = FAMILY_MENTAL_RING_COLORS[tier.priority];
-          const isSelected = selectedPriority === tier.priority;
-          const isHovered = hoveredPriority === tier.priority;
-          const disabled = tier.accountCount === 0;
-          const gapLabel = disabled
-            ? '暂无目标'
-            : tier.remainingSum === 0
-              ? '已满额'
-              : `差 ${formatRingCompactCny(tier.remainingSum, amountsVisible)}`;
+    <div className="family-mental-rings-list" role="group" aria-label="按优先级筛选心理账户">
+      {tiers.map(tier => {
+        const color = FAMILY_MENTAL_RING_COLORS[tier.priority];
+        const isSelected = selectedPriority === tier.priority;
+        const isHovered = hoveredPriority === tier.priority;
+        const disabled = tier.accountCount === 0;
+        const gapLabel = disabled
+          ? '暂无目标'
+          : tier.remainingSum === 0
+            ? '已满额'
+            : `差 ${formatCompactCny(tier.remainingSum, { visible: amountsVisible })}`;
 
-          return (
-            <button
-              key={tier.priority}
-              type="button"
-              disabled={disabled}
-              aria-pressed={isSelected}
-              className={`family-mental-rings-card${isSelected ? ' is-selected' : ''}${isHovered ? ' is-hovered' : ''}`}
-              onMouseEnter={() => onHover(tier.priority)}
-              onMouseLeave={() => onHover(null)}
-              onFocus={() => onHover(tier.priority)}
-              onBlur={() => onHover(null)}
-              onClick={() => onToggle(tier)}
-            >
-              <span className="family-mental-rings-card__left">
-                <span
-                  className="family-mental-rings-card__bar"
-                  style={{ backgroundColor: color }}
-                  aria-hidden="true"
-                />
-                <span className="family-mental-rings-card__info">
-                  <span className="family-mental-rings-card__title-row">
-                    <span className="family-mental-rings-card__code">{tier.priority}</span>
-                    <span className="family-mental-rings-card__sub">
-                      {TIER_SUBTITLE[tier.priority]}
-                    </span>
-                    <span className="family-mental-rings-card__count">
-                      {tier.accountCount} 个
-                    </span>
+        return (
+          <button
+            key={tier.priority}
+            type="button"
+            disabled={disabled}
+            aria-pressed={isSelected}
+            className={`family-mental-rings-card${isSelected ? ' is-selected' : ''}${isHovered ? ' is-hovered' : ''}`}
+            onMouseEnter={() => onHover(tier.priority)}
+            onMouseLeave={() => onHover(null)}
+            onFocus={() => onHover(tier.priority)}
+            onBlur={() => onHover(null)}
+            onClick={() => onToggle(tier)}
+          >
+            <span className="family-mental-rings-card__left">
+              <span
+                className="family-mental-rings-card__bar"
+                style={{ backgroundColor: color }}
+                aria-hidden="true"
+              />
+              <span className="family-mental-rings-card__info">
+                <span className="family-mental-rings-card__title-row">
+                  <span className="family-mental-rings-card__code">{tier.priority}</span>
+                  <span className="family-mental-rings-card__sub">
+                    {TIER_SUBTITLE[tier.priority]}
                   </span>
-                  <span className="family-mental-rings-card__meta">
-                    已攒 {formatRingCompactCny(tier.currentSum, amountsVisible)} /{' '}
-                    {formatRingCompactCny(tier.targetSum, amountsVisible)} · 计划{' '}
-                    {formatRatioPct(tier.weightedTimeRatio, 1)}
+                  <span className="family-mental-rings-card__count">
+                    {tier.accountCount} 个
                   </span>
                 </span>
-              </span>
-              <span className="family-mental-rings-card__right">
-                <span className="family-mental-rings-card__pct">
-                  {formatRatioPct(tier.depositRatio, 2)}
-                </span>
-                <span
-                  className={`family-mental-rings-card__gap${tier.accountCount > 0 && tier.remainingSum === 0 ? ' is-done' : ''}`}
-                >
-                  {gapLabel}
+                <span className="family-mental-rings-card__meta">
+                  {formatCompactCny(tier.currentSum, { visible: amountsVisible })} /{' '}
+                  {formatCompactCny(tier.targetSum, { visible: amountsVisible })} · 计划{' '}
+                  {formatRatioPct(tier.weightedTimeRatio, 1)}
                 </span>
               </span>
-            </button>
-          );
-        })}
-      </div>
-      <div className="family-mental-rings-footnote">
-        <span className="family-mental-rings-footnote__dot" aria-hidden="true" />
-        <span>
-          由外向内依次为 P0 / P1 / P2（各自 0–100%），环上圆点为该档计划时间进度；点击圆环或条目可筛选下方水滴明细
-        </span>
-      </div>
+            </span>
+            <span className="family-mental-rings-card__right">
+              <span className="family-mental-rings-card__pct">
+                {formatRatioPct(tier.depositRatio, 2)}
+              </span>
+              <span
+                className={`family-mental-rings-card__gap${tier.accountCount > 0 && tier.remainingSum === 0 ? ' is-done' : ''}`}
+              >
+                {gapLabel}
+              </span>
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }
 
 /**
- * 心理账户总进度：家庭防线同心环（风格对齐家庭财务页 focus-colors 视觉体系）。
+ * 心理账户总进度侧栏：同心防线环 + 节奏胶囊 + 已攒/目标双卡 + P0/P1/P2 分档筛选。
  */
 export function FamilyMentalGoalsRingsChart({
   overview,
@@ -411,32 +367,56 @@ export function FamilyMentalGoalsRingsChart({
     onSelectPriority(selectedPriority === tier.priority ? null : tier.priority);
   };
 
+  const { ahead, on_track: onTrack, behind } = overview.paceCounts;
+
   return (
-    <div className="family-mental-rings-root">
-      <MentalOverviewSummaryBar overview={overview} amountsVisible={amountsVisible} />
-
-      <div className="family-mental-rings-stage">
-        <div className="family-mental-rings-visual">
-          <ConcentricRingsSvg
-            overview={overview}
-            activeTier={activeTier}
-            selectedPriority={selectedPriority}
-            onHover={setHoveredPriority}
-            onToggle={toggleTier}
-          />
-          {activeTier ? (
-            <MentalRingTooltip tier={activeTier} amountsVisible={amountsVisible} />
-          ) : null}
-        </div>
-
-        <MentalTierCardList
-          tiers={overview.tiers}
+    <div className="family-mental-rings-aside">
+      <div className="family-mental-rings-visual">
+        <ConcentricRingsSvg
+          overview={overview}
+          activeTier={activeTier}
           selectedPriority={selectedPriority}
-          hoveredPriority={hoveredPriority}
-          amountsVisible={amountsVisible}
           onHover={setHoveredPriority}
           onToggle={toggleTier}
         />
+        {activeTier ? (
+          <MentalRingTooltip tier={activeTier} amountsVisible={amountsVisible} />
+        ) : null}
+      </div>
+
+      <div className="family-mental-rings-pills" aria-label="目标节奏分布">
+        <span className="family-mental-rings-pill is-ahead">领先 {ahead}</span>
+        <span className="family-mental-rings-pill is-sync">同步 {onTrack}</span>
+        <span className="family-mental-rings-pill is-behind">落后 {behind}</span>
+      </div>
+
+      <div className="family-mental-rings-kv-pair">
+        <div className="family-mental-rings-kv">
+          <span className="family-mental-rings-kv__label">总体已攒</span>
+          <strong className="family-mental-rings-kv__val">
+            {formatCompactCny(overview.totalCurrent, { visible: amountsVisible })}
+          </strong>
+        </div>
+        <div className="family-mental-rings-kv">
+          <span className="family-mental-rings-kv__label">目标合计</span>
+          <strong className="family-mental-rings-kv__val">
+            {formatCompactCny(overview.totalTarget, { visible: amountsVisible })}
+          </strong>
+        </div>
+      </div>
+
+      <MentalTierCompactList
+        tiers={overview.tiers}
+        selectedPriority={selectedPriority}
+        hoveredPriority={hoveredPriority}
+        amountsVisible={amountsVisible}
+        onHover={setHoveredPriority}
+        onToggle={toggleTier}
+      />
+
+      <div className="family-mental-rings-footnote">
+        <span className="family-mental-rings-footnote__dot" aria-hidden="true" />
+        <span>环上圆点为各档计划时间进度，点击圆环或条目可筛选右侧水滴明细</span>
       </div>
     </div>
   );

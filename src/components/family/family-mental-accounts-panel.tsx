@@ -30,7 +30,6 @@ import {
   listSelectableMentalLedgerItems,
   type MentalPaceStatus,
 } from '@/lib/family-finance/mental-account';
-import { formatCompactCny } from '@/lib/family-finance/format';
 import type {
   FamilyLedgerItem,
   FamilyMember,
@@ -160,11 +159,6 @@ export function FamilyMentalAccountsPanel({
     [priorityGroups, effectiveSelectedPriority]
   );
 
-  const tierByPriority = useMemo(
-    () => new Map(goalOverview.tiers.map(t => [t.priority, t])),
-    [goalOverview.tiers]
-  );
-
   const openCreate = () => {
     setEditing(null);
     form.resetFields();
@@ -267,7 +261,7 @@ export function FamilyMentalAccountsPanel({
     <>
       <div className="family-mental-accounts-layout">
         <Card
-          className="family-finance-section-card family-mental-accounts-card"
+          className={`family-finance-section-card family-mental-accounts-card${accounts.length > 0 && !loading ? ' family-mental-accounts-card--split' : ''}`}
           title={
             <div className="flex items-center gap-1.5">
               <h2 className="family-finance-section__title">心理账户</h2>
@@ -288,9 +282,9 @@ export function FamilyMentalAccountsPanel({
           {accounts.length === 0 ? (
             <Empty description="还没有设立心理账户，点击「添加心理账户」开始规划目标" />
           ) : (
-            <div className="family-mental-accounts-body">
+            <div className="family-mental-accounts-split">
               {/* 状态变化：金额显隐切换——总览金额与其它图表共用统一淡切节奏 */}
-              <section className="family-mental-overview-section" aria-label="目标总览">
+              <aside className="family-mental-overview-aside" aria-label="目标总览">
                 <FamilyChartAmountFade>
                   <FamilyMentalGoalsRingsChart
                     overview={goalOverview}
@@ -298,54 +292,36 @@ export function FamilyMentalAccountsPanel({
                     onSelectPriority={setSelectedPriority}
                   />
                 </FamilyChartAmountFade>
-              </section>
+              </aside>
 
-              <div className="family-mental-accounts-divider" aria-hidden="true" />
+              <div className="family-mental-details-main">
+                {effectiveSelectedPriority ? (
+                  <div className="family-mental-filter-bar">
+                    <span>正在筛选 {effectiveSelectedPriority} 心理账户</span>
+                    <Button
+                      size="small"
+                      className="family-finance-secondary-action family-finance-action--secondary"
+                      onClick={() => setSelectedPriority(null)}
+                    >
+                      显示全部
+                    </Button>
+                  </div>
+                ) : null}
 
-              {effectiveSelectedPriority ? (
-                <div className="family-mental-filter-bar">
-                  <span>正在筛选 {effectiveSelectedPriority} 心理账户</span>
-                  <Button
-                    size="small"
-                    className="family-finance-secondary-action family-finance-action--secondary"
-                    onClick={() => setSelectedPriority(null)}
-                  >
-                    显示全部
-                  </Button>
-                </div>
-              ) : null}
-
-              <div className="family-mental-accounts-groups">
-                {visibleGroups.map(group => {
-                  const tier = tierByPriority.get(group.priority);
-                  return (
+                <div className="family-mental-accounts-groups">
+                  {visibleGroups.map(group => (
                     <section
                       key={group.priority}
                       className="family-mental-accounts-group"
                       aria-label={`${group.priority} 心理账户`}
                     >
                       <header className="family-mental-accounts-group__header">
-                        <div className="family-mental-accounts-group__heading">
-                          <span className="family-mental-accounts-group__title">
-                            {group.priority}
-                          </span>
-                          <span className="family-mental-accounts-group__count">
-                            {group.accounts.length} 个
-                          </span>
-                        </div>
-                        {tier ? (
-                          <span className="family-mental-accounts-group__subtotal">
-                            已攒{' '}
-                            {amountsVisible
-                              ? `¥${formatCompactCny(tier.currentSum, { visible: true })}`
-                              : formatCompactCny(tier.currentSum, { visible: false })}{' '}
-                            /{' '}
-                            {amountsVisible
-                              ? `¥${formatCompactCny(tier.targetSum, { visible: true })}`
-                              : formatCompactCny(tier.targetSum, { visible: false })}{' '}
-                            · {(tier.depositRatio * 100).toFixed(2)}%
-                          </span>
-                        ) : null}
+                        <span className="family-mental-accounts-group__title">
+                          {group.priority}
+                        </span>
+                        <span className="family-mental-accounts-group__count">
+                          {group.accounts.length} 个
+                        </span>
                       </header>
                       <div className="family-mental-accounts-waterfall">
                         {group.accounts.map(account => {
@@ -448,8 +424,8 @@ export function FamilyMentalAccountsPanel({
                         })}
                       </div>
                     </section>
-                  );
-                })}
+                  ))}
+                </div>
               </div>
             </div>
           )}
