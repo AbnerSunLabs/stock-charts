@@ -51,9 +51,9 @@ describe('mental account priority UI contracts', () => {
     expect(repo).toContain("order('priority'");
     expect(repo).toContain("order('target_date'");
 
-    expect(chart).toContain('family-editorial-kpi-grid');
-    expect(chart).toContain('family-editorial-notes-footer');
-    expect(chart).toContain('family-editorial-tooltip');
+    expect(chart).toContain('family-mental-rings-summary');
+    expect(chart).toContain('family-mental-rings-card');
+    expect(chart).toContain('family-mental-rings-tooltip');
     expect(chart).toContain('近期兜底');
     expect(chart).toContain('中期规划');
     expect(chart).toContain('长期基石');
@@ -116,11 +116,10 @@ describe('mental account priority UI contracts', () => {
       })
     );
     expect(visibleHtml).toContain('P0 近期兜底');
-    expect(visibleHtml).toContain('24.98%');
     expect(visibleHtml).toContain('20.00%');
     expect(visibleHtml).toContain('¥50.2万');
     expect(visibleHtml).toContain('aria-pressed="true"');
-    expect(visibleHtml).toContain('看板说明');
+    expect(visibleHtml).toContain('领先 1');
 
     const maskedHtml = renderToStaticMarkup(
       FamilyAmountVisibilityProvider({

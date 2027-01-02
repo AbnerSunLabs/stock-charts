@@ -305,13 +305,13 @@ export function FamilyMentalAccountsPanel({
               {effectiveSelectedPriority ? (
                 <div className="family-mental-filter-bar">
                   <span>正在筛选 {effectiveSelectedPriority} 心理账户</span>
-                  <button
-                    type="button"
-                    className="family-editorial-seg-btn"
+                  <Button
+                    size="small"
+                    className="family-finance-secondary-action family-finance-action--secondary"
                     onClick={() => setSelectedPriority(null)}
                   >
                     显示全部
-                  </button>
+                  </Button>
                 </div>
               ) : null}
 

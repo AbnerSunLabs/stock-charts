@@ -28,11 +28,11 @@ export const FAMILY_BALANCE_TREND_COLORS = [
   SHARP_PALETTE.teal,
 ] as const;
 
-/** 心理账户同心防线环配色（对齐楼市观察 SHARP_PALETTE：P0 深琥珀 / P1 深钴蓝 / P2 建筑松青） */
+/** 心理账户同心防线环配色（与家庭财务页 focus-colors 语义色同源：P0 暖琥珀 / P1 靛紫主色 / P2 翠绿） */
 export const FAMILY_MENTAL_RING_COLORS: Record<MentalAccountPriority, string> = {
-  P0: SHARP_PALETTE.amber,
-  P1: SHARP_PALETTE.cobalt,
-  P2: SHARP_PALETTE.teal,
+  P0: '#f59e0b',
+  P1: '#6366f1',
+  P2: '#10b981',
 };
 
 /** 心理账户水波图主色（深钴蓝） */

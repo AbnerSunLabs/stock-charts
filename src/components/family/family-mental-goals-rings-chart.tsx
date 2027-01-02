@@ -18,20 +18,13 @@ const TIER_SUBTITLE: Record<MentalAccountPriority, string> = {
 
 const RING_RADII: Record<MentalAccountPriority, number> = {
   P0: 84,
-  P1: 65,
-  P2: 46,
+  P1: 64,
+  P2: 44,
 };
 
-const RING_VIEWBOX = 248;
+const RING_VIEWBOX = 204;
 const RING_CENTER = RING_VIEWBOX / 2;
-const RING_STROKE_WIDTH = 11;
-
-const CARDINAL_TICKS: readonly { angleDeg: number; label: string }[] = [
-  { angleDeg: -90, label: '0%' },
-  { angleDeg: 0, label: '25%' },
-  { angleDeg: 90, label: '50%' },
-  { angleDeg: 180, label: '75%' },
-];
+const RING_STROKE_WIDTH = 12;
 
 interface FamilyMentalGoalsRingsChartProps {
   overview: MentalGoalOverview;
@@ -39,11 +32,11 @@ interface FamilyMentalGoalsRingsChartProps {
   onSelectPriority: (priority: MentalAccountPriority | null) => void;
 }
 
-function formatRatioPct(ratio: number, digits = 1): string {
+function formatRatioPct(ratio: number, digits = 2): string {
   return `${(ratio * 100).toFixed(digits)}%`;
 }
 
-/** 紧凑人民币展示（保留 ¥ 符号，隐藏态直接返回 **** 不带符号）。 */
+/** 紧凑人民币展示（保留 ¥ 符号，隐藏态直接返回 ****）。 */
 function formatRingCompactCny(amount: number, visible: boolean): string {
   const formatted = formatCompactCny(amount, { visible });
   return visible ? `¥${formatted}` : formatted;
@@ -57,7 +50,7 @@ function polarPoint(radius: number, angleDeg: number): { x: number; y: number } 
   };
 }
 
-/** 刊物白纸风 Tooltip（对齐楼市观察 .re-tooltip，隐藏态不泄露金额与缺口）。 */
+/** 柔和浮层 Tooltip（隐藏态不泄露金额与缺口）。 */
 function MentalRingTooltip({
   tier,
   amountsVisible,
@@ -78,51 +71,51 @@ function MentalRingTooltip({
 
   return (
     <div
-      className="family-editorial-tooltip family-mental-rings-tooltip"
+      className="family-mental-rings-tooltip"
       role="status"
       aria-live="polite"
       aria-atomic="true"
     >
-      <div className="family-editorial-tooltip__head">
+      <div className="family-mental-rings-tooltip__head">
         <span>
           {tier.priority} · {TIER_SUBTITLE[tier.priority]}
         </span>
-        <span className="family-editorial-tooltip__date">{tier.accountCount} 个目标</span>
+        <span className="family-mental-rings-tooltip__meta">{tier.accountCount} 个目标</span>
       </div>
-      <div className="family-editorial-tooltip__row">
-        <span className="family-editorial-tooltip__label">
+      <div className="family-mental-rings-tooltip__row">
+        <span className="family-mental-rings-tooltip__label">
           <span
-            className="family-editorial-tooltip__chip"
+            className="family-mental-rings-tooltip__dot"
             style={{ backgroundColor: color }}
             aria-hidden="true"
           />
           已达成
         </span>
-        <span className="family-editorial-tooltip__val">
+        <span className="family-mental-rings-tooltip__val">
           {formatCny(tier.currentSum, { visible: amountsVisible })}
         </span>
       </div>
-      <div className="family-editorial-tooltip__row">
-        <span className="family-editorial-tooltip__label">目标合计</span>
-        <span className="family-editorial-tooltip__val">
+      <div className="family-mental-rings-tooltip__row">
+        <span className="family-mental-rings-tooltip__label">目标合计</span>
+        <span className="family-mental-rings-tooltip__val">
           {formatCny(tier.targetSum, { visible: amountsVisible })}
         </span>
       </div>
-      <div className="family-editorial-tooltip__row">
-        <span className="family-editorial-tooltip__label">距目标还差</span>
-        <span className="family-editorial-tooltip__val">
+      <div className="family-mental-rings-tooltip__row">
+        <span className="family-mental-rings-tooltip__label">距目标还差</span>
+        <span className="family-mental-rings-tooltip__val">
           {formatCny(tier.remainingSum, { visible: amountsVisible })}
         </span>
       </div>
-      <div className="family-editorial-tooltip__note">
+      <div className="family-mental-rings-tooltip__note">
         完成 {formatRatioPct(tier.depositRatio, 2)} · 计划 {formatRatioPct(tier.weightedTimeRatio, 1)} · {paceNote}
       </div>
     </div>
   );
 }
 
-/** 顶部无框四列刊物 KPI 摘要（对齐楼市观察 / 经济观察 .family-editorial-kpi-grid）。 */
-function MentalOverviewKpiStrip({
+/** 顶部柔和总览摘要行（金额汇总 + 与下方水滴同款的节奏胶囊）。 */
+function MentalOverviewSummaryBar({
   overview,
   amountsVisible,
 }: {
@@ -131,42 +124,27 @@ function MentalOverviewKpiStrip({
 }) {
   const { ahead, on_track: onTrack, behind } = overview.paceCounts;
   return (
-    <div className="family-editorial-kpi-grid family-mental-rings-kpi">
-      <div className="family-editorial-kpi-card">
-        <span className="family-editorial-kpi-meta">
-          总体攒钱进度 · 计划 {formatRatioPct(overview.totalWeightedTimeRatio, 1)}
-        </span>
-        <span className="family-editorial-kpi-val">
-          {formatRatioPct(overview.totalDepositRatio, 2)}
-        </span>
-      </div>
-      <div className="family-editorial-kpi-card">
-        <span className="family-editorial-kpi-meta">已攒合计</span>
-        <span className="family-editorial-kpi-val">
+    <div className="family-mental-rings-summary">
+      <div className="family-mental-rings-summary__amounts">
+        <span className="family-mental-rings-summary__label">总体已攒</span>
+        <strong className="family-mental-rings-summary__strong">
           {formatRingCompactCny(overview.totalCurrent, amountsVisible)}
-        </span>
+        </strong>
+        <span className="family-mental-rings-summary__sep">/</span>
+        <span>目标 {formatRingCompactCny(overview.totalTarget, amountsVisible)}</span>
+        <span className="family-mental-rings-summary__dot" aria-hidden="true">·</span>
+        <span>加权计划 {formatRatioPct(overview.totalWeightedTimeRatio, 1)}</span>
       </div>
-      <div className="family-editorial-kpi-card">
-        <span className="family-editorial-kpi-meta">总目标合计</span>
-        <span className="family-editorial-kpi-val">
-          {formatRingCompactCny(overview.totalTarget, amountsVisible)}
-        </span>
-      </div>
-      <div className="family-editorial-kpi-card">
-        <span className="family-editorial-kpi-meta">节奏分布（共 {overview.totalAccounts} 项）</span>
-        <span className="family-editorial-kpi-val family-mental-rings-pace-summary">
-          <span className="is-ahead">{ahead} 领先</span>
-          <span className="family-mental-rings-pace-sep" aria-hidden="true">·</span>
-          <span className="is-sync">{onTrack} 同步</span>
-          <span className="family-mental-rings-pace-sep" aria-hidden="true">·</span>
-          <span className="is-behind">{behind} 落后</span>
-        </span>
+      <div className="family-mental-rings-pills" aria-label="目标节奏分布">
+        <span className="family-mental-rings-pill is-ahead">领先 {ahead}</span>
+        <span className="family-mental-rings-pill is-sync">同步 {onTrack}</span>
+        <span className="family-mental-rings-pill is-behind">落后 {behind}</span>
       </div>
     </div>
   );
 }
 
-/** 单道同心环弧线与计划时间锚点。 */
+/** 单道圆润同心环弧线与计划时间标点。 */
 function RingArcItem({
   tier,
   focusPriority,
@@ -183,9 +161,9 @@ function RingArcItem({
   const r = RING_RADII[tier.priority];
   const circumference = 2 * Math.PI * r;
   const color = FAMILY_MENTAL_RING_COLORS[tier.priority];
-  // 低百分比但已有存款时保留 3.5px 可见细段，防止 1%–2% 视觉消失
+  // 有存款但占比很小时保留可见起弧，避免低百分比圆环完全隐形
   const arcLength =
-    tier.currentSum > 0 ? Math.max(circumference * tier.depositRatio, 3.5) : 0;
+    tier.currentSum > 0 ? Math.max(circumference * tier.depositRatio, 4) : 0;
   const timePoint = polarPoint(r, -90 + tier.weightedTimeRatio * 360);
   const dimmed = focusPriority !== null && focusPriority !== tier.priority;
   const interactive = tier.accountCount > 0;
@@ -216,7 +194,8 @@ function RingArcItem({
         cy={RING_CENTER}
         r={r}
         fill="none"
-        stroke="var(--editorial-hairline, #eceef2)"
+        stroke={color}
+        strokeOpacity={0.14}
         strokeWidth={RING_STROKE_WIDTH}
       />
       {arcLength > 0 ? (
@@ -227,18 +206,17 @@ function RingArcItem({
           fill="none"
           stroke={color}
           strokeWidth={RING_STROKE_WIDTH}
-          strokeLinecap="butt"
+          strokeLinecap="round"
           strokeDasharray={`${arcLength} ${circumference}`}
           transform={`rotate(-90 ${RING_CENTER} ${RING_CENTER})`}
         />
       ) : null}
-      {/* 计划时间应达锚点（与楼市观察 sharpActiveDot 同源） */}
       {tier.accountCount > 0 && tier.weightedTimeRatio > 0 ? (
         <circle
           cx={timePoint.x}
           cy={timePoint.y}
-          r={3.2}
-          fill="var(--editorial-ink, #1a1a1a)"
+          r={3.5}
+          fill="var(--family-ink, #30334b)"
           stroke="var(--bg-card, #ffffff)"
           strokeWidth={1.6}
         />
@@ -247,7 +225,7 @@ function RingArcItem({
   );
 }
 
-/** 同心防线环 SVG 本体（锐利刊物风：直角端头、发丝刻度、时间应达锚点）。 */
+/** 家庭防线同心环 SVG 本体（圆润收口 + 通透同色轨道 + 中心总体进度）。 */
 function ConcentricRingsSvg({
   overview,
   activeTier,
@@ -281,36 +259,6 @@ function ConcentricRingsSvg({
       role="img"
       aria-label={`家庭心理账户同心防线进度图，总体进度 ${formatRatioPct(overview.totalDepositRatio, 2)}`}
     >
-      {/* 刊物刻度须：0% / 25% / 50% / 75% 精密参考点 */}
-      {CARDINAL_TICKS.map(tick => {
-        const inner = polarPoint(93, tick.angleDeg);
-        const outer = polarPoint(97, tick.angleDeg);
-        const textPt = polarPoint(111, tick.angleDeg);
-        return (
-          <g key={tick.label} aria-hidden="true">
-            <line
-              x1={inner.x}
-              y1={inner.y}
-              x2={outer.x}
-              y2={outer.y}
-              stroke="var(--editorial-border, #d9dde6)"
-              strokeWidth={1}
-            />
-            <text
-              x={textPt.x}
-              y={textPt.y}
-              textAnchor="middle"
-              dominantBaseline="central"
-              fontSize={9.5}
-              fill="var(--editorial-ink-3, #858c99)"
-              style={{ fontVariantNumeric: 'tabular-nums' }}
-            >
-              {tick.label}
-            </text>
-          </g>
-        );
-      })}
-
       {overview.tiers.map(tier => (
         <RingArcItem
           key={tier.priority}
@@ -321,18 +269,6 @@ function ConcentricRingsSvg({
           onToggle={onToggle}
         />
       ))}
-
-      {/* 12 点起止发丝分割线，强化刊物锐利切口 */}
-      <line
-        x1={RING_CENTER}
-        y1={RING_CENTER - 90}
-        x2={RING_CENTER}
-        y2={RING_CENTER - 40}
-        stroke="var(--bg-card, #ffffff)"
-        strokeWidth={1.4}
-        pointerEvents="none"
-      />
-
       <text
         x={RING_CENTER}
         y={RING_CENTER - 7}
@@ -355,8 +291,8 @@ function ConcentricRingsSvg({
   );
 }
 
-/** 刊物三线表明细（无外框，1px 深墨顶底线 + 极淡发丝行线，点击联动筛选左侧水滴）。 */
-function MentalTiersEditorialTable({
+/** 右侧柔和圆角分档条（与下方水滴子卡统一 #f8fafc 表面与靛紫选中态）。 */
+function MentalTierCardList({
   tiers,
   selectedPriority,
   hoveredPriority,
@@ -372,24 +308,18 @@ function MentalTiersEditorialTable({
   onToggle: (tier: MentalGoalRingTier) => void;
 }) {
   return (
-    <div className="family-mental-rings-table-wrap">
-      <div className="family-mental-rings-table-head" aria-hidden="true">
-        <span>防线层级</span>
-        <span className="is-num">完成 / 计划</span>
-        <span className="is-num">已攒 / 目标</span>
-        <span className="is-num">距目标</span>
-      </div>
-      <div className="family-mental-rings-table-body" role="group" aria-label="按优先级筛选心理账户">
+    <div className="family-mental-rings-list-wrap">
+      <div className="family-mental-rings-list" role="group" aria-label="按优先级筛选心理账户">
         {tiers.map(tier => {
           const color = FAMILY_MENTAL_RING_COLORS[tier.priority];
           const isSelected = selectedPriority === tier.priority;
           const isHovered = hoveredPriority === tier.priority;
           const disabled = tier.accountCount === 0;
           const gapLabel = disabled
-            ? '—'
+            ? '暂无目标'
             : tier.remainingSum === 0
               ? '已满额'
-              : formatRingCompactCny(tier.remainingSum, amountsVisible);
+              : `差 ${formatRingCompactCny(tier.remainingSum, amountsVisible)}`;
 
           return (
             <button
@@ -397,54 +327,62 @@ function MentalTiersEditorialTable({
               type="button"
               disabled={disabled}
               aria-pressed={isSelected}
-              className={`family-mental-rings-row${isSelected ? ' is-selected' : ''}${isHovered ? ' is-hovered' : ''}`}
+              className={`family-mental-rings-card${isSelected ? ' is-selected' : ''}${isHovered ? ' is-hovered' : ''}`}
               onMouseEnter={() => onHover(tier.priority)}
               onMouseLeave={() => onHover(null)}
               onFocus={() => onHover(tier.priority)}
               onBlur={() => onHover(null)}
               onClick={() => onToggle(tier)}
             >
-              <span className="family-mental-rings-row__tier">
+              <span className="family-mental-rings-card__left">
                 <span
-                  className="family-editorial-legend-swatch"
+                  className="family-mental-rings-card__bar"
                   style={{ backgroundColor: color }}
                   aria-hidden="true"
                 />
-                <span className="family-mental-rings-row__code">{tier.priority}</span>
-                <span className="family-mental-rings-row__sub">
-                  {TIER_SUBTITLE[tier.priority]}
-                </span>
-                <span className="family-mental-rings-row__count">{tier.accountCount} 个</span>
-              </span>
-              <span className="family-mental-rings-row__num">
-                <strong>{formatRatioPct(tier.depositRatio, 2)}</strong>
-                <span className="family-mental-rings-row__muted">
-                  {' '}/ {formatRatioPct(tier.weightedTimeRatio, 1)}
-                </span>
-              </span>
-              <span className="family-mental-rings-row__num">
-                <strong>
-                  {formatRingCompactCny(tier.currentSum, amountsVisible)}
-                </strong>
-                <span className="family-mental-rings-row__muted">
-                  {' '}/ {formatRingCompactCny(tier.targetSum, amountsVisible)}
+                <span className="family-mental-rings-card__info">
+                  <span className="family-mental-rings-card__title-row">
+                    <span className="family-mental-rings-card__code">{tier.priority}</span>
+                    <span className="family-mental-rings-card__sub">
+                      {TIER_SUBTITLE[tier.priority]}
+                    </span>
+                    <span className="family-mental-rings-card__count">
+                      {tier.accountCount} 个
+                    </span>
+                  </span>
+                  <span className="family-mental-rings-card__meta">
+                    已攒 {formatRingCompactCny(tier.currentSum, amountsVisible)} /{' '}
+                    {formatRingCompactCny(tier.targetSum, amountsVisible)} · 计划{' '}
+                    {formatRatioPct(tier.weightedTimeRatio, 1)}
+                  </span>
                 </span>
               </span>
-              <span
-                className={`family-mental-rings-row__num${tier.accountCount > 0 && tier.remainingSum === 0 ? ' is-done' : ''}`}
-              >
-                {gapLabel}
+              <span className="family-mental-rings-card__right">
+                <span className="family-mental-rings-card__pct">
+                  {formatRatioPct(tier.depositRatio, 2)}
+                </span>
+                <span
+                  className={`family-mental-rings-card__gap${tier.accountCount > 0 && tier.remainingSum === 0 ? ' is-done' : ''}`}
+                >
+                  {gapLabel}
+                </span>
               </span>
             </button>
           );
         })}
+      </div>
+      <div className="family-mental-rings-footnote">
+        <span className="family-mental-rings-footnote__dot" aria-hidden="true" />
+        <span>
+          由外向内依次为 P0 / P1 / P2（各自 0–100%），环上圆点为该档计划时间进度；点击圆环或条目可筛选下方水滴明细
+        </span>
       </div>
     </div>
   );
 }
 
 /**
- * 心理账户总进度：家庭防线同心环 + 刊物三线表明细（严格遵循「楼市观察」白纸风规范）。
+ * 心理账户总进度：家庭防线同心环（风格对齐家庭财务页 focus-colors 视觉体系）。
  */
 export function FamilyMentalGoalsRingsChart({
   overview,
@@ -453,9 +391,7 @@ export function FamilyMentalGoalsRingsChart({
 }: FamilyMentalGoalsRingsChartProps) {
   const amountsVisible = useFamilyAmountVisibility();
   const [hoveredPriority, setHoveredPriority] = useState<MentalAccountPriority | null>(null);
-  const [notesOpen, setNotesOpen] = useState(false);
 
-  // 支持 Esc 收起筛选（对齐投研图表设计规范无障碍要求）
   useEffect(() => {
     if (!selectedPriority) return;
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
@@ -477,7 +413,7 @@ export function FamilyMentalGoalsRingsChart({
 
   return (
     <div className="family-mental-rings-root">
-      <MentalOverviewKpiStrip overview={overview} amountsVisible={amountsVisible} />
+      <MentalOverviewSummaryBar overview={overview} amountsVisible={amountsVisible} />
 
       <div className="family-mental-rings-stage">
         <div className="family-mental-rings-visual">
@@ -493,7 +429,7 @@ export function FamilyMentalGoalsRingsChart({
           ) : null}
         </div>
 
-        <MentalTiersEditorialTable
+        <MentalTierCardList
           tiers={overview.tiers}
           selectedPriority={selectedPriority}
           hoveredPriority={hoveredPriority}
@@ -501,33 +437,6 @@ export function FamilyMentalGoalsRingsChart({
           onHover={setHoveredPriority}
           onToggle={toggleTier}
         />
-      </div>
-
-      <div className="family-editorial-notes-footer">
-        <button
-          type="button"
-          className="family-editorial-notes-toggle"
-          aria-expanded={notesOpen}
-          onClick={() => setNotesOpen(v => !v)}
-        >
-          <span
-            className={`family-editorial-notes-caret${notesOpen ? ' is-open' : ''}`}
-            aria-hidden="true"
-          >
-            ▸
-          </span>
-          <span>看板说明</span>
-        </button>
-        {notesOpen ? (
-          <div className="family-editorial-notes-body">
-            <p>
-              由外向内依次为 P0（近期兜底）、P1（中期规划）、P2（长期基石），每圈独立按 0%–100% 度量，避免远期大额目标压缩近期目标展示。
-            </p>
-            <p>
-              环上墨黑锚点表示该档按目标金额加权的计划时间进度，实弧越过锚点即整体领先于计划；点击圆环或表格行可筛选下方水滴明细，按 Esc 恢复全部。
-            </p>
-          </div>
-        ) : null}
       </div>
     </div>
   );
