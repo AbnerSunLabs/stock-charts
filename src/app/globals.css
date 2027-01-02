@@ -921,8 +921,16 @@ body::after {
 .family-finance-page.family-overview-page .family-mental-accounts-group__header {
   display: flex;
   align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-bottom: 10px;
+}
+
+.family-finance-page.family-overview-page .family-mental-accounts-group__heading {
+  display: inline-flex;
+  align-items: baseline;
   gap: 8px;
-  margin-bottom: 8px;
 }
 
 .family-finance-page.family-overview-page .family-mental-accounts-group__title {
@@ -934,6 +942,12 @@ body::after {
 .family-finance-page.family-overview-page .family-mental-accounts-group__count {
   font-size: 0.75rem;
   color: var(--text-muted);
+}
+
+.family-finance-page.family-overview-page .family-mental-accounts-group__subtotal {
+  font-size: 12px;
+  color: #858c99;
+  font-variant-numeric: tabular-nums;
 }
 
 .family-finance-page.family-overview-page .family-mental-accounts-waterfall {
@@ -948,10 +962,292 @@ body::after {
   }
 }
 
-.family-finance-page.family-overview-page .family-mental-goals-chart-wrap {
-  min-height: 280px;
+@media (min-width: 1200px) {
+  .family-finance-page.family-overview-page .family-mental-accounts-waterfall {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.family-finance-page.family-overview-page .family-mental-accounts-divider {
+  height: 1px;
+  background: var(--editorial-hairline, #eceef2);
+  margin: 18px 0 16px;
+}
+
+.family-finance-page.family-overview-page .family-mental-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: #525866;
+}
+
+/* 心理账户 · 同心防线环图（对齐楼市观察刊物白纸风：纯白底、无框套框、三线表与锐利锚点） */
+.family-finance-page .family-mental-rings-root {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.family-finance-page .family-mental-rings-kpi {
+  margin-top: 0;
+  padding-top: 2px;
+}
+
+@media (max-width: 640px) {
+  .family-finance-page .family-mental-rings-kpi {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 16px;
+  }
+
+  .family-finance-page .family-mental-rings-kpi .family-editorial-kpi-card {
+    border-right: 0;
+    padding-right: 0;
+  }
+
+  .family-finance-page .family-mental-rings-kpi .family-editorial-kpi-card:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.family-finance-page .family-mental-rings-pace-summary {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.family-finance-page .family-mental-rings-pace-summary .is-ahead {
+  color: #0f766e;
+}
+
+.family-finance-page .family-mental-rings-pace-summary .is-sync {
+  color: #1d4ed8;
+}
+
+.family-finance-page .family-mental-rings-pace-summary .is-behind {
+  color: #b45309;
+}
+
+.family-finance-page .family-mental-rings-pace-sep {
+  color: #d9dde6;
+  font-weight: 400;
+}
+
+.family-finance-page .family-mental-rings-stage {
+  display: grid;
+  grid-template-columns: 228px minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+}
+
+@media (max-width: 820px) {
+  .family-finance-page .family-mental-rings-stage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    justify-items: center;
+  }
+}
+
+.family-finance-page .family-mental-rings-visual {
   position: relative;
-  z-index: 2;
+  width: 228px;
+  height: 228px;
+  flex: none;
+}
+
+.family-finance-page .family-mental-rings-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.family-finance-page .family-mental-rings-arc-group {
+  transition: opacity var(--motion-duration-micro, 120ms) var(--motion-ease-out, ease);
+}
+
+.family-finance-page .family-mental-rings-arc-group.is-clickable {
+  cursor: pointer;
+}
+
+.family-finance-page .family-mental-rings-arc-group.is-dimmed {
+  opacity: 0.3;
+}
+
+.family-finance-page .family-mental-rings-arc-group:focus-visible {
+  outline: none;
+}
+
+.family-finance-page .family-mental-rings-center-val {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  fill: var(--editorial-ink, #1a1a1a);
+  font-variant-numeric: tabular-nums;
+}
+
+.family-finance-page .family-mental-rings-center-label {
+  font-size: 11px;
+  font-weight: 500;
+  fill: var(--editorial-ink-3, #858c99);
+}
+
+.family-finance-page .family-mental-rings-tooltip {
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  transform: translate(12px, -50%);
+  z-index: 20;
+  pointer-events: none;
+  min-width: 204px;
+}
+
+@media (max-width: 820px) {
+  .family-finance-page .family-mental-rings-tooltip {
+    left: 50%;
+    top: calc(100% + 6px);
+    transform: translateX(-50%);
+  }
+}
+
+.family-finance-page .family-mental-rings-table-wrap {
+  width: 100%;
+  min-width: 0;
+}
+
+.family-finance-page .family-mental-rings-table-head {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.3fr) minmax(96px, 0.9fr) minmax(112px, 1fr) minmax(72px, 0.65fr);
+  gap: 8px 12px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--editorial-zero, #333842);
+  border-bottom: 1px solid var(--editorial-hairline, #eceef2);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--editorial-ink-3, #858c99);
+}
+
+.family-finance-page .family-mental-rings-table-head .is-num {
+  text-align: right;
+}
+
+.family-finance-page .family-mental-rings-table-body {
+  border-bottom: 1px solid var(--editorial-zero, #333842);
+}
+
+.family-finance-page .family-mental-rings-row {
+  appearance: none;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(150px, 1.3fr) minmax(96px, 0.9fr) minmax(112px, 1fr) minmax(72px, 0.65fr);
+  gap: 8px 12px;
+  align-items: center;
+  padding: 11px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--editorial-hairline, #eceef2);
+  border-left: 2px solid transparent;
+  background: transparent;
+  text-align: left;
+  font-family: inherit;
+  font-size: 12.5px;
+  color: var(--editorial-ink, #1a1a1a);
+  cursor: pointer;
+  transition: background-color var(--motion-duration-micro, 120ms) ease,
+    border-color var(--motion-duration-micro, 120ms) ease;
+}
+
+.family-finance-page .family-mental-rings-row:last-child {
+  border-bottom: 0;
+}
+
+.family-finance-page .family-mental-rings-row:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.family-finance-page .family-mental-rings-row:not(:disabled):hover,
+.family-finance-page .family-mental-rings-row.is-hovered:not(:disabled) {
+  background: #f8fafc;
+}
+
+.family-finance-page .family-mental-rings-row.is-selected {
+  background: var(--editorial-accent-bg, #eef2ff);
+  border-left-color: var(--editorial-accent, #3b5bdb);
+}
+
+.family-finance-page .family-mental-rings-row:focus-visible {
+  outline: 2px solid var(--editorial-accent, #3b5bdb);
+  outline-offset: -2px;
+}
+
+.family-finance-page .family-mental-rings-row__tier {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.family-finance-page .family-mental-rings-row__code {
+  font-weight: 700;
+  color: var(--editorial-ink, #1a1a1a);
+}
+
+.family-finance-page .family-mental-rings-row__sub {
+  color: var(--editorial-ink-2, #525866);
+  white-space: nowrap;
+}
+
+.family-finance-page .family-mental-rings-row__count {
+  font-size: 11.5px;
+  color: var(--editorial-ink-3, #858c99);
+  font-variant-numeric: tabular-nums;
+}
+
+.family-finance-page .family-mental-rings-row__num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--editorial-ink, #1a1a1a);
+}
+
+.family-finance-page .family-mental-rings-row__num strong {
+  font-weight: 700;
+}
+
+.family-finance-page .family-mental-rings-row__num.is-done {
+  color: #0f766e;
+  font-weight: 600;
+}
+
+.family-finance-page .family-mental-rings-row__muted {
+  font-size: 11.5px;
+  color: var(--editorial-ink-3, #858c99);
+}
+
+@media (max-width: 720px) {
+  .family-finance-page .family-mental-rings-table-head {
+    display: none;
+  }
+
+  .family-finance-page .family-mental-rings-table-body {
+    border-top: 1px solid var(--editorial-zero, #333842);
+  }
+
+  .family-finance-page .family-mental-rings-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 4px;
+    padding: 10px 8px;
+  }
+
+  .family-finance-page .family-mental-rings-row__num:nth-child(3) {
+    text-align: left;
+  }
 }
 
 .family-finance-page.family-overview-page .family-mental-accounts-card.ant-card {
@@ -961,30 +1257,6 @@ body::after {
 
 .family-finance-page.family-overview-page .family-mental-accounts-card > .ant-card-head .ant-card-head-title {
   overflow: visible;
-}
-
-.family-finance-page.family-overview-page .family-mental-goals-card.ant-card,
-.family-finance-page.family-overview-page .family-mental-goals-card > .ant-card-body {
-  overflow: visible;
-}
-
-.family-finance-page.family-overview-page .family-mental-goals-card.ant-card {
-  position: relative;
-  z-index: 2;
-}
-
-.family-finance-page.family-overview-page .family-mental-goals-card > .ant-card-body {
-  padding-top: 12px;
-}
-
-/* G2 tooltip 默认挂在图容器内，需压过相邻心理账户卡片 */
-.family-finance-page.family-overview-page .family-mental-goals-chart-root,
-.family-finance-page.family-overview-page .family-mental-goals-card .g2-tooltip {
-  z-index: 1100;
-}
-
-.family-finance-page.family-overview-page .family-mental-goals-card .g2-tooltip {
-  z-index: 1100 !important;
 }
 
 /* 家庭资产记账页面：总览与明细分层展示，避免重复汇总数字（页头字阶继承通用 .family-finance-header）。 */
@@ -1067,10 +1339,6 @@ body::after {
     min-height: 420px;
   }
 
-  .family-finance-page.family-overview-page .family-mental-goals-chart-wrap {
-    min-height: 320px;
-  }
-
   .family-finance-page.family-ledger-page .family-ledger-structure-card > .ant-card-body {
     min-height: 420px;
   }
@@ -1079,10 +1347,6 @@ body::after {
 @media (min-width: 1920px) {
   .family-finance-page.family-overview-page .family-balance-trend-chart-body {
     min-height: 460px;
-  }
-
-  .family-finance-page.family-overview-page .family-mental-goals-chart-wrap {
-    min-height: 360px;
   }
 
   .family-finance-page.family-ledger-page .family-ledger-structure-card > .ant-card-body {

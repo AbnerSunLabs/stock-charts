@@ -5,7 +5,10 @@ import type {
   MentalAccountPriority,
   MentalAccountPriorityGroup,
   MentalAccountProgress,
+  MentalGoalOverview,
   MentalGoalPriorityAggregate,
+  MentalGoalRingTier,
+  MentalPaceStatus,
   SelectableMentalLedgerItem,
 } from '@/types/family-finance';
 import { FOUR_POT_LABELS, MENTAL_ACCOUNT_PRIORITIES } from '@/types/family-finance';
@@ -69,7 +72,7 @@ export function computeMentalAccountTimeProgress(
   return (todayDay - startDay) / (targetDay - startDay);
 }
 
-export type MentalPaceStatus = 'ahead' | 'behind' | 'on_track';
+export type { MentalPaceStatus };
 
 export interface MentalPaceComparison {
   status: MentalPaceStatus;
@@ -181,6 +184,101 @@ export function aggregateMentalGoalsByPriority(
     }
     return { priority, targetSum, currentSum };
   });
+}
+
+function buildMentalGoalRingTier(
+  priority: MentalAccountPriority,
+  accounts: FamilyMentalAccount[],
+  items: FamilyLedgerItem[],
+  today: string,
+  paceCounts: Record<MentalPaceStatus, number>
+): { tier: MentalGoalRingTier; weightedTimeSum: number } {
+  const matched = accounts.filter(a => a.priority === priority);
+  let targetSum = 0;
+  let currentSum = 0;
+  let weightedTimeSum = 0;
+
+  for (const account of matched) {
+    const progress = computeMentalAccountProgress(account, items);
+    const timeRatio = computeMentalAccountTimeProgress(
+      account.startDate,
+      account.targetDate,
+      today
+    );
+    const pace = compareMentalAccountPace(progress.chartPercent, timeRatio);
+    paceCounts[pace.status] += 1;
+
+    targetSum = roundMoney(targetSum + account.targetAmount);
+    currentSum = roundMoney(currentSum + progress.current);
+    if (account.targetAmount > 0) {
+      weightedTimeSum += account.targetAmount * timeRatio;
+    }
+  }
+
+  const rawDepositRatio = targetSum > 0 ? currentSum / targetSum : 0;
+  const depositRatio = clampUnit(rawDepositRatio);
+  const weightedTimeRatio = targetSum > 0 ? clampUnit(weightedTimeSum / targetSum) : 0;
+  const paceStatus = compareMentalAccountPace(depositRatio, weightedTimeRatio).status;
+
+  return {
+    weightedTimeSum,
+    tier: {
+      priority,
+      accountCount: matched.length,
+      targetSum,
+      currentSum,
+      remainingSum: roundMoney(Math.max(0, targetSum - currentSum)),
+      depositRatio,
+      rawDepositRatio,
+      weightedTimeRatio,
+      paceStatus,
+    },
+  };
+}
+
+/**
+ * 构建心理账户总体进度与 P0/P1/P2 三道同心环汇总。
+ * 各档计划时间进度按目标金额加权，与单账户采用同一两位百分号口径比较节奏。
+ */
+export function buildMentalGoalOverview(
+  accounts: FamilyMentalAccount[],
+  items: FamilyLedgerItem[],
+  today: string = localIsoDate()
+): MentalGoalOverview {
+  const paceCounts: Record<MentalPaceStatus, number> = {
+    ahead: 0,
+    on_track: 0,
+    behind: 0,
+  };
+  let totalTarget = 0;
+  let totalCurrent = 0;
+  let totalWeightedTimeSum = 0;
+
+  const tiers = MENTAL_ACCOUNT_PRIORITIES.map(priority => {
+    const built = buildMentalGoalRingTier(
+      priority,
+      accounts,
+      items,
+      today,
+      paceCounts
+    );
+    totalTarget = roundMoney(totalTarget + built.tier.targetSum);
+    totalCurrent = roundMoney(totalCurrent + built.tier.currentSum);
+    totalWeightedTimeSum += built.weightedTimeSum;
+    return built.tier;
+  });
+
+  return {
+    totalAccounts: accounts.length,
+    totalTarget,
+    totalCurrent,
+    totalRemaining: roundMoney(Math.max(0, totalTarget - totalCurrent)),
+    totalDepositRatio: totalTarget > 0 ? clampUnit(totalCurrent / totalTarget) : 0,
+    totalWeightedTimeRatio:
+      totalTarget > 0 ? clampUnit(totalWeightedTimeSum / totalTarget) : 0,
+    paceCounts,
+    tiers,
+  };
 }
 
 /**

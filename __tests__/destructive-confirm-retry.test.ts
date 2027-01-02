@@ -74,8 +74,8 @@ jest.mock('@/components/family/family-balance-trend-chart', () => ({
 jest.mock('@/components/family/family-mental-account-liquid', () => ({
   FamilyMentalAccountLiquid: () => null,
 }));
-jest.mock('@/components/family/family-mental-goals-bar-chart', () => ({
-  FamilyMentalGoalsBarChart: () => null,
+jest.mock('@/components/family/family-mental-goals-rings-chart', () => ({
+  FamilyMentalGoalsRingsChart: () => null,
 }));
 
 const member: FamilyMember = {

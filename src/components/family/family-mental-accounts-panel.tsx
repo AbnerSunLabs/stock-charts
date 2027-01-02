@@ -5,7 +5,6 @@ import {
   App,
   Button,
   Card,
-  Col,
   DatePicker,
   Empty,
   Form,
@@ -13,7 +12,6 @@ import {
   InputNumber,
   Dropdown,
   Modal,
-  Row,
   Select,
   Space,
   Switch,
@@ -24,7 +22,7 @@ import { describeError } from '@/lib/describe-error';
 import { HelpTooltip } from '@/components/shared/help-tooltip';
 import type { FamilyFinanceRepository } from '@/lib/supabase/family-finance-repository';
 import {
-  aggregateMentalGoalsByPriority,
+  buildMentalGoalOverview,
   compareMentalAccountPace,
   computeMentalAccountProgress,
   computeMentalAccountTimeProgress,
@@ -32,6 +30,7 @@ import {
   listSelectableMentalLedgerItems,
   type MentalPaceStatus,
 } from '@/lib/family-finance/mental-account';
+import { formatCompactCny } from '@/lib/family-finance/format';
 import type {
   FamilyLedgerItem,
   FamilyMember,
@@ -42,9 +41,10 @@ import { MENTAL_ACCOUNT_PRIORITIES } from '@/types/family-finance';
 import { isStructureFourPot } from '@/lib/family-finance/aggregates';
 import { useConfirmDiscard } from '@/hooks/use-confirm-discard';
 import { useKeyedInFlight } from '@/hooks/use-keyed-in-flight';
+import { useLocalToday } from '@/hooks/use-local-today';
 import { useFamilyAmountVisibility } from '@/components/family/family-amount-visibility';
 import { FamilyMentalAccountLiquid } from '@/components/family/family-mental-account-liquid';
-import { FamilyMentalGoalsBarChart } from '@/components/family/family-mental-goals-bar-chart';
+import { FamilyMentalGoalsRingsChart } from '@/components/family/family-mental-goals-rings-chart';
 import { FamilyChartAmountFade } from '@/components/family/family-chart-amount-fade';
 import Link from 'next/link';
 import { MoreHorizontalIcon, PencilIcon } from '@/components/icons/line-icon';
@@ -104,7 +104,7 @@ const PACE_LOGIC_HELP = (
 );
 
 /**
- * 总览心理账户区：左分组瀑布流 + 右目标柱状图 + 添加/编辑弹窗。
+ * 总览心理账户区：顶部刊物风同心防线总览 + 下方分组水滴明细 + 添加/编辑弹窗。
  */
 export function FamilyMentalAccountsPanel({
   repo,
@@ -116,9 +116,11 @@ export function FamilyMentalAccountsPanel({
 }: FamilyMentalAccountsPanelProps) {
   const { message, modal } = App.useApp();
   const amountsVisible = useFamilyAmountVisibility();
+  const todayDate = useLocalToday();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<FamilyMentalAccount | null>(null);
   const [saving, setSaving] = useState(false);
+  const [selectedPriority, setSelectedPriority] = useState<MentalAccountPriority | null>(null);
   const savingRef = useRef(false);
   const [form] = Form.useForm<MentalAccountFormValues>();
 
@@ -139,9 +141,28 @@ export function FamilyMentalAccountsPanel({
     [accounts]
   );
 
-  const goalAggregates = useMemo(
-    () => aggregateMentalGoalsByPriority(accounts, items),
-    [accounts, items]
+  const goalOverview = useMemo(
+    () => buildMentalGoalOverview(accounts, items, todayDate),
+    [accounts, items, todayDate]
+  );
+
+  // 若当前筛选的优先级在删改后变空，自动回退为显示全部，避免落入空视图
+  const effectiveSelectedPriority =
+    selectedPriority && priorityGroups.some(g => g.priority === selectedPriority)
+      ? selectedPriority
+      : null;
+
+  const visibleGroups = useMemo(
+    () =>
+      effectiveSelectedPriority
+        ? priorityGroups.filter(g => g.priority === effectiveSelectedPriority)
+        : priorityGroups,
+    [priorityGroups, effectiveSelectedPriority]
+  );
+
+  const tierByPriority = useMemo(
+    () => new Map(goalOverview.tiers.map(t => [t.priority, t])),
+    [goalOverview.tiers]
   );
 
   const openCreate = () => {
@@ -244,171 +265,196 @@ export function FamilyMentalAccountsPanel({
 
   return (
     <>
-      <Row gutter={[16, 16]} className="family-mental-accounts-layout">
-        <Col xs={24} lg={16}>
-          <Card
-            className="family-finance-section-card family-mental-accounts-card"
-            title={
-              <div className="flex items-center gap-1.5">
-                <h2 className="family-finance-section__title">心理账户</h2>
-                <HelpTooltip title={PACE_LOGIC_HELP} variant="rich" maxWidth={280} />
-              </div>
-            }
-            loading={loading}
-            extra={
-              <Button
-                type="primary"
-                className="family-finance-primary-action family-finance-action--primary"
-                onClick={openCreate}
-              >
-                + 添加心理账户
-              </Button>
-            }
-          >
-            {accounts.length === 0 ? (
-              <Empty description="还没有设立心理账户，点击「添加心理账户」开始规划目标" />
-            ) : (
-              <div className="family-mental-accounts-groups">
-                {priorityGroups.map(group => (
-                  <section
-                    key={group.priority}
-                    className="family-mental-accounts-group"
-                    aria-label={`${group.priority} 心理账户`}
+      <div className="family-mental-accounts-layout">
+        <Card
+          className="family-finance-section-card family-mental-accounts-card"
+          title={
+            <div className="flex items-center gap-1.5">
+              <h2 className="family-finance-section__title">心理账户</h2>
+              <HelpTooltip title={PACE_LOGIC_HELP} variant="rich" maxWidth={280} />
+            </div>
+          }
+          loading={loading}
+          extra={
+            <Button
+              type="primary"
+              className="family-finance-primary-action family-finance-action--primary"
+              onClick={openCreate}
+            >
+              + 添加心理账户
+            </Button>
+          }
+        >
+          {accounts.length === 0 ? (
+            <Empty description="还没有设立心理账户，点击「添加心理账户」开始规划目标" />
+          ) : (
+            <div className="family-mental-accounts-body">
+              {/* 状态变化：金额显隐切换——总览金额与其它图表共用统一淡切节奏 */}
+              <section className="family-mental-overview-section" aria-label="目标总览">
+                <FamilyChartAmountFade>
+                  <FamilyMentalGoalsRingsChart
+                    overview={goalOverview}
+                    selectedPriority={effectiveSelectedPriority}
+                    onSelectPriority={setSelectedPriority}
+                  />
+                </FamilyChartAmountFade>
+              </section>
+
+              <div className="family-mental-accounts-divider" aria-hidden="true" />
+
+              {effectiveSelectedPriority ? (
+                <div className="family-mental-filter-bar">
+                  <span>正在筛选 {effectiveSelectedPriority} 心理账户</span>
+                  <button
+                    type="button"
+                    className="family-editorial-seg-btn"
+                    onClick={() => setSelectedPriority(null)}
                   >
-                    <header className="family-mental-accounts-group__header">
-                      <span className="family-mental-accounts-group__title">
-                        {group.priority}
-                      </span>
-                      <span className="family-mental-accounts-group__count">
-                        {group.accounts.length} 个
-                      </span>
-                    </header>
-                    <div className="family-mental-accounts-waterfall">
-                      {group.accounts.map(account => {
-                        const progress = computeMentalAccountProgress(account, items);
-                        const linkedAccountNames = account.ledgerItemIds.flatMap(id => {
-                          const item = items.find(i => i.id === id);
-                          if (
-                            !item ||
-                            item.side !== 'asset' ||
-                            !isStructureFourPot(item.fourPot)
-                          ) {
-                            return [];
-                          }
-                          return [item.name];
-                        });
-                        const hasValidLink = linkedAccountNames.length > 0;
-                        const pace = compareMentalAccountPace(
-                          progress.chartPercent,
-                          computeMentalAccountTimeProgress(account.startDate, account.targetDate)
-                        );
-                        return (
-                          <div key={account.id} className="family-mental-account-item">
-                            <div className="mb-2 flex items-center justify-between gap-2">
-                              <div className="flex min-w-0 flex-1 items-center">
-                                <Tooltip title={account.name}>
-                                  <div className="min-w-0 truncate font-medium">
-                                    {account.name}
-                                  </div>
-                                </Tooltip>
-                                <span
-                                  className={`ml-[10px] inline-block shrink-0 truncate rounded-md px-1.5 py-0.5 text-xs font-semibold ${PACE_MESSAGE_CLASS[pace.status]} ${PACE_TRANSITION_CLASS}`}
-                                >
-                                  {pace.message}
-                                </span>
-                              </div>
-                              <Space size="small">
-                                <Button
-                                  type="text"
-                                  size="small"
-                                  icon={<PencilIcon />}
-                                  aria-label="编辑"
-                                  onClick={() => openEdit(account)}
-                                />
-                                {/* 叉号会被当成关闭，删除收进「更多」并放在最后 */}
-                                <Dropdown
-                                  trigger={['click']}
-                                  menu={{
-                                    items: [
-                                      {
-                                        key: 'delete',
-                                        danger: true,
-                                        label: '删除',
-                                        onClick: () => remove(account),
-                                      },
-                                    ],
-                                  }}
-                                >
+                    显示全部
+                  </button>
+                </div>
+              ) : null}
+
+              <div className="family-mental-accounts-groups">
+                {visibleGroups.map(group => {
+                  const tier = tierByPriority.get(group.priority);
+                  return (
+                    <section
+                      key={group.priority}
+                      className="family-mental-accounts-group"
+                      aria-label={`${group.priority} 心理账户`}
+                    >
+                      <header className="family-mental-accounts-group__header">
+                        <div className="family-mental-accounts-group__heading">
+                          <span className="family-mental-accounts-group__title">
+                            {group.priority}
+                          </span>
+                          <span className="family-mental-accounts-group__count">
+                            {group.accounts.length} 个
+                          </span>
+                        </div>
+                        {tier ? (
+                          <span className="family-mental-accounts-group__subtotal">
+                            已攒{' '}
+                            {amountsVisible
+                              ? `¥${formatCompactCny(tier.currentSum, { visible: true })}`
+                              : formatCompactCny(tier.currentSum, { visible: false })}{' '}
+                            /{' '}
+                            {amountsVisible
+                              ? `¥${formatCompactCny(tier.targetSum, { visible: true })}`
+                              : formatCompactCny(tier.targetSum, { visible: false })}{' '}
+                            · {(tier.depositRatio * 100).toFixed(2)}%
+                          </span>
+                        ) : null}
+                      </header>
+                      <div className="family-mental-accounts-waterfall">
+                        {group.accounts.map(account => {
+                          const progress = computeMentalAccountProgress(account, items);
+                          const linkedAccountNames = account.ledgerItemIds.flatMap(id => {
+                            const item = items.find(i => i.id === id);
+                            if (
+                              !item ||
+                              item.side !== 'asset' ||
+                              !isStructureFourPot(item.fourPot)
+                            ) {
+                              return [];
+                            }
+                            return [item.name];
+                          });
+                          const hasValidLink = linkedAccountNames.length > 0;
+                          const pace = compareMentalAccountPace(
+                            progress.chartPercent,
+                            computeMentalAccountTimeProgress(
+                              account.startDate,
+                              account.targetDate,
+                              todayDate
+                            )
+                          );
+                          return (
+                            <div key={account.id} className="family-mental-account-item">
+                              <div className="mb-2 flex items-center justify-between gap-2">
+                                <div className="flex min-w-0 flex-1 items-center">
+                                  <Tooltip title={account.name}>
+                                    <div className="min-w-0 truncate font-medium">
+                                      {account.name}
+                                    </div>
+                                  </Tooltip>
+                                  <span
+                                    className={`ml-[10px] inline-block shrink-0 truncate rounded-md px-1.5 py-0.5 text-xs font-semibold ${PACE_MESSAGE_CLASS[pace.status]} ${PACE_TRANSITION_CLASS}`}
+                                  >
+                                    {pace.message}
+                                  </span>
+                                </div>
+                                <Space size="small">
                                   <Button
                                     type="text"
                                     size="small"
-                                    icon={<MoreHorizontalIcon />}
-                                    aria-label="更多"
+                                    icon={<PencilIcon />}
+                                    aria-label="编辑"
+                                    onClick={() => openEdit(account)}
                                   />
-                                </Dropdown>
-                              </Space>
-                            </div>
-                            {!hasValidLink ? (
-                              <div className="space-y-2">
-                                <dl className="m-0 space-y-1.5 text-[13px] tabular-nums">
-                                  <div className="flex items-baseline justify-between gap-2">
-                                    <dt className="shrink-0 text-[var(--text-muted)]">开始日期</dt>
-                                    <dd className="m-0 whitespace-nowrap text-[var(--text)]">{account.startDate}</dd>
-                                  </div>
-                                  <div className="flex items-baseline justify-between gap-2">
-                                    <dt className="shrink-0 text-[var(--text-muted)]">预期达成</dt>
-                                    <dd className="m-0 whitespace-nowrap text-[var(--text)]">{account.targetDate}</dd>
-                                  </div>
-                                </dl>
-                                <Empty
-                                  image={Empty.PRESENTED_IMAGE_SIMPLE}
-                                  description="关联账目已失效，请重新关联"
-                                />
+                                  {/* 叉号会被当成关闭，删除收进「更多」并放在最后 */}
+                                  <Dropdown
+                                    trigger={['click']}
+                                    menu={{
+                                      items: [
+                                        {
+                                          key: 'delete',
+                                          danger: true,
+                                          label: '删除',
+                                          onClick: () => remove(account),
+                                        },
+                                      ],
+                                    }}
+                                  >
+                                    <Button
+                                      type="text"
+                                      size="small"
+                                      icon={<MoreHorizontalIcon />}
+                                      aria-label="更多"
+                                    />
+                                  </Dropdown>
+                                </Space>
                               </div>
-                            ) : (
-                              <FamilyMentalAccountLiquid
-                                progress={progress}
-                                targetAmount={account.targetAmount}
-                                startDate={account.startDate}
-                                targetDate={account.targetDate}
-                                linkedAccountNames={linkedAccountNames}
-                                showLinkedAccounts={account.showLinkedAccounts}
-                              />
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </section>
-                ))}
+                              {!hasValidLink ? (
+                                <div className="space-y-2">
+                                  <dl className="m-0 space-y-1.5 text-[13px] tabular-nums">
+                                    <div className="flex items-baseline justify-between gap-2">
+                                      <dt className="shrink-0 text-[var(--text-muted)]">开始日期</dt>
+                                      <dd className="m-0 whitespace-nowrap text-[var(--text)]">{account.startDate}</dd>
+                                    </div>
+                                    <div className="flex items-baseline justify-between gap-2">
+                                      <dt className="shrink-0 text-[var(--text-muted)]">预期达成</dt>
+                                      <dd className="m-0 whitespace-nowrap text-[var(--text)]">{account.targetDate}</dd>
+                                    </div>
+                                  </dl>
+                                  <Empty
+                                    image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                    description="关联账目已失效，请重新关联"
+                                  />
+                                </div>
+                              ) : (
+                                <FamilyMentalAccountLiquid
+                                  progress={progress}
+                                  targetAmount={account.targetAmount}
+                                  startDate={account.startDate}
+                                  targetDate={account.targetDate}
+                                  linkedAccountNames={linkedAccountNames}
+                                  showLinkedAccounts={account.showLinkedAccounts}
+                                />
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  );
+                })}
               </div>
-            )}
-          </Card>
-        </Col>
-        <Col xs={24} lg={8}>
-          <Card
-            className="family-finance-section-card family-mental-goals-card"
-            title={<h2 className="family-finance-section__title">目标总览</h2>}
-            loading={loading}
-          >
-            <div className="family-mental-goals-chart-wrap">
-              {accounts.length === 0 ? (
-                <div className="flex h-[280px] items-center justify-center">
-                  <Empty
-                    image={Empty.PRESENTED_IMAGE_SIMPLE}
-                    description="添加心理账户后展示目标总览"
-                  />
-                </div>
-              ) : (
-                /* 状态变化：金额显隐切换——Y 轴/提示金额与其它图表共用统一淡切节奏 */
-                <FamilyChartAmountFade>
-                  <FamilyMentalGoalsBarChart aggregates={goalAggregates} />
-                </FamilyChartAmountFade>
-              )}
             </div>
-          </Card>
-        </Col>
-      </Row>
+          )}
+        </Card>
+      </div>
 
       <Modal
         title={editing ? '编辑心理账户' : '添加心理账户'}

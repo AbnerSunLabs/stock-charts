@@ -124,6 +124,37 @@ export interface MentalGoalPriorityAggregate {
   currentSum: number;
 }
 
+/** 心理账户存款进度与时间进度的对比态。 */
+export type MentalPaceStatus = 'ahead' | 'behind' | 'on_track';
+
+/** 同心防线环图单档优先级汇总。 */
+export interface MentalGoalRingTier {
+  priority: MentalAccountPriority;
+  accountCount: number;
+  targetSum: number;
+  currentSum: number;
+  remainingSum: number;
+  /** 供环弧绘制的存款完成率，夹到 [0, 1] */
+  depositRatio: number;
+  /** 未截断的存款完成率（可 > 1） */
+  rawDepositRatio: number;
+  /** 按目标金额加权的计划时间进度，夹到 [0, 1] */
+  weightedTimeRatio: number;
+  paceStatus: MentalPaceStatus;
+}
+
+/** 心理账户总体进度与三道同心环汇总。 */
+export interface MentalGoalOverview {
+  totalAccounts: number;
+  totalTarget: number;
+  totalCurrent: number;
+  totalRemaining: number;
+  totalDepositRatio: number;
+  totalWeightedTimeRatio: number;
+  paceCounts: Record<MentalPaceStatus, number>;
+  tiers: MentalGoalRingTier[];
+}
+
 /** 按优先级分组后的账户列表（空组不出现）。 */
 export interface MentalAccountPriorityGroup {
   priority: MentalAccountPriority;

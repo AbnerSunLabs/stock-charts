@@ -1,4 +1,5 @@
 import { SHARP_PALETTE } from '@/lib/charts/sharp-chart-theme';
+import type { MentalAccountPriority } from '@/types/family-finance';
 
 /**
  * 家庭财务图表统一色板（全面对齐「楼市观察」刊物白纸风 SHARP_PALETTE）。
@@ -27,8 +28,12 @@ export const FAMILY_BALANCE_TREND_COLORS = [
   SHARP_PALETTE.teal,
 ] as const;
 
-/** 心理账户目标对比柱配色：目标合计（浅冷灰）、已达成（深钴蓝），保持高对比刊物层次 */
-export const FAMILY_MENTAL_GOAL_COLORS = ['#94a3b8', SHARP_PALETTE.cobalt] as const;
+/** 心理账户同心防线环配色（对齐楼市观察 SHARP_PALETTE：P0 深琥珀 / P1 深钴蓝 / P2 建筑松青） */
+export const FAMILY_MENTAL_RING_COLORS: Record<MentalAccountPriority, string> = {
+  P0: SHARP_PALETTE.amber,
+  P1: SHARP_PALETTE.cobalt,
+  P2: SHARP_PALETTE.teal,
+};
 
 /** 心理账户水波图主色（深钴蓝） */
 export const FAMILY_LIQUID_PRIMARY_COLOR = SHARP_PALETTE.cobalt;

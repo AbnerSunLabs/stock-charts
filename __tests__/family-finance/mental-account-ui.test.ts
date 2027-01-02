@@ -1,10 +1,17 @@
+/** @jest-environment node */
+
+import { createElement } from 'react';
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { FamilyAmountVisibilityProvider } from '@/components/family/family-amount-visibility';
+import { FamilyMentalGoalsRingsChart } from '@/components/family/family-mental-goals-rings-chart';
+import type { MentalGoalOverview } from '@/types/family-finance';
 
 const root = join(__dirname, '../..');
 
 describe('mental account priority UI contracts', () => {
-  it('表单与 Repository 包含优先级与开始日期字段', () => {
+  it('表单、Repository 与单卡同心环总览结构齐全', () => {
     const panel = readFileSync(
       join(root, 'src/components/family/family-mental-accounts-panel.tsx'),
       'utf8'
@@ -19,16 +26,16 @@ describe('mental account priority UI contracts', () => {
         'utf8'
       );
     const chart = readFileSync(
-      join(root, 'src/components/family/family-mental-goals-bar-chart.tsx'),
+      join(root, 'src/components/family/family-mental-goals-rings-chart.tsx'),
       'utf8'
     );
 
     expect(panel).toContain("name=\"priority\"");
     expect(panel).toContain("name=\"startDate\"");
-    expect(panel).toContain('FamilyMentalGoalsBarChart');
+    expect(panel).toContain('FamilyMentalGoalsRingsChart');
+    expect(panel).toContain('buildMentalGoalOverview');
     expect(panel).toContain('groupMentalAccountsByPriority');
     expect(panel).toContain('family-mental-accounts-card');
-    expect(panel).toContain('family-mental-goals-card');
     expect(panel).toContain(
       'className="family-finance-primary-action family-finance-action--primary"'
     );
@@ -36,8 +43,7 @@ describe('mental account priority UI contracts', () => {
     expect(panel).toContain(
       '还没有设立心理账户，点击「添加心理账户」开始规划目标'
     );
-    expect(panel).toContain('lg={16}');
-    expect(panel).toContain('lg={8}');
+    expect(panel).not.toContain('FamilyMentalGoalsBarChart');
 
     expect(repo).toContain('priority:');
     expect(repo).toContain('start_date');
@@ -45,8 +51,91 @@ describe('mental account priority UI contracts', () => {
     expect(repo).toContain("order('priority'");
     expect(repo).toContain("order('target_date'");
 
-    expect(chart).toContain('目标合计');
-    expect(chart).toContain('已达成');
+    expect(chart).toContain('family-editorial-kpi-grid');
+    expect(chart).toContain('family-editorial-notes-footer');
+    expect(chart).toContain('family-editorial-tooltip');
+    expect(chart).toContain('近期兜底');
+    expect(chart).toContain('中期规划');
+    expect(chart).toContain('长期基石');
+  });
+
+  it('同心防线环图渲染刊物三线表且金额隐藏态不泄露金额', () => {
+    const overview: MentalGoalOverview = {
+      totalAccounts: 2,
+      totalTarget: 2010000,
+      totalCurrent: 502000,
+      totalRemaining: 1508000,
+      totalDepositRatio: 502000 / 2010000,
+      totalWeightedTimeRatio: 0.1,
+      paceCounts: { ahead: 1, on_track: 0, behind: 1 },
+      tiers: [
+        {
+          priority: 'P0',
+          accountCount: 1,
+          targetSum: 10000,
+          currentSum: 2000,
+          remainingSum: 8000,
+          depositRatio: 0.2,
+          rawDepositRatio: 0.2,
+          weightedTimeRatio: 1,
+          paceStatus: 'behind',
+        },
+        {
+          priority: 'P1',
+          accountCount: 0,
+          targetSum: 0,
+          currentSum: 0,
+          remainingSum: 0,
+          depositRatio: 0,
+          rawDepositRatio: 0,
+          weightedTimeRatio: 0,
+          paceStatus: 'on_track',
+        },
+        {
+          priority: 'P2',
+          accountCount: 1,
+          targetSum: 2000000,
+          currentSum: 500000,
+          remainingSum: 1500000,
+          depositRatio: 0.25,
+          rawDepositRatio: 0.25,
+          weightedTimeRatio: 0.05,
+          paceStatus: 'ahead',
+        },
+      ],
+    };
+
+    const visibleHtml = renderToStaticMarkup(
+      FamilyAmountVisibilityProvider({
+        value: true,
+        children: createElement(FamilyMentalGoalsRingsChart, {
+          overview,
+          selectedPriority: 'P0',
+          onSelectPriority: () => {},
+        }),
+      })
+    );
+    expect(visibleHtml).toContain('P0 近期兜底');
+    expect(visibleHtml).toContain('24.98%');
+    expect(visibleHtml).toContain('20.00%');
+    expect(visibleHtml).toContain('¥50.2万');
+    expect(visibleHtml).toContain('aria-pressed="true"');
+    expect(visibleHtml).toContain('看板说明');
+
+    const maskedHtml = renderToStaticMarkup(
+      FamilyAmountVisibilityProvider({
+        value: false,
+        children: createElement(FamilyMentalGoalsRingsChart, {
+          overview,
+          selectedPriority: null,
+          onSelectPriority: () => {},
+        }),
+      })
+    );
+    expect(maskedHtml).toContain('家庭总进度');
+    expect(maskedHtml).toContain('****');
+    expect(maskedHtml).not.toContain('50.2万');
+    expect(maskedHtml).not.toContain('201万');
   });
 
   it('水波图展示关联账目名称', () => {

@@ -2,6 +2,7 @@ import type { FamilyLedgerItem, FamilyMember, FamilyMentalAccount } from '@/type
 import {
   aggregateMentalGoalsByPriority,
   assertMentalAccountDateRange,
+  buildMentalGoalOverview,
   compareMentalAccountPace,
   computeMentalAccountProgress,
   computeMentalAccountTimeProgress,
@@ -243,5 +244,96 @@ describe('compareMentalAccountPace', () => {
     expect(compareMentalAccountPace(0.4, 0.5).message).toBe('落后于计划');
     expect(compareMentalAccountPace(0.5, 0.5).message).toBe('与计划同步');
     expect(compareMentalAccountPace(0.50004, 0.5).message).toBe('与计划同步');
+  });
+});
+
+describe('buildMentalGoalOverview', () => {
+  it('空列表时返回 0 汇总与固定三档空环', () => {
+    const overview = buildMentalGoalOverview([], [], '2027-01-02');
+    expect(overview.totalAccounts).toBe(0);
+    expect(overview.totalTarget).toBe(0);
+    expect(overview.totalCurrent).toBe(0);
+    expect(overview.totalRemaining).toBe(0);
+    expect(overview.totalDepositRatio).toBe(0);
+    expect(overview.totalWeightedTimeRatio).toBe(0);
+    expect(overview.paceCounts).toEqual({ ahead: 0, on_track: 0, behind: 0 });
+    expect(overview.tiers.map(t => [t.priority, t.accountCount])).toEqual([
+      ['P0', 0],
+      ['P1', 0],
+      ['P2', 0],
+    ]);
+  });
+
+  it('按三档独立计算完成率、按目标金额加权的时间进度与节奏计数', () => {
+    const items = [
+      ledger({ id: 'l1', amount: 2000, fourPot: 'liquid' }),
+      ledger({ id: 'l2', amount: 500000, fourPot: 'long_term' }),
+    ];
+    const overview = buildMentalGoalOverview(
+      [
+        account({
+          id: 'p0-1',
+          priority: 'P0',
+          targetAmount: 10000,
+          startDate: '2026-01-01',
+          targetDate: '2026-12-31',
+          ledgerItemIds: ['l1'],
+        }),
+        account({
+          id: 'p2-1',
+          priority: 'P2',
+          targetAmount: 2000000,
+          startDate: '2026-01-01',
+          targetDate: '2036-01-01',
+          ledgerItemIds: ['l2'],
+        }),
+      ],
+      items,
+      '2027-01-01'
+    );
+
+    expect(overview.totalAccounts).toBe(2);
+    expect(overview.totalCurrent).toBe(502000);
+    expect(overview.totalTarget).toBe(2010000);
+    expect(overview.totalRemaining).toBe(1508000);
+    expect(overview.totalDepositRatio).toBeCloseTo(502000 / 2010000, 5);
+    expect(overview.paceCounts).toEqual({ ahead: 1, on_track: 0, behind: 1 });
+
+    const [p0, p1, p2] = overview.tiers;
+    expect(p0.accountCount).toBe(1);
+    expect(p0.depositRatio).toBeCloseTo(0.2, 5);
+    expect(p0.weightedTimeRatio).toBe(1);
+    expect(p0.remainingSum).toBe(8000);
+    expect(p0.paceStatus).toBe('behind');
+
+    expect(p1.accountCount).toBe(0);
+    expect(p1.depositRatio).toBe(0);
+    expect(p1.weightedTimeRatio).toBe(0);
+
+    expect(p2.accountCount).toBe(1);
+    expect(p2.depositRatio).toBeCloseTo(0.25, 5);
+    expect(p2.weightedTimeRatio).toBeCloseTo(0.1, 2);
+    expect(p2.paceStatus).toBe('ahead');
+  });
+
+  it('超额达成时环弧完成率夹到 1、缺口归 0', () => {
+    const overview = buildMentalGoalOverview(
+      [
+        account({
+          id: 'p0-over',
+          priority: 'P0',
+          targetAmount: 5000,
+          startDate: '2026-01-01',
+          targetDate: '2026-12-31',
+          ledgerItemIds: ['l1'],
+        }),
+      ],
+      [ledger({ id: 'l1', amount: 8000, fourPot: 'liquid' })],
+      '2026-06-01'
+    );
+    expect(overview.tiers[0].depositRatio).toBe(1);
+    expect(overview.tiers[0].rawDepositRatio).toBeCloseTo(1.6, 5);
+    expect(overview.tiers[0].remainingSum).toBe(0);
+    expect(overview.totalRemaining).toBe(0);
   });
 });
