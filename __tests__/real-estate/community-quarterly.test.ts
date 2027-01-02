@@ -93,6 +93,53 @@ describe('community-quarterly', () => {
     expect(classifyCommunityFloorPlan('未知小区', 120)).toBe(OTHER_FLOOR_PLAN_LABEL);
   });
 
+  test('云水天境与苏宁云著主力户型归类与季度结构拆解准确闭合', () => {
+    // 云水天境：138/139 → 139㎡，142/143/146 → 143㎡，166 → 166㎡，191/192 → 192㎡，罕见大户型归入「其他」
+    expect(classifyCommunityFloorPlan('云水天境', 138)).toBe('139㎡');
+    expect(classifyCommunityFloorPlan('云水天境', 139)).toBe('139㎡');
+    expect(classifyCommunityFloorPlan('云水天境', 142)).toBe('143㎡');
+    expect(classifyCommunityFloorPlan('云水天境', 143)).toBe('143㎡');
+    expect(classifyCommunityFloorPlan('云水天境', 146)).toBe('143㎡');
+    expect(classifyCommunityFloorPlan('云水天境', 166)).toBe('166㎡');
+    expect(classifyCommunityFloorPlan('云水天境', 191)).toBe('192㎡');
+    expect(classifyCommunityFloorPlan('云水天境', 192)).toBe('192㎡');
+    expect(classifyCommunityFloorPlan('云水天境', 175)).toBe(OTHER_FLOOR_PLAN_LABEL);
+    expect(classifyCommunityFloorPlan('云水天境', 246)).toBe(OTHER_FLOOR_PLAN_LABEL);
+
+    // 苏宁云著：6 档主力户型相邻间距 ≥ 7㎡，覆盖全部实测面积段
+    expect(classifyCommunityFloorPlan('苏宁云著', 100)).toBe('101㎡');
+    expect(classifyCommunityFloorPlan('苏宁云著', 102)).toBe('101㎡');
+    expect(classifyCommunityFloorPlan('苏宁云著', 107)).toBe('108㎡');
+    expect(classifyCommunityFloorPlan('苏宁云著', 110)).toBe('108㎡');
+    expect(classifyCommunityFloorPlan('苏宁云著', 119)).toBe('120㎡');
+    expect(classifyCommunityFloorPlan('苏宁云著', 121)).toBe('120㎡');
+    expect(classifyCommunityFloorPlan('苏宁云著', 128)).toBe('129㎡');
+    expect(classifyCommunityFloorPlan('苏宁云著', 131)).toBe('129㎡');
+    expect(classifyCommunityFloorPlan('苏宁云著', 144)).toBe('145㎡');
+    expect(classifyCommunityFloorPlan('苏宁云著', 145)).toBe('145㎡');
+    expect(classifyCommunityFloorPlan('苏宁云著', 164)).toBe('164㎡');
+
+    // 验证云水天境跨季高单价大户型占比提升时能正确拆出结构效应而非全归「其他」
+    const yunshuiDeals: CommunityDealRow[] = [
+      makeDeal(1, '云水天境', '2026-09-14', 143, 14800),
+      makeDeal(2, '云水天境', '2026-09-22', 143, 15200),
+      makeDeal(3, '云水天境', '2026-08-23', 166, 16100),
+      makeDeal(4, '云水天境', '2026-10-30', 166, 17100),
+      makeDeal(5, '云水天境', '2026-11-04', 166, 16700),
+      makeDeal(6, '云水天境', '2026-11-20', 143, 15200),
+    ];
+    const decomp = decomposeCommunityQuarterPair(yunshuiDeals, '云水天境', '2026-Q4', 'qoq');
+    expect(decomp).not.toBeNull();
+    if (!decomp) return;
+    expect(decomp.matchedPlanCount).toBe(2);
+    expect(decomp.structureEffectYuan).toBeGreaterThan(0);
+    expect(decomp.priceEffectYuan).toBeGreaterThan(0);
+    expect(decomp.priceEffectYuan + decomp.structureEffectYuan).toBeCloseTo(
+      decomp.totalDeltaYuan,
+      6
+    );
+  });
+
   test('中海天谷时代 2026 四季度总览严格按单小区汇总并计算同环比', () => {
     const mixedDeals = [
       ...TIANGU_28_DEALS,
