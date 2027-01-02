@@ -1,0 +1,978 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>家庭财务总览 · 心理账户同心圆总览交互 Demo</title>
+  <link rel="icon" href="data:," />
+  <style>
+    :root {
+      --bg-main: #f1f5f9;
+      --bg-card: #ffffff;
+      --family-primary: #6366f1;
+      --family-primary-active: #4f46e5;
+      --family-primary-ink: #4338ca;
+      --family-selection-bg: #eef2ff;
+      --family-border-selected: #a5b4fc;
+      --family-ink: #30334b;
+      --family-body: #4b526c;
+      --family-muted: #5c647d;
+      --family-hairline: #e2e8f0;
+      --family-surface-soft: #f8fafc;
+      --family-positive: #05b169;
+      --border-muted: #cbd5e1;
+      --surface-tint: #f7f7ff;
+      --success: #10b981;
+      --success-soft: rgba(16, 185, 129, 0.12);
+      --accent: #6366f1;
+      --accent-soft: #eef2ff;
+      --text-accent: #4338ca;
+      --gold: #f59e0b;
+      --gold-soft: rgba(245, 158, 11, 0.12);
+      --shadow-elevated: 0 4px 14px rgba(15, 23, 42, 0.09);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg-main);
+      color: var(--family-ink);
+      font: 14px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", "Microsoft YaHei", sans-serif;
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+    }
+    button { font: inherit; }
+
+    /* ===== Top Demo Control Bar ===== */
+    .demo-tools {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+      padding: 10px 24px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--family-hairline);
+      font-size: 12.5px;
+      color: var(--family-muted);
+    }
+    .demo-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .demo-label { font-weight: 600; color: var(--family-ink); margin-right: 4px; }
+    .tool-btn {
+      appearance: none;
+      border: 1px solid var(--family-hairline);
+      background: #ffffff;
+      color: var(--family-body);
+      border-radius: 7px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+    .tool-btn:hover {
+      border-color: var(--family-border-selected);
+      color: var(--family-primary-ink);
+      background: var(--surface-tint);
+    }
+    .tool-btn.is-active {
+      background: var(--family-primary-active);
+      border-color: var(--family-primary-active);
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .tool-btn.is-soft-on {
+      background: var(--family-selection-bg);
+      border-color: var(--family-border-selected);
+      color: var(--family-primary-ink);
+      font-weight: 600;
+    }
+    .viewport-badge {
+      font-size: 12px;
+      color: var(--family-muted);
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--family-surface-soft);
+      border: 1px solid var(--family-hairline);
+    }
+
+    /* ===== Page Container (matches .family-finance-page in globals.css) ===== */
+    .page-stage {
+      padding: 20px 32px 56px;
+      margin: 0 auto;
+      max-width: 1440px;
+      transition: max-width 180ms ease;
+    }
+    .page-stage.w-1440 { max-width: 1440px; }
+    .page-stage.w-1280 { max-width: 1280px; }
+    .page-stage.w-768 { max-width: 768px; padding-inline: 18px; }
+    .page-stage.w-390 { max-width: 422px; padding-inline: 14px; }
+
+    .demo-caption {
+      margin-bottom: 14px;
+      padding: 10px 14px;
+      background: #ffffff;
+      border: 1px solid var(--family-hairline);
+      border-radius: 10px;
+      font-size: 12.5px;
+      color: var(--family-body);
+    }
+    .demo-caption strong { color: var(--family-ink); }
+
+    /* Context siblings so alignment across the full row is obvious */
+    .context-sibling {
+      background: #ffffff;
+      border: 1px dashed var(--border-muted);
+      border-radius: 12px;
+      padding: 14px 22px;
+      color: var(--family-muted);
+      font-size: 12.5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .context-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* ===== Family Section Card ===== */
+    .family-card {
+      background: var(--bg-card);
+      border: 1px solid var(--family-hairline);
+      border-radius: 12px;
+    }
+    .family-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--family-hairline);
+    }
+    .family-card-title-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      position: relative;
+    }
+    .family-card-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--family-ink);
+    }
+    .help-btn {
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      border: 1px solid var(--border-muted);
+      background: transparent;
+      color: var(--family-muted);
+      font-size: 11px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    .help-popover {
+      position: absolute;
+      left: 0;
+      top: calc(100% + 8px);
+      width: 280px;
+      z-index: 40;
+      background: #ffffff;
+      border: 1px solid var(--family-hairline);
+      border-radius: 10px;
+      padding: 10px 12px;
+      box-shadow: var(--shadow-elevated);
+      font-size: 12px;
+      color: var(--family-body);
+    }
+    .help-popover ul { margin: 4px 0 6px; padding-left: 16px; }
+    .help-popover p { margin: 0; }
+
+    .primary-btn {
+      appearance: none;
+      background: var(--family-primary-active);
+      color: #ffffff;
+      border: none;
+      border-radius: 7px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .primary-btn:hover { background: var(--family-primary-ink); }
+
+    .secondary-btn {
+      appearance: none;
+      background: #ffffff;
+      color: var(--family-body);
+      border: 1px solid var(--family-hairline);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .secondary-btn:hover {
+      border-color: var(--family-border-selected);
+      color: var(--family-primary-ink);
+      background: var(--family-selection-bg);
+    }
+
+    .family-card-body { padding: 20px 24px 24px; }
+
+    /* Pills */
+    .pace-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      line-height: 1.5;
+      white-space: nowrap;
+    }
+    .pace-pill.is-ahead { background: var(--success-soft); color: var(--success); box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.28); }
+    .pace-pill.is-sync { background: var(--accent-soft); color: var(--text-accent); box-shadow: inset 0 0 0 1px rgba(99, 102, 241, 0.28); }
+    .pace-pill.is-behind { background: var(--gold-soft); color: #b45309; box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.34); }
+
+    /* ===== Concentric Rings ===== */
+    .rings-visual {
+      position: relative;
+      width: 200px;
+      height: 200px;
+      flex: none;
+    }
+    .rings-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+    .rings-arc { cursor: pointer; transition: opacity 120ms ease; }
+    .rings-arc.is-dimmed { opacity: 0.28; }
+    .rings-center-val { font-size: 19px; font-weight: 700; letter-spacing: -0.025em; fill: var(--family-ink); }
+    .rings-center-lbl { font-size: 11px; font-weight: 500; fill: var(--family-muted); }
+
+    .rings-tooltip {
+      position: absolute;
+      left: 50%;
+      top: calc(100% + 8px);
+      transform: translateX(-50%);
+      z-index: 35;
+      pointer-events: none;
+      min-width: 216px;
+      background: rgba(255, 255, 255, 0.98);
+      border: 1px solid var(--family-hairline);
+      border-radius: 10px;
+      padding: 10px 12px;
+      box-shadow: var(--shadow-elevated);
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--family-ink);
+    }
+    .rings-tooltip__head { display: flex; justify-content: space-between; padding-bottom: 5px; margin-bottom: 5px; border-bottom: 1px solid var(--family-hairline); font-weight: 600; }
+    .rings-tooltip__row { display: flex; justify-content: space-between; gap: 10px; padding: 1.5px 0; color: var(--family-body); }
+    .rings-tooltip__row strong { color: var(--family-ink); }
+    .rings-tooltip__note { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--family-hairline); font-size: 11px; color: var(--family-muted); }
+
+    /* ===== Layout A: Full-width Card · Top (Ring + 3-col Tier Tiles) + Bottom (3-col Waterdrops) ===== */
+    .summary-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--family-hairline);
+    }
+    .summary-left {
+      display: inline-flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--family-muted);
+    }
+    .summary-left strong { font-size: 17px; color: var(--family-ink); }
+
+    .la-stage {
+      display: grid;
+      grid-template-columns: 204px minmax(0, 1fr);
+      gap: 24px;
+      align-items: center;
+    }
+    .tier-grid-3 {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .tier-tile {
+      appearance: none;
+      width: 100%;
+      text-align: left;
+      background: var(--family-surface-soft);
+      border: 1px solid var(--family-hairline);
+      border-radius: 12px;
+      padding: 14px 16px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: background-color 120ms ease, border-color 120ms ease;
+    }
+    .tier-tile:hover, .tier-tile.is-hovered {
+      border-color: var(--family-border-selected);
+      background: var(--surface-tint);
+    }
+    .tier-tile.is-selected {
+      background: var(--family-selection-bg);
+      border-color: var(--family-border-selected);
+    }
+    .tier-tile-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .tier-tile-title { display: inline-flex; align-items: center; gap: 7px; }
+    .tier-dot { width: 9px; height: 9px; border-radius: 999px; flex: none; }
+    .tier-code { font-size: 14px; font-weight: 700; color: var(--family-ink); }
+    .tier-sub { font-size: 12.5px; color: var(--family-body); }
+    .tier-pct-big { font-size: 17px; font-weight: 700; color: var(--family-ink); }
+
+    .tier-mini-bar { position: relative; height: 7px; border-radius: 999px; background: #e6ebf4; }
+    .tier-mini-fill { height: 100%; border-radius: 999px; min-width: 4px; }
+    .tier-time-pin { position: absolute; top: -2.5px; width: 2.5px; height: 12px; border-radius: 2px; background: var(--family-ink); transform: translateX(-50%); }
+
+    .tier-tile-kv { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+    .tier-tile-kv-row { display: flex; justify-content: space-between; gap: 8px; color: var(--family-muted); }
+    .tier-tile-kv-row strong { color: var(--family-ink); font-weight: 600; }
+
+    /* ===== Layout B: Full-width Card · Left 332px Overview + Right 2-col Waterdrops ===== */
+    .lb-body {
+      display: grid;
+      grid-template-columns: 332px minmax(0, 1fr);
+      align-items: stretch;
+    }
+    .lb-aside {
+      padding: 20px;
+      border-right: 1px solid var(--family-hairline);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    .lb-main {
+      padding: 20px 24px 24px;
+      min-width: 0;
+    }
+
+    .compact-kv-pair { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .compact-kv { background: var(--family-surface-soft); border: 1px solid var(--family-hairline); border-radius: 9px; padding: 8px 11px; }
+    .compact-kv-label { font-size: 11.5px; color: var(--family-muted); }
+    .compact-kv-val { font-size: 15px; font-weight: 700; color: var(--family-ink); margin-top: 1px; }
+
+    .compact-tier-list { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+    .compact-tier-row {
+      appearance: none;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--family-hairline);
+      background: var(--family-surface-soft);
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 120ms ease, border-color 120ms ease;
+    }
+    .compact-tier-row:hover, .compact-tier-row.is-hovered { border-color: var(--family-border-selected); background: var(--surface-tint); }
+    .compact-tier-row.is-selected { background: var(--family-selection-bg); border-color: var(--family-border-selected); }
+    .compact-tier-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .compact-tier-bar { width: 4px; height: 28px; border-radius: 999px; flex: none; }
+    .compact-tier-title { font-size: 13px; font-weight: 700; color: var(--family-ink); }
+    .compact-tier-sub { font-size: 11.5px; color: var(--family-muted); }
+    .compact-tier-right { text-align: right; flex: none; }
+    .compact-tier-pct { font-size: 14px; font-weight: 700; color: var(--family-ink); }
+    .compact-tier-gap { font-size: 11.5px; color: var(--family-muted); }
+
+    /* ===== Shared Waterdrop Grid ===== */
+    .divider { height: 1px; background: var(--family-hairline); margin: 18px 0 16px; }
+    .filter-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-size: 12.5px; color: var(--family-body); }
+    .groups { display: flex; flex-direction: column; gap: 18px; }
+    .group-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+    .group-title { font-size: 15px; font-weight: 700; color: var(--family-ink); }
+    .group-count { font-size: 12px; color: var(--family-muted); font-weight: 400; }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+    .acc-card {
+      min-width: 0;
+      padding: 14px 16px;
+      border: 1px solid var(--family-hairline);
+      border-radius: 12px;
+      background: var(--family-surface-soft);
+    }
+    .acc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .acc-title-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .acc-name { font-size: 14px; font-weight: 600; color: var(--family-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .acc-actions { color: var(--family-muted); font-size: 12px; letter-spacing: 2px; flex: none; }
+    .acc-body { display: flex; align-items: center; gap: 14px; }
+    .liquid-wrap { position: relative; flex: none; }
+    .liquid-tip {
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 6px);
+      transform: translateX(-50%);
+      background: rgba(30, 36, 56, 0.92);
+      color: #fff;
+      font-size: 11.5px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 120ms ease;
+    }
+    .liquid-wrap:hover .liquid-tip { opacity: 1; }
+    .acc-dl { margin: 0; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4.5px; font-size: 12.5px; }
+    .acc-dl-row { display: flex; justify-content: space-between; gap: 8px; }
+    .acc-dl-row dt { color: var(--family-muted); flex: none; }
+    .acc-dl-row dd { margin: 0; color: var(--family-ink); white-space: nowrap; }
+    .acc-dl-row dd.strong { font-weight: 600; }
+
+    .footnote {
+      display: inline-flex;
+      align-items: flex-start;
+      gap: 6px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--family-muted);
+    }
+    .footnote-dot { width: 6px; height: 6px; margin-top: 6px; border-radius: 999px; background: var(--family-ink); flex: none; }
+
+    /* Responsive adaptations (works both for real window width AND simulated width classes) */
+    .page-stage.w-768 .la-stage,
+    .page-stage.w-390 .la-stage { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+    .page-stage.w-768 .tier-grid-3,
+    .page-stage.w-390 .tier-grid-3 { grid-template-columns: minmax(0, 1fr); }
+    .page-stage.w-768 .lb-body,
+    .page-stage.w-390 .lb-body { grid-template-columns: minmax(0, 1fr); }
+    .page-stage.w-768 .lb-aside,
+    .page-stage.w-390 .lb-aside { border-right: none; border-bottom: 1px solid var(--family-hairline); }
+    .page-stage.w-768 .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .page-stage.w-390 .grid-3,
+    .page-stage.w-390 .grid-2 { grid-template-columns: minmax(0, 1fr); }
+    .page-stage.w-390 .family-card-head,
+    .page-stage.w-390 .family-card-body,
+    .page-stage.w-390 .lb-main,
+    .page-stage.w-390 .lb-aside { padding-inline: 16px; }
+    .page-stage.w-390 .acc-body { flex-direction: column; }
+
+    @media (max-width: 1120px) {
+      .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 960px) {
+      .la-stage, .lb-body { grid-template-columns: minmax(0, 1fr); }
+      .la-stage { justify-items: center; }
+      .lb-aside { border-right: none; border-bottom: 1px solid var(--family-hairline); }
+      .tier-grid-3 { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 680px) {
+      .page-stage { padding: 16px 14px 40px; }
+      .grid-3, .grid-2 { grid-template-columns: minmax(0, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="demo-tools">
+    <div class="demo-group" role="tablist" aria-label="整行版式切换">
+      <span class="demo-label">整行版式：</span>
+      <button class="tool-btn is-active" data-layout="A" type="button">版式 A · 左同心圆 + 右 3 列防线卡（推荐）</button>
+      <button class="tool-btn" data-layout="B" type="button">版式 B · 左 332px 总览栏 + 右 2 列水滴</button>
+    </div>
+
+    <div class="demo-group" role="group" aria-label="预览容器宽度">
+      <span class="demo-label">宽度：</span>
+      <button class="tool-btn is-soft-on" data-width="1440" type="button">1440px</button>
+      <button class="tool-btn" data-width="1280" type="button">1280px</button>
+      <button class="tool-btn" data-width="768" type="button">768px</button>
+      <button class="tool-btn" data-width="390" type="button">390px</button>
+    </div>
+
+    <div class="demo-group">
+      <button class="tool-btn" id="simTopUpBtn" type="button">模拟：补满「保险保障」</button>
+      <button class="tool-btn is-soft-on" id="maskBtn" type="button">👁 金额可见</button>
+      <span class="viewport-badge" id="vpInfo">窗口宽 —</span>
+    </div>
+  </div>
+
+  <main class="page-stage w-1440" id="pageStage">
+    <div class="demo-caption" id="demoCaption"></div>
+
+    <div class="context-stack">
+      <div class="context-sibling">
+        <span><strong>上方模块：资产结构</strong>（整行 100% 宽度，用于对照左右边缘对齐）</span>
+        <span>100% 宽度</span>
+      </div>
+
+      <div id="mentalRoot"></div>
+
+      <div class="context-sibling">
+        <span><strong>下方模块：家庭保单</strong>（整行 100% 宽度，用于对照左右边缘对齐）</span>
+        <span>100% 宽度</span>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const BASE_ACCOUNTS = [
+      { id: '1', priority: 'P0', name: '保险保障(ME)', current: 2000, target: 8500, timeRatio: 1.0, start: '2026-07-24', end: '2026-12-31' },
+      { id: '2', priority: 'P0', name: '买车代步(双方年终暂定)', current: 2, target: 90000, timeRatio: 0.648, start: '2026-07-24', end: '2027-03-31' },
+      { id: '3', priority: 'P1', name: '生娃基金(2K / 1K)', current: 2001, target: 50000, timeRatio: 0.3741, start: '2026-07-24', end: '2027-09-30' },
+      { id: '4', priority: 'P1', name: '消灭房贷(每人1.2K)', current: 2, target: 100000, timeRatio: 0.0, start: '2028-01-01', end: '2028-12-31' },
+      { id: '5', priority: 'P2', name: '养老保障', current: 536519.6, target: 2000000, timeRatio: 0.0168, start: '2026-07-24', end: '2052-12-31' },
+    ];
+
+    const RING_COLORS = { P0: '#f59e0b', P1: '#6366f1', P2: '#10b981' };
+    const TIER_SUB = { P0: '近期兜底', P1: '中期规划', P2: '长期基石' };
+    const RING_RADII = { P0: 82, P1: 62, P2: 42 };
+    const VIEWBOX = 200, CENTER = 100, SW = 12;
+
+    const CAPTIONS = {
+      A: '<strong>版式 A（整行单卡 · 左同心圆 + 右 3 列防线卡）：</strong>取消右侧「目标总览」独立卡片后，「心理账户」占满整行 100% 宽度，与上下模块边缘齐平；顶部左侧同心圆、右侧横向 3 列 P0/P1/P2 防线卡吃满整行无空条，下方水滴明细升级为 3 列。悬停看 Tooltip，点击圆环或防线卡筛选下方水滴（按 Esc 还原）。',
+      B: '<strong>版式 B（整行单卡 · 左 332px 同心圆总览栏 + 右 2 列水滴）：</strong>同样取消右侧独立卡片、合并为一张整行 100% 白卡；卡内左栏固定 332px 紧凑展示同心圆与三档汇总，右侧宽敞排 2 列水滴明细，大屏下总览与明细左右同屏对照。'
+    };
+
+    let layout = 'A';
+    let amountsVisible = true;
+    let simInsuranceFull = false;
+    let selectedPriority = null;
+    let hoveredPriority = null;
+    let helpOpen = false;
+
+    function getAccounts() {
+      return BASE_ACCOUNTS.map(a => simInsuranceFull && a.id === '1' ? { ...a, current: 8500 } : a);
+    }
+
+    function comparePace(dep, time) {
+      const d = Number((Math.min(1, dep) * 100).toFixed(2));
+      const t = Number((Math.min(1, time) * 100).toFixed(2));
+      if (d === t) return { status: 'on_track', label: '与计划同步', cls: 'is-sync' };
+      if (d > t) return { status: 'ahead', label: '领先于计划', cls: 'is-ahead' };
+      return { status: 'behind', label: '落后于计划', cls: 'is-behind' };
+    }
+
+    function fmtCny(n) {
+      if (!amountsVisible) return '****';
+      return '¥' + n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function fmtCompact(n) {
+      if (!amountsVisible) return '****';
+      return '¥' + new Intl.NumberFormat('zh-CN', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+    }
+    function fmtPct(r, d = 2) { return (r * 100).toFixed(d) + '%'; }
+    function polar(r, deg) {
+      const rad = (deg * Math.PI) / 180;
+      return { x: CENTER + r * Math.cos(rad), y: CENTER + r * Math.sin(rad) };
+    }
+
+    function buildOverview(accounts) {
+      const paceCounts = { ahead: 0, on_track: 0, behind: 0 };
+      let totalTarget = 0, totalCurrent = 0, totalWTime = 0;
+      const tiers = ['P0', 'P1', 'P2'].map(p => {
+        const list = accounts.filter(a => a.priority === p);
+        let tgt = 0, cur = 0, wt = 0;
+        for (const a of list) {
+          const dep = Math.min(1, a.current / a.target);
+          paceCounts[comparePace(dep, a.timeRatio).status] += 1;
+          tgt += a.target; cur += a.current; wt += a.target * a.timeRatio;
+        }
+        totalTarget += tgt; totalCurrent += cur; totalWTime += wt;
+        return {
+          priority: p, count: list.length, targetSum: tgt, currentSum: cur,
+          remainingSum: Math.max(0, tgt - cur),
+          depositRatio: tgt > 0 ? Math.min(1, cur / tgt) : 0,
+          weightedTimeRatio: tgt > 0 ? Math.min(1, wt / tgt) : 0,
+        };
+      });
+      return {
+        totalTarget, totalCurrent,
+        totalDepositRatio: totalTarget > 0 ? Math.min(1, totalCurrent / totalTarget) : 0,
+        totalWeightedTimeRatio: totalTarget > 0 ? Math.min(1, totalWTime / totalTarget) : 0,
+        paceCounts, tiers,
+      };
+    }
+
+    function renderRingsSvg(ov) {
+      const active = hoveredPriority ? ov.tiers.find(t => t.priority === hoveredPriority) : null;
+      const sel = selectedPriority ? ov.tiers.find(t => t.priority === selectedPriority) : null;
+      const focus = active || sel;
+      const focusP = focus ? focus.priority : null;
+      return `
+        <div class="rings-visual">
+          <svg class="rings-svg" viewBox="0 0 ${VIEWBOX} ${VIEWBOX}">
+            ${ov.tiers.map(t => {
+              const r = RING_RADII[t.priority], c = 2 * Math.PI * r, col = RING_COLORS[t.priority];
+              const len = t.currentSum > 0 ? Math.max(c * t.depositRatio, 4) : 0;
+              const pt = polar(r, -90 + t.weightedTimeRatio * 360);
+              const dim = focusP && focusP !== t.priority;
+              return `
+                <g class="rings-arc ${dim ? 'is-dimmed' : ''}" data-tier="${t.priority}" tabindex="0" role="button" aria-pressed="${selectedPriority === t.priority}">
+                  <circle cx="${CENTER}" cy="${CENTER}" r="${r}" fill="none" stroke="${col}" stroke-opacity="0.14" stroke-width="${SW}" />
+                  ${len > 0 ? `<circle cx="${CENTER}" cy="${CENTER}" r="${r}" fill="none" stroke="${col}" stroke-width="${SW}" stroke-linecap="round" stroke-dasharray="${len} ${c}" transform="rotate(-90 ${CENTER} ${CENTER})" />` : ''}
+                  ${t.weightedTimeRatio > 0 ? `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="3.5" fill="#30334b" stroke="#fff" stroke-width="1.6" />` : ''}
+                </g>
+              `;
+            }).join('')}
+            <text x="${CENTER}" y="${CENTER - 7}" text-anchor="middle" dominant-baseline="central" class="rings-center-val">${focus ? fmtPct(focus.depositRatio, 2) : fmtPct(ov.totalDepositRatio, 2)}</text>
+            <text x="${CENTER}" y="${CENTER + 12}" text-anchor="middle" dominant-baseline="central" class="rings-center-lbl">${focus ? `${focus.priority} ${TIER_SUB[focus.priority]}` : '家庭总进度'}</text>
+          </svg>
+          <div id="ringTipHost"></div>
+        </div>
+      `;
+    }
+
+    function renderTipHtml(t) {
+      const diff = (t.depositRatio - t.weightedTimeRatio) * 100;
+      const note = diff > 0.01 ? `整体领先计划 +${diff.toFixed(1)}%` : (diff < -0.01 ? `整体落后计划 ${diff.toFixed(1)}%` : '与计划同步');
+      return `
+        <div class="rings-tooltip">
+          <div class="rings-tooltip__head"><span>${t.priority} · ${TIER_SUB[t.priority]}</span><span style="font-weight:400;color:var(--family-muted)">${t.count} 个目标</span></div>
+          <div class="rings-tooltip__row"><span>已达成</span><strong>${fmtCny(t.currentSum)}</strong></div>
+          <div class="rings-tooltip__row"><span>目标合计</span><strong>${fmtCny(t.targetSum)}</strong></div>
+          <div class="rings-tooltip__row"><span>距目标还差</span><strong>${fmtCny(t.remainingSum)}</strong></div>
+          <div class="rings-tooltip__note">完成 ${fmtPct(t.depositRatio, 2)} · 计划 ${fmtPct(t.weightedTimeRatio, 1)} · ${note}</div>
+        </div>
+      `;
+    }
+
+    function liquidSvg(ratio, label) {
+      const clamped = Math.max(0, Math.min(1, ratio));
+      const size = 104, r = 46, cx = 52, cy = 52;
+      const clipId = 'l' + Math.random().toString(36).slice(2, 8);
+      const y = cy + r - clamped * (2 * r);
+      const amp = clamped > 0.02 && clamped < 0.98 ? 3 : 0;
+      const wave = clamped > 0.001 ? `<path d="M 4 ${y} Q 28 ${y - amp} 52 ${y} T 100 ${y} L 100 104 L 4 104 Z" fill="#1d4ed8"/>` : '';
+      const wave2 = clamped > 0.001 ? `<path d="M 4 ${y - 1} Q 34 ${y + amp} 58 ${y - 1} T 100 ${y - 1} L 100 104 L 4 104 Z" fill="#6088ff" opacity="0.45"/>` : '';
+      return `
+        <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="display:block">
+          <defs><clipPath id="${clipId}"><circle cx="${cx}" cy="${cy}" r="${r - 2.2}"/></clipPath></defs>
+          <circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff" stroke="#1d4ed8" stroke-width="1.5"/>
+          <g clip-path="url(#${clipId})">${wave2}${wave}</g>
+          <text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="16" font-weight="700" fill="${clamped > 0.56 ? '#fff' : '#1d4ed8'}">${label}</text>
+        </svg>
+      `;
+    }
+
+    function renderDetails(accounts, ov, gridCls) {
+      const prios = selectedPriority ? [selectedPriority] : ['P0', 'P1', 'P2'];
+      const filterBar = selectedPriority ? `
+        <div class="filter-bar">
+          <span>正在筛选 <strong>${selectedPriority}</strong> 心理账户</span>
+          <button type="button" class="secondary-btn" id="clearFilterBtn">显示全部</button>
+        </div>
+      ` : '';
+      return `${filterBar}<div class="groups">${prios.map(p => {
+        const list = accounts.filter(a => a.priority === p);
+        return `
+          <section>
+            <div class="group-head">
+              <span class="group-title">${p}</span>
+              <span class="group-count">${list.length} 个</span>
+            </div>
+            <div class="${gridCls}">
+              ${list.map(a => {
+                const dep = Math.min(1, a.current / a.target);
+                const pace = comparePace(dep, a.timeRatio);
+                return `
+                  <div class="acc-card">
+                    <div class="acc-head">
+                      <div class="acc-title-row">
+                        <span class="acc-name" title="${a.name}">${a.name}</span>
+                        <span class="pace-pill ${pace.cls}">${pace.label}</span>
+                      </div>
+                      <span class="acc-actions">✎ ···</span>
+                    </div>
+                    <div class="acc-body">
+                      <div class="liquid-wrap">
+                        ${liquidSvg(dep, fmtPct(dep, 2))}
+                        <div class="liquid-tip">当前金额：${fmtCny(a.current)}</div>
+                      </div>
+                      <dl class="acc-dl">
+                        <div class="acc-dl-row"><dt>当前金额</dt><dd class="strong">${fmtCny(a.current)}</dd></div>
+                        <div class="acc-dl-row"><dt>目标金额</dt><dd>${fmtCny(a.target)}</dd></div>
+                        <div class="acc-dl-row"><dt>时间进度</dt><dd class="strong">${fmtPct(a.timeRatio, 2)}</dd></div>
+                        <div class="acc-dl-row"><dt>开始日期</dt><dd>${a.start}</dd></div>
+                        <div class="acc-dl-row"><dt>预期达成</dt><dd>${a.end}</dd></div>
+                      </dl>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </section>
+        `;
+      }).join('')}</div>`;
+    }
+
+    function renderCardHeader() {
+      return `
+        <div class="family-card-head">
+          <div class="family-card-title-row">
+            <h2 class="family-card-title">心理账户</h2>
+            <button class="help-btn" id="helpBtn" type="button" aria-label="查看进度对比说明">?</button>
+            <div class="help-popover" id="helpPopover" ${helpOpen ? '' : 'hidden'}>
+              <p><strong>按存款进度与时间进度对比（保留两位小数）：</strong></p>
+              <ul>
+                <li>存款 &gt; 时间 → 领先于计划</li>
+                <li>存款 &lt; 时间 → 落后于计划</li>
+                <li>相等 → 与计划同步</li>
+              </ul>
+              <p style="color:#5c647d">同心环上圆点为该档按目标金额加权的计划时间进度。</p>
+            </div>
+          </div>
+          <button class="primary-btn" id="addBtn" type="button">+ 添加心理账户</button>
+        </div>
+      `;
+    }
+
+    function render() {
+      const accounts = getAccounts();
+      const ov = buildOverview(accounts);
+      document.getElementById('demoCaption').innerHTML = CAPTIONS[layout];
+
+      const root = document.getElementById('mentalRoot');
+      if (layout === 'A') {
+        root.innerHTML = `
+          <div class="family-card">
+            ${renderCardHeader()}
+            <div class="family-card-body">
+              <div class="summary-bar">
+                <div class="summary-left">
+                  <span>总体已攒</span>
+                  <strong>${fmtCompact(ov.totalCurrent)}</strong>
+                  <span>/ 目标 ${fmtCompact(ov.totalTarget)} · 加权计划 ${fmtPct(ov.totalWeightedTimeRatio, 1)}</span>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <span class="pace-pill is-ahead">领先 ${ov.paceCounts.ahead}</span>
+                  <span class="pace-pill is-sync">同步 ${ov.paceCounts.on_track}</span>
+                  <span class="pace-pill is-behind">落后 ${ov.paceCounts.behind}</span>
+                </div>
+              </div>
+
+              <div class="la-stage">
+                ${renderRingsSvg(ov)}
+                <div style="width:100%;display:flex;flex-direction:column;gap:10px">
+                  <div class="tier-grid-3">
+                    ${ov.tiers.map(t => {
+                      const col = RING_COLORS[t.priority];
+                      const isSel = selectedPriority === t.priority;
+                      const gapText = t.remainingSum === 0 ? '已满额' : `差 ${fmtCompact(t.remainingSum)}`;
+                      return `
+                        <button type="button" class="tier-tile ${isSel ? 'is-selected' : ''}" data-tier="${t.priority}">
+                          <div class="tier-tile-head">
+                            <span class="tier-tile-title">
+                              <span class="tier-dot" style="background:${col}"></span>
+                              <span class="tier-code">${t.priority}</span>
+                              <span class="tier-sub">${TIER_SUB[t.priority]} · ${t.count}个</span>
+                            </span>
+                            <span class="tier-pct-big">${fmtPct(t.depositRatio, 2)}</span>
+                          </div>
+                          <div class="tier-mini-bar">
+                            <div class="tier-mini-fill" style="width:${Math.max(t.depositRatio * 100, t.currentSum > 0 ? 2.5 : 0)}%;background:${col}"></div>
+                            ${t.weightedTimeRatio > 0 ? `<span class="tier-time-pin" style="left:${(t.weightedTimeRatio * 100).toFixed(1)}%"></span>` : ''}
+                          </div>
+                          <div class="tier-tile-kv">
+                            <div class="tier-tile-kv-row"><span>已攒 / 目标</span><strong>${fmtCompact(t.currentSum)} / ${fmtCompact(t.targetSum)}</strong></div>
+                            <div class="tier-tile-kv-row"><span>距满额 · 计划进度</span><span>${gapText} · ${fmtPct(t.weightedTimeRatio, 1)}</span></div>
+                          </div>
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                  <div class="footnote">
+                    <span class="footnote-dot"></span>
+                    <span>同心环由外向内依次为 P0 / P1 / P2（各自 0–100%），黑点与竖标为各档计划时间进度；点击圆环或防线卡可筛选下方水滴明细</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="divider"></div>
+              ${renderDetails(accounts, ov, 'grid-3')}
+            </div>
+          </div>
+        `;
+      } else {
+        root.innerHTML = `
+          <div class="family-card">
+            ${renderCardHeader()}
+            <div class="lb-body">
+              <aside class="lb-aside">
+                ${renderRingsSvg(ov)}
+                <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center">
+                  <span class="pace-pill is-ahead">领先 ${ov.paceCounts.ahead}</span>
+                  <span class="pace-pill is-sync">同步 ${ov.paceCounts.on_track}</span>
+                  <span class="pace-pill is-behind">落后 ${ov.paceCounts.behind}</span>
+                </div>
+                <div class="compact-kv-pair">
+                  <div class="compact-kv">
+                    <div class="compact-kv-label">总体已攒</div>
+                    <div class="compact-kv-val">${fmtCompact(ov.totalCurrent)}</div>
+                  </div>
+                  <div class="compact-kv">
+                    <div class="compact-kv-label">目标合计</div>
+                    <div class="compact-kv-val">${fmtCompact(ov.totalTarget)}</div>
+                  </div>
+                </div>
+                <div class="compact-tier-list">
+                  ${ov.tiers.map(t => {
+                    const col = RING_COLORS[t.priority];
+                    const isSel = selectedPriority === t.priority;
+                    const gapText = t.remainingSum === 0 ? '已满额' : `差 ${fmtCompact(t.remainingSum)}`;
+                    return `
+                      <button type="button" class="compact-tier-row ${isSel ? 'is-selected' : ''}" data-tier="${t.priority}">
+                        <span class="compact-tier-left">
+                          <span class="compact-tier-bar" style="background:${col}"></span>
+                          <span>
+                            <div class="compact-tier-title">${t.priority} ${TIER_SUB[t.priority]} <span style="font-weight:400;font-size:11.5px;color:var(--family-muted)">${t.count}个</span></div>
+                            <div class="compact-tier-sub">${fmtCompact(t.currentSum)} / ${fmtCompact(t.targetSum)} · 计划 ${fmtPct(t.weightedTimeRatio, 1)}</div>
+                          </span>
+                        </span>
+                        <span class="compact-tier-right">
+                          <div class="compact-tier-pct">${fmtPct(t.depositRatio, 2)}</div>
+                          <div class="compact-tier-gap">${gapText}</div>
+                        </span>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+                <div class="footnote">
+                  <span class="footnote-dot"></span>
+                  <span>环上圆点为各档计划时间进度，点击圆环或条目筛选右侧水滴</span>
+                </div>
+              </aside>
+              <div class="lb-main">
+                ${renderDetails(accounts, ov, 'grid-2')}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      bindEvents(ov);
+    }
+
+    function syncHover(ov) {
+      const active = hoveredPriority ? ov.tiers.find(t => t.priority === hoveredPriority) : null;
+      const sel = selectedPriority ? ov.tiers.find(t => t.priority === selectedPriority) : null;
+      const focus = active || sel;
+      const focusP = focus ? focus.priority : null;
+
+      document.querySelectorAll('.rings-arc').forEach(g => {
+        g.classList.toggle('is-dimmed', Boolean(focusP && focusP !== g.getAttribute('data-tier')));
+      });
+      document.querySelectorAll('.tier-tile, .compact-tier-row').forEach(el => {
+        el.classList.toggle('is-hovered', hoveredPriority === el.getAttribute('data-tier'));
+      });
+      const v = document.querySelector('.rings-center-val');
+      const l = document.querySelector('.rings-center-lbl');
+      if (v && l) {
+        v.textContent = focus ? fmtPct(focus.depositRatio, 2) : fmtPct(ov.totalDepositRatio, 2);
+        l.textContent = focus ? `${focus.priority} ${TIER_SUB[focus.priority]}` : '家庭总进度';
+      }
+      const host = document.getElementById('ringTipHost');
+      if (host) host.innerHTML = active ? renderTipHtml(active) : '';
+    }
+
+    function bindEvents(ov) {
+      document.querySelectorAll('[data-tier]').forEach(el => {
+        const p = el.getAttribute('data-tier');
+        el.addEventListener('mouseenter', () => { hoveredPriority = p; syncHover(ov); });
+        el.addEventListener('mouseleave', () => { if (hoveredPriority === p) { hoveredPriority = null; syncHover(ov); } });
+        el.addEventListener('click', () => { selectedPriority = selectedPriority === p ? null : p; render(); });
+      });
+
+      const clr = document.getElementById('clearFilterBtn');
+      if (clr) clr.addEventListener('click', () => { selectedPriority = null; render(); });
+
+      const helpBtn = document.getElementById('helpBtn');
+      if (helpBtn) {
+        helpBtn.addEventListener('click', e => {
+          e.stopPropagation();
+          helpOpen = !helpOpen;
+          const pop = document.getElementById('helpPopover');
+          if (pop) pop.hidden = !helpOpen;
+        });
+      }
+
+      const addBtn = document.getElementById('addBtn');
+      if (addBtn) addBtn.addEventListener('click', () => alert('实际页面点击此处会打开现有的「添加心理账户」弹窗。'));
+    }
+
+    document.querySelectorAll('[data-layout]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        layout = btn.getAttribute('data-layout');
+        document.querySelectorAll('[data-layout]').forEach(b => b.classList.toggle('is-active', b === btn));
+        render();
+      });
+    });
+
+    document.querySelectorAll('[data-width]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const w = btn.getAttribute('data-width');
+        const stage = document.getElementById('pageStage');
+        stage.className = 'page-stage w-' + w;
+        document.querySelectorAll('[data-width]').forEach(b => b.classList.toggle('is-soft-on', b === btn));
+      });
+    });
+
+    document.getElementById('maskBtn').addEventListener('click', e => {
+      amountsVisible = !amountsVisible;
+      e.currentTarget.textContent = amountsVisible ? '👁 金额可见' : '🙈 金额隐藏';
+      e.currentTarget.classList.toggle('is-soft-on', amountsVisible);
+      render();
+    });
+
+    document.getElementById('simTopUpBtn').addEventListener('click', e => {
+      simInsuranceFull = !simInsuranceFull;
+      e.currentTarget.textContent = simInsuranceFull ? '↩ 还原「保险保障」' : '模拟：补满「保险保障」';
+      e.currentTarget.classList.toggle('is-soft-on', simInsuranceFull);
+      render();
+    });
+
+    document.addEventListener('click', () => {
+      if (helpOpen) {
+        helpOpen = false;
+        const pop = document.getElementById('helpPopover');
+        if (pop) pop.hidden = true;
+      }
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        if (helpOpen) { helpOpen = false; const pop = document.getElementById('helpPopover'); if (pop) pop.hidden = true; }
+        if (selectedPriority) { selectedPriority = null; render(); }
+      }
+    });
+
+    function updateVp() {
+      document.getElementById('vpInfo').textContent = `窗口宽 ${window.innerWidth}px`;
+    }
+    window.addEventListener('resize', updateVp);
+    updateVp();
+    render();
+  </script>
+</body>
+</html>
