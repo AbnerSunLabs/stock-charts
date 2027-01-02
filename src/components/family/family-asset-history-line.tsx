@@ -19,9 +19,15 @@ import {
 import {
   formatCompactCny,
   formatCny,
-  formatMonthDay,
   formatSharePercent,
 } from '@/lib/family-finance/format';
+import {
+  buildTimeAxisTicks,
+  formatTimeAxisTick,
+  isoDateToShanghaiMs,
+  timeAxisDomain,
+  timestampsSpanCalendarYears,
+} from '@/lib/family-finance/chart-time-axis';
 import { FAMILY_STRUCTURE_COLORS } from '@/lib/family-finance/chart-colors';
 import {
   SHARP_CROSSHAIR_CURSOR,
@@ -45,6 +51,7 @@ type StructurePot = (typeof STRUCTURE_FOUR_POTS)[number];
 
 interface PivotedHistoryRow {
   date: string;
+  timestamp: number;
   liquid?: number;
   stable?: number;
   long_term?: number;
@@ -65,7 +72,11 @@ function pivotHistoryPoints(points: readonly AssetHistoryPoint[]): PivotedHistor
     if (!STRUCTURE_FOUR_POTS.includes(pot)) continue;
     let row = byDate.get(pt.date);
     if (!row) {
-      row = { date: pt.date, shareByPot: {} };
+      row = {
+        date: pt.date,
+        timestamp: isoDateToShanghaiMs(pt.date),
+        shareByPot: {},
+      };
       byDate.set(pt.date, row);
     }
     row[pot] = pt.amount;
@@ -144,6 +155,10 @@ function AssetHistoryLineChart({
 }) {
   const amountsVisible = useFamilyAmountVisibility();
   const showSparseDots = data.length <= 12;
+  const timestamps = data.map(row => row.timestamp);
+  const xDomain = timeAxisDomain(timestamps);
+  const xTicks = buildTimeAxisTicks(timestamps);
+  const includeYear = timestampsSpanCalendarYears(timestamps);
 
   return (
     <div className="family-editorial-chart-wrap h-[248px] w-full">
@@ -154,10 +169,16 @@ function AssetHistoryLineChart({
         >
           <CartesianGrid {...SHARP_GRID_PROPS} />
           <XAxis
-            dataKey="date"
+            type="number"
+            dataKey="timestamp"
+            scale="time"
+            domain={xDomain}
+            ticks={xTicks}
             {...SHARP_X_AXIS_PROPS}
             minTickGap={26}
-            tickFormatter={(v: string) => formatMonthDay(String(v))}
+            tickFormatter={(v: number) =>
+              formatTimeAxisTick(Number(v), includeYear)
+            }
           />
           <YAxis
             width={58}

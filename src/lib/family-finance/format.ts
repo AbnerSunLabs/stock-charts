@@ -27,17 +27,21 @@ export function formatCny(amount: number, options?: FormatCnyOptions): string {
   return formatted.replace(/^[-−]¥/, '- ¥');
 }
 
-/** 紧凑金额（图表 Y 轴等）。隐藏时同样返回 MASKED_AMOUNT。 */
+const COMPACT_CNY_FORMATTER = new Intl.NumberFormat('zh-CN', {
+  notation: 'compact',
+  maximumFractionDigits: 1,
+});
+
+/** 紧凑金额（图表 Y 轴、卡片等）。不足一万时补「元」；隐藏时同样返回 MASKED_AMOUNT。 */
 export function formatCompactCny(
   amount: number,
   options?: FormatCnyOptions
 ): string {
   if (options?.visible === false) return MASKED_AMOUNT;
 
-  return new Intl.NumberFormat('zh-CN', {
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  }).format(amount);
+  const compact = COMPACT_CNY_FORMATTER.format(amount);
+  // zh-CN compact 未升到「万/亿」时只输出数字；按结果判断，避免 9999.95 被收成「1万」后再误加「元」
+  return /[万亿]/.test(compact) ? compact : `${compact}元`;
 }
 
 /**

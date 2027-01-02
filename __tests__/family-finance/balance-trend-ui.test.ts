@@ -29,6 +29,11 @@ describe('FamilyBalanceTrendChart source contract', () => {
     expect(source).toContain('formatCny(row[item.key], { visible: amountsVisible })');
     // 防回退到 key={amountsVisible} 重挂载方案（图例点选状态会随之丢失）
     expect(source).not.toContain('key={amountsVisible');
+    // 日频快照按真实时间比例排布，避免类目轴把稀疏日期等距拉开
+    expect(source).toContain('type="number"');
+    expect(source).toContain('scale="time"');
+    expect(source).toContain('dataKey="timestamp"');
+    expect(source).toContain('formatTimeAxisTick');
   });
 
   it('展示日期随上海今日同步，并以窗口最新日作为截至日与 KPI 时间标签', () => {

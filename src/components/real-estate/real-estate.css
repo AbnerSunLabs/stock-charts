@@ -536,6 +536,16 @@
   color: var(--editorial-ink-2);
 }
 
+.re-legend-row--meta {
+  justify-content: flex-start;
+}
+
+.re-legend-row--bottom {
+  justify-content: center;
+  margin-top: 12px;
+  padding-bottom: 2px;
+}
+
 .re-legend-dot {
   display: inline-flex;
   align-items: center;

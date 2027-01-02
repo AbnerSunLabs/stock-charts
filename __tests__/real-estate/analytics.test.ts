@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   build16CityRanking,
   buildAll70CityTrendSeries,
-  buildCommunityScatter,
+  buildCommunityMonthlyTrend,
   buildLandBuckets,
   buildXianVs70Series,
   buildZjjVolumeBuckets,
@@ -112,9 +112,19 @@ describe('real-estate analytics pure functions', () => {
     const displayDeals = await fetchCommunityDeals(client);
     expect(displayDeals.map(row => row.community_name)).toEqual(['中海天谷时代', '中海天谷时代']);
     expect(deals[0].community_name).toBe('天谷时代');
-    const exact = buildCommunityScatter(displayDeals, 'exact', '中海天谷时代', '');
+    const exact = buildCommunityMonthlyTrend(displayDeals, 'exact', '中海天谷时代', '');
     expect(exact.rows).toHaveLength(1);
     expect(exact.rows[0].area_sqm).toBe(133);
+    expect(exact.series).toEqual([{ ym: '2026-10', 中海天谷时代: 17500 }]);
+    expect(exact.statsByYm['2026-10']['中海天谷时代']).toEqual({
+      avgUnitPriceYuan: 17500,
+      dealCount: 1,
+    });
+    const allTrend = buildCommunityMonthlyTrend(displayDeals, 'all', '中海天谷时代', '');
+    expect(allTrend.statsByYm['2026-10']['中海天谷时代']).toEqual({
+      avgUnitPriceYuan: Math.round((17500 * 133 + 17100 * 118) / (133 + 118)),
+      dealCount: 2,
+    });
     expect(sliceByTimeSpan([{ ym: '2024-01' }, { ym: '2025-01' }, { ym: '2026-01' }], 'all')).toHaveLength(3);
   });
 

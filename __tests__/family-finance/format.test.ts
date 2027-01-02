@@ -30,10 +30,30 @@ describe('formatCny', () => {
 describe('formatCompactCny', () => {
   it('visible:false 时返回固定遮罩', () => {
     expect(formatCompactCny(1234567, { visible: false })).toBe('****');
+    expect(formatCompactCny(4005, { visible: false })).toBe('****');
   });
 
-  it('缺省时使用紧凑记法', () => {
-    expect(formatCompactCny(1234567)).toMatch(/万|百万|千万|亿|1/);
+  it('满一万及以上沿用万/亿紧凑单位', () => {
+    expect(formatCompactCny(10000)).toBe('1万');
+    expect(formatCompactCny(537000)).toBe('53.7万');
+    expect(formatCompactCny(888000)).toBe('88.8万');
+    expect(formatCompactCny(1234567)).toBe('123.5万');
+    expect(formatCompactCny(100000000)).toBe('1亿');
+  });
+
+  it('不足一万时补「元」，避免与无单位数字混淆', () => {
+    expect(formatCompactCny(0)).toBe('0元');
+    expect(formatCompactCny(4005)).toBe('4005元');
+    expect(formatCompactCny(9999)).toBe('9999元');
+    expect(formatCompactCny(4005.6)).toBe('4005.6元');
+  });
+
+  it('四舍五入已升到「万」时不再追加「元」', () => {
+    expect(formatCompactCny(9999.95)).toBe('1万');
+  });
+
+  it('负数不足一万时保留负号并补「元」', () => {
+    expect(formatCompactCny(-4005)).toBe('-4005元');
   });
 });
 

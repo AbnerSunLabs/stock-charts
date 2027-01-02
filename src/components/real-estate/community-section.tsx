@@ -4,25 +4,27 @@ import { useMemo, useState } from 'react';
 import { Button, Select, Spin } from 'antd';
 import {
   CartesianGrid,
+  Line,
+  LineChart,
   ResponsiveContainer,
-  Scatter,
-  ScatterChart,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
 
 import {
+  SHARP_CROSSHAIR_CURSOR,
   SHARP_GRID_PROPS,
   SHARP_PALETTE,
-  SHARP_SCATTER_CURSOR,
+  SHARP_STROKE,
   SHARP_X_AXIS_PROPS,
   SHARP_Y_AXIS_PROPS,
+  sharpActiveDot,
+  sharpHollowDot,
 } from '@/lib/charts/sharp-chart-theme';
 import {
   COMMUNITY_COLORS,
-  buildCommunityScatter,
-  type CommunityScatterPoint,
+  buildCommunityMonthlyTrend,
 } from '@/lib/real-estate/analytics';
 import { DEFAULT_QUARTERLY_COMMUNITY } from '@/lib/real-estate/community-quarterly';
 import type {
@@ -55,7 +57,12 @@ function formatUnit(row: CommunityDealRow): string {
   return `${row.unit_price_approx ? '≈' : ''}${row.unit_price_yuan.toLocaleString('zh-CN')}`;
 }
 
-/** 小区层：重点小区成交价散点图与成交明细表（仅登录后可见，未登录展示毛玻璃蒙层）。 */
+function getCommunityLineColor(name: string): string {
+  if (name === '中海天谷时代') return 'var(--editorial-ink)';
+  return COMMUNITY_COLORS[name] ?? SHARP_PALETTE.slate;
+}
+
+/** 小区层：重点小区月度成交均价折线图与成交明细表（仅登录后可见，未登录展示毛玻璃蒙层）。 */
 export function CommunitySection({
   communityDeals,
   communityRentals,
@@ -110,12 +117,11 @@ export function CommunitySection({
     }
   };
 
-  const { rows, points, ticks } = useMemo(
-    () => buildCommunityScatter(communityDeals, sizeRange, estate, month),
+  const { rows, series, statsByYm, activeEstates } = useMemo(
+    () => buildCommunityMonthlyTrend(communityDeals, sizeRange, estate, month),
     [communityDeals, sizeRange, estate, month]
   );
 
-  const tickIndices = useMemo(() => ticks.map((_, i) => i), [ticks]);
   const latestCommunityDate = isAuthenticated
     ? (communityDeals[0]?.deal_date ?? '暂无')
     : '登录后查看';
@@ -134,7 +140,7 @@ export function CommunitySection({
       <RealEstateChartCard
         anchorId="archiveHeading"
         title="小区成交价"
-        subtitle="重点关注小区二手房成交单价散点分布与逐笔成交明细"
+        subtitle="重点关注小区二手房月度成交均价走势与逐笔成交明细"
         asOfDate={latestCommunityDate}
         disableDownload={!isAuthenticated || communityDeals.length === 0}
         controls={
@@ -181,7 +187,7 @@ export function CommunitySection({
             所有记录均严格按个人提供的「西安房小团」小程序与「软西月度成交档案」截图录入，仅对已登录账号开放查看；月度汇总截图无具体成交日时按月末日期落库。
           </p>
           <p>
-            单价标注「≈」表示按万元/㎡换算的约数，无「≈」表示原图精确单价，「—」表示原图未提供；比较单价时建议结合楼层、装修与户型综合判断。
+            折线按自然月计算各小区面积加权成交均价，圆点标注当月有实际成交，空月以直线衔接；明细表单价标注「≈」表示约数，无「≈」表示原图精确单价。
           </p>
         </>
       }
@@ -210,7 +216,7 @@ export function CommunitySection({
               <>
                 <h3 className="re-gated-title">登录后查看小区成交价</h3>
                 <p className="re-gated-desc">
-                  小区成交散点图与成交明细仅对已登录账号开放，上方全国、西安网签与土拍数据无需登录即可浏览。
+                  小区成交走势图、成交明细与租赁记录仅对已登录账号开放，上方全国、西安网签与土拍数据无需登录即可浏览。
                 </p>
                 <Button type="primary" onClick={onRequestLogin}>
                   使用 GitHub 登录
@@ -234,96 +240,93 @@ export function CommunitySection({
         </div>
       ) : (
         <>
-          <div className="re-legend-row">
-            <span className="re-meta" style={{ marginRight: 'auto' }}>
-              成交单价（元/㎡） · 共 {rows.length} 条记录
+          <div className="re-legend-row re-legend-row--meta">
+            <span className="re-meta">
+              成交单价（元/㎡，月度面积加权均价） · 共 {rows.length} 条记录
             </span>
-            {estates.map((name) => (
-              <span
-                key={name}
-                className="re-legend-dot"
-                style={{ ['--dot' as string]: COMMUNITY_COLORS[name] ?? '#64748b' }}
-              >
-                {name}
-              </span>
-            ))}
           </div>
 
           <div className="re-chart-wrap">
-            {points.length > 0 ? (
+            {rows.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
-                <ScatterChart margin={{ left: 0, right: 14, top: 14, bottom: 4 }}>
+                <LineChart data={series} margin={{ left: 0, right: 14, top: 14, bottom: 4 }}>
                   <CartesianGrid {...SHARP_GRID_PROPS} />
                   <XAxis
-                    type="number"
-                    dataKey="x"
-                    domain={[-0.48, Math.max(0, ticks.length - 1) + 0.48]}
-                    ticks={tickIndices}
+                    dataKey="ym"
                     {...SHARP_X_AXIS_PROPS}
-                    tickFormatter={(idx: number) => ticks[idx]?.slice(2) ?? ''}
+                    tickFormatter={(ym: string) => ym.slice(2)}
                     minTickGap={14}
                   />
                   <YAxis
-                    type="number"
-                    dataKey="unit_price_yuan"
                     width={54}
                     domain={['auto', 'auto']}
                     {...SHARP_Y_AXIS_PROPS}
                     tickFormatter={(v: number) => v.toLocaleString('zh-CN')}
                   />
                   <Tooltip
-                    cursor={SHARP_SCATTER_CURSOR}
-                    content={({ active, payload }) => {
-                      const row = payload?.[0]?.payload as CommunityScatterPoint | undefined;
-                      if (!active || !row) return null;
+                    cursor={SHARP_CROSSHAIR_CURSOR}
+                    content={({ active, label }) => {
+                      const ym = typeof label === 'string' ? label : '';
+                      const monthStats = ym ? statsByYm[ym] : undefined;
+                      if (!active || !monthStats) return null;
+                      const items = activeEstates
+                        .map(name => ({ name, cell: monthStats[name] }))
+                        .filter(
+                          (item): item is { name: string; cell: { avgUnitPriceYuan: number; dealCount: number } } =>
+                            Boolean(item.cell)
+                        )
+                        .sort((a, b) => b.cell.avgUnitPriceYuan - a.cell.avgUnitPriceYuan);
+                      if (items.length === 0) return null;
                       return (
                         <RealEstateTooltipCard
-                          title={row.community_name}
-                          date={row.deal_date}
-                          rows={[
-                            {
-                              label: '成交单价',
-                              value: `${formatUnit(row)} 元/㎡`,
-                              color: COMMUNITY_COLORS[row.community_name] ?? SHARP_PALETTE.cobalt,
-                            },
-                            { label: '成交总额', value: `${row.total_price_wan} 万元` },
-                            { label: '建筑面积', value: `${row.area_sqm} ㎡` },
-                          ]}
-                          note={[row.source, row.layout].filter(Boolean).join(' · ')}
+                          title="月度面积加权成交均价"
+                          date={ym}
+                          rows={items.map(({ name, cell }) => ({
+                            label: name,
+                            value: `${cell.avgUnitPriceYuan.toLocaleString('zh-CN')} 元/㎡（${cell.dealCount} 套）`,
+                            color: getCommunityLineColor(name),
+                          }))}
                         />
                       );
                     }}
                   />
-                  <Scatter
-                    data={points}
-                    isAnimationActive={false}
-                    shape={(props: unknown) => {
-                      const p = props as {
-                        cx?: number;
-                        cy?: number;
-                        payload?: CommunityScatterPoint;
-                      };
-                      if (p.cx == null || p.cy == null || !p.payload) return <g />;
-                      const color = COMMUNITY_COLORS[p.payload.community_name] ?? SHARP_PALETTE.slate;
-                      return (
-                        <circle
-                          cx={p.cx}
-                          cy={p.cy}
-                          r={p.payload.community_name === '中海天谷时代' ? 4.8 : 3.8}
-                          fill="var(--bg-card)"
-                          stroke={color}
-                          strokeWidth={1.75}
-                        />
-                      );
-                    }}
-                  />
-                </ScatterChart>
+                  {activeEstates.map(name => {
+                    const color = getCommunityLineColor(name);
+                    const isPrimary = name === '中海天谷时代';
+                    return (
+                      <Line
+                        key={name}
+                        type="linear"
+                        dataKey={name}
+                        name={name}
+                        stroke={color}
+                        strokeWidth={isPrimary ? SHARP_STROKE.primary : SHARP_STROKE.secondary}
+                        connectNulls
+                        dot={sharpHollowDot(color, isPrimary ? 3.2 : 2.6)}
+                        activeDot={sharpActiveDot(color, isPrimary ? 4.5 : 4)}
+                        isAnimationActive={false}
+                      />
+                    );
+                  })}
+                </LineChart>
               </ResponsiveContainer>
             ) : (
               <div className="re-meta" style={{ padding: '48px 0', textAlign: 'center' }}>
                 暂无符合当前筛选条件的成交记录，可调整筛选条件查看
               </div>
             )}
+          </div>
+
+          <div className="re-legend-row re-legend-row--bottom" aria-label="小区图例">
+            {estates.map(name => (
+              <span
+                key={name}
+                className="re-legend-dot"
+                style={{ ['--dot' as string]: getCommunityLineColor(name) }}
+              >
+                {name}
+              </span>
+            ))}
           </div>
 
           <div className="re-table-block">
@@ -342,12 +345,11 @@ export function CommunitySection({
                     <th>面积</th>
                     <th>成交总额</th>
                     <th>单价</th>
-                    <th>户型</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.length > 0 ? (
-                    rows.map((row) => (
+                    rows.map(row => (
                       <tr key={row.id}>
                         <td>{row.deal_date}</td>
                         <td
@@ -366,12 +368,11 @@ export function CommunitySection({
                         <td>
                           <strong>{formatUnit(row)} 元/㎡</strong>
                         </td>
-                        <td>{row.layout || '—'}</td>
                       </tr>
                     ))
                   ) : (
                     <tr>
-                      <td colSpan={6}>暂无符合当前筛选条件的成交记录，可调整筛选条件查看</td>
+                      <td colSpan={5}>暂无符合当前筛选条件的成交记录，可调整筛选条件查看</td>
                     </tr>
                   )}
                 </tbody>

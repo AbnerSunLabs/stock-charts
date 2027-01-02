@@ -21,9 +21,15 @@ import { msUntilNextLocalMidnight } from '@/lib/family-finance/mortgage-date';
 import {
   formatCompactCny,
   formatCny,
-  formatMonthDay,
   MASKED_AMOUNT,
 } from '@/lib/family-finance/format';
+import {
+  buildTimeAxisTicks,
+  formatTimeAxisTick,
+  timeAxisDomain,
+  timestampsSpanCalendarYears,
+  withShanghaiTimestamp,
+} from '@/lib/family-finance/chart-time-axis';
 import {
   SHARP_CROSSHAIR_CURSOR,
   SHARP_GRID_PROPS,
@@ -259,6 +265,14 @@ function TrendLineChart({
   visibleKeys: Record<TrendSeriesKey, boolean>;
 }) {
   const amountsVisible = useFamilyAmountVisibility();
+  const chartData = useMemo(() => data.map(withShanghaiTimestamp), [data]);
+  const timestamps = useMemo(
+    () => chartData.map(row => row.timestamp),
+    [chartData]
+  );
+  const xDomain = useMemo(() => timeAxisDomain(timestamps), [timestamps]);
+  const xTicks = useMemo(() => buildTimeAxisTicks(timestamps), [timestamps]);
+  const includeYear = timestampsSpanCalendarYears(timestamps);
 
   const zeroOffset = useMemo(
     () => computeZeroGradientOffset(data.map(r => r.netWorth)),
@@ -274,7 +288,7 @@ function TrendLineChart({
     <div className="family-editorial-chart-wrap h-[256px] w-full">
       <ResponsiveContainer width="100%" height="100%" minHeight={240}>
         <ComposedChart
-          data={data}
+          data={chartData}
           margin={{ top: 14, right: 16, left: 4, bottom: 4 }}
         >
           <defs>
@@ -304,10 +318,16 @@ function TrendLineChart({
           </defs>
           <CartesianGrid {...SHARP_GRID_PROPS} />
           <XAxis
-            dataKey="date"
+            type="number"
+            dataKey="timestamp"
+            scale="time"
+            domain={xDomain}
+            ticks={xTicks}
             {...SHARP_X_AXIS_PROPS}
             minTickGap={26}
-            tickFormatter={(v: string) => formatMonthDay(String(v))}
+            tickFormatter={(v: number) =>
+              formatTimeAxisTick(Number(v), includeYear)
+            }
           />
           <YAxis
             width={62}

@@ -108,8 +108,16 @@ export interface LandBucket {
   weightedFloorPrice: number | null;
 }
 
-export interface CommunityScatterPoint extends CommunityDealRow {
-  x: number;
+export interface CommunityMonthlyCell {
+  avgUnitPriceYuan: number;
+  dealCount: number;
+}
+
+export interface CommunityMonthlyTrendResult {
+  rows: CommunityDealRow[];
+  series: Array<Record<string, string | number | null>>;
+  statsByYm: Record<string, Record<string, CommunityMonthlyCell>>;
+  activeEstates: string[];
 }
 
 /** 校验外部链接仅允许 http/https 协议，防止 javascript:/data: XSS。 */
@@ -528,16 +536,16 @@ export function buildLandBuckets(
   return { buckets, filtered, totalMu, totalYi, overallFloorPrice };
 }
 
-/** 筛选小区成交记录并计算按年月抖动排布的散点坐标。 */
-export function buildCommunityScatter(
+/** 筛选小区成交记录并按自然月与小区聚合面积加权均价折线序列。 */
+export function buildCommunityMonthlyTrend(
   deals: readonly CommunityDealRow[],
   sizeRange: CommunitySizeOption,
   estate: string,
   month: string
-): { rows: CommunityDealRow[]; points: CommunityScatterPoint[]; ticks: string[] } {
+): CommunityMonthlyTrendResult {
   const rows = deals
     .filter(
-      (d) =>
+      d =>
         (sizeRange === 'all' ||
           (sizeRange === 'exact'
             ? d.area_sqm >= 133 && d.area_sqm <= 134
@@ -547,20 +555,58 @@ export function buildCommunityScatter(
     )
     .sort((a, b) => b.deal_date.localeCompare(a.deal_date));
 
-  const allMonths = Array.from(new Set(deals.map((d) => d.ym))).sort();
-  const ticks = month ? [month] : allMonths;
-  const points: CommunityScatterPoint[] = [];
-
-  ticks.forEach((ym, idx) => {
-    const group = rows
-      .filter((r) => r.ym === ym)
-      .sort((a, b) => a.unit_price_yuan - b.unit_price_yuan);
-    const step = [7, 5, 3, 11, 13, 17, 19, 23].find((n) => group.length % n !== 0) ?? 1;
-    group.forEach((r, i) => {
-      const jitter = (((i * step) % group.length + 0.5) / group.length - 0.5) * 0.68;
-      points.push({ ...r, x: idx + jitter });
-    });
+  const priority = Object.keys(COMMUNITY_COLORS);
+  const activeEstates = Array.from(new Set(rows.map(r => r.community_name))).sort((a, b) => {
+    const ia = priority.indexOf(a);
+    const ib = priority.indexOf(b);
+    if (ia >= 0 && ib >= 0) return ia - ib;
+    if (ia >= 0) return -1;
+    if (ib >= 0) return 1;
+    return a.localeCompare(b, 'zh-CN');
   });
 
-  return { rows, points, ticks };
+  const allMonths = Array.from(new Set(deals.map(d => d.ym))).sort();
+  const yms = month ? [month] : allMonths;
+
+  const accum = new Map<string, Map<string, { area: number; amount: number; count: number }>>();
+  for (const r of rows) {
+    if (!Number.isFinite(r.area_sqm) || r.area_sqm <= 0 || !Number.isFinite(r.unit_price_yuan) || r.unit_price_yuan <= 0) {
+      continue;
+    }
+    let monthMap = accum.get(r.ym);
+    if (!monthMap) {
+      monthMap = new Map();
+      accum.set(r.ym, monthMap);
+    }
+    const prev = monthMap.get(r.community_name);
+    const amount = r.unit_price_yuan * r.area_sqm;
+    if (prev) {
+      prev.area += r.area_sqm;
+      prev.amount += amount;
+      prev.count += 1;
+    } else {
+      monthMap.set(r.community_name, { area: r.area_sqm, amount, count: 1 });
+    }
+  }
+
+  const statsByYm: Record<string, Record<string, CommunityMonthlyCell>> = {};
+  const series = yms.map(ym => {
+    const entry: Record<string, string | number | null> = { ym };
+    const monthMap = accum.get(ym);
+    const monthStats: Record<string, CommunityMonthlyCell> = {};
+    for (const name of activeEstates) {
+      const cell = monthMap?.get(name);
+      if (cell && cell.area > 0) {
+        const avgUnitPriceYuan = Math.round(cell.amount / cell.area);
+        entry[name] = avgUnitPriceYuan;
+        monthStats[name] = { avgUnitPriceYuan, dealCount: cell.count };
+      } else {
+        entry[name] = null;
+      }
+    }
+    statsByYm[ym] = monthStats;
+    return entry;
+  });
+
+  return { rows, series, statsByYm, activeEstates };
 }
